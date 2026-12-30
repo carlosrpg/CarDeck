@@ -26,6 +26,7 @@ fun DeckConfig.toJson(): String = JSONObject()
     .put("videoWarning", videoWarning)
     .put("answerHome", answerHome)
     .put("startWithCar", startWithCar)
+    .put("coverBars", coverBars)
     .put("cluster", cluster.key)
     .put("clusterWidgets", clusterWidgets)
     .toString()
@@ -67,6 +68,7 @@ fun deckConfigFromJson(text: String): DeckConfig {
         videoWarning = json.optBoolean("videoWarning", default.videoWarning),
         answerHome = json.optBoolean("answerHome", default.answerHome),
         startWithCar = json.optBoolean("startWithCar", default.startWithCar),
+        coverBars = json.optBoolean("coverBars", default.coverBars),
         cluster = json.enum("cluster", default.cluster),
         clusterWidgets = json.optBoolean("clusterWidgets", default.clusterWidgets),
     )

@@ -1,6 +1,138 @@
 package com.carlosrpg.cardeck.shell
 
-import android.app.Activity
+import android.content.Intent
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement.spacedBy
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import com.carlosrpg.cardeck.R
+import com.carlosrpg.cardeck.shell.lab.LabActivity
+import com.carlosrpg.cardeck.window.DeckAccessibilityService
+import com.carlosrpg.cardeck.window.HideReason
+import com.carlosrpg.cardeck.window.WindowEngine
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
-/** The wallpaper behind the deck. Never touchable: a tap here would bring it in front of the app windows. */
-class BackdropActivity : Activity()
+/**
+ * The wallpaper behind the deck. While the deck is on screen no touch reaches it: a tap would bring it in front of the app windows.
+ * Otherwise it says what is missing or why the deck is hidden. The car's own bars always stay visible here, so that its Home button
+ * is there whatever happens to the deck.
+ */
+class BackdropActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.setDecorFitsSystemWindows(false)
+        setContent { DeckUnits { Page() } }
+        lifecycleScope.launch {
+            DeckService.state.collect {
+                val floats = it.wanted && it.hidden == null
+                window.setFlags(if (floats) WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE else 0, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+            }
+        }
+        if (savedInstanceState == null) opened(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        opened(intent)
+    }
+
+    /** By the user, or by the deck itself, which only wants it in front. */
+    private fun opened(intent: Intent) {
+        if (intent.action != WindowEngine.ACTION_COVER) DeckService.start(this, DeckService.ACTION_SHOW)
+    }
+
+    @Composable
+    private fun Page() {
+        val state by DeckService.state.collectAsStateWithLifecycle()
+        var missing by remember { mutableStateOf(Permissions.missing(this)) }
+        // Granted from a computer, with no callback to the app.
+        LaunchedEffect(Unit) {
+            while (true) {
+                missing = Permissions.missing(this@BackdropActivity)
+                if (Permissions.ACCESSIBILITY in missing) DeckAccessibilityService.enable(this@BackdropActivity)
+                delay(1_000)
+            }
+        }
+        Column(
+            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0D3B33), Back, Color(0xFF2B1B52)))).padding(60.dp),
+            verticalArrangement = spacedBy(20.dp, Alignment.CenterVertically),
+        ) {
+            if (missing.isNotEmpty()) {
+                Words(stringResource(R.string.missing_title), size = 34, bold = true)
+                Words(stringResource(R.string.missing_how), size = 22)
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = spacedBy(20.dp)) {
+                    Permissions.lacking(this@BackdropActivity).forEach { Commands(it) }
+                }
+            } else {
+                state.hidden?.takeIf { it != HideReason.OWN_PAGE }?.let {
+                    Words(stringResource(R.string.hidden_title), size = 34, bold = true)
+                    Words(stringResource(it.text), size = 24)
+                }
+            }
+            if (missing.isNotEmpty() || state.hidden != null || !state.wanted) {
+                Row(horizontalArrangement = spacedBy(16.dp)) {
+                    BigButton(stringResource(R.string.open_deck), main = true, size = 24) { DeckService.start(this@BackdropActivity, DeckService.ACTION_SHOW) }
+                    BigButton(stringResource(R.string.lab_title), size = 24) { startActivity(Intent(this@BackdropActivity, LabActivity::class.java)) }
+                    BigButton(stringResource(R.string.leave), size = 24) {
+                        DeckService.running.value?.leave()
+                        finishAndRemoveTask()
+                    }
+                }
+                deck.mock?.let { MockButtons(it) }
+            }
+        }
+    }
+}
+
+/** One missing permission, large enough to copy by hand. */
+@Composable
+internal fun Commands(what: Permissions) = Column(verticalArrangement = spacedBy(8.dp)) {
+    Words(stringResource(what.title), size = 24, bold = true)
+    what.commands.forEach { Words(it, Modifier.background(Color.Black).padding(16.dp), size = 26, color = Accent) }
+}
+
+internal val HideReason.text
+    get() = when (this) {
+        HideReason.REVERSE -> R.string.hidden_reverse
+        HideReason.CAMERA -> R.string.hidden_camera
+        HideReason.CAR_UNKNOWN -> R.string.hidden_car_unknown
+        HideReason.OWN_PAGE -> R.string.hidden_own_page
+        HideReason.PROJECTION -> R.string.hidden_projection
+        HideReason.OTHER_APP -> R.string.hidden_other_app
+        HideReason.SCREEN_UNKNOWN -> R.string.hidden_screen_unknown
+    }
+
+/** Flips the simulated car's signals. Never in the build for the car. */
+@Composable
+internal fun MockButtons(mock: MockSignals) = Column(verticalArrangement = spacedBy(8.dp)) {
+    Words(stringResource(R.string.mock_title), align = TextAlign.Start)
+    Row(horizontalArrangement = spacedBy(12.dp)) {
+        listOf("P" to 1, "R" to 2, "N" to 3, "D" to 4).forEach { (name, code) -> BigButton(name) { mock.setGear(code) } }
+        BigButton(stringResource(R.string.mock_camera_on)) { mock.setCamera(true) }
+        BigButton(stringResource(R.string.mock_camera_off)) { mock.setCamera(false) }
+    }
+}

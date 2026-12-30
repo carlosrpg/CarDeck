@@ -2,6 +2,7 @@ package com.carlosrpg.cardeck.model
 
 import java.io.File
 import java.io.IOException
+import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
@@ -30,9 +31,12 @@ class ConfigStore(private val file: File) {
             return setAside()
         }
         // Something was dropped or repaired (or the file is from another version): the next save would lose it.
-        if (config.toJson() != text) keepBad { file.copyTo(bad, overwrite = true) }
+        if (config.toJson() != text) keepBad { file.copyTo(bad, overwrite = true).also(::sync) }
         return config
     }
+
+    /** The car cuts the power without notice, and the good file is replaced by the next save. */
+    private fun sync(file: File) = RandomAccessFile(file, "rw").use { it.fd.sync() }
 
     private fun setAside(): DeckConfig {
         keepBad { Files.move(file.toPath(), bad.toPath(), REPLACE_EXISTING) }
