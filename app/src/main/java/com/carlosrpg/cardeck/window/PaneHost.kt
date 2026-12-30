@@ -1,0 +1,137 @@
+package com.carlosrpg.cardeck.window
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.PixelFormat
+import android.util.Log
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import android.view.WindowManager.LayoutParams
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.unit.Density
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.carlosrpg.cardeck.model.PxRect
+
+/**
+ * Our windows over the screen. Each one takes every touch in its bounds, drawn or not. Main thread only. If the system refuses one,
+ * all are removed and [onFailure] is called: a deck with a hole would let a tap reach what is behind it.
+ */
+class PaneHost<T>(private val owner: T, private val onFailure: (Throwable) -> Unit)
+    where T : Context, T : LifecycleOwner, T : SavedStateRegistryOwner {
+
+    /** [context] made the window and has to remove it: the accessibility service for [bar] ones. */
+    private class Pane(val view: ComposeView, val context: Context, val bar: Boolean, var bounds: PxRect, var focusable: Boolean, var off: Boolean)
+
+    private val panes = LinkedHashMap<String, Pane>()
+
+    /** Off the screen at once, kept for later: no touch, no drawing. */
+    var hidden = true
+        set(value) {
+            field = value
+            panes.values.forEach(::setVisibility)
+        }
+
+    /**
+     * Adds the pane [id], or moves and redraws it. Its content is measured in the prototype's units (1.dp is one pixel of the 900 wide
+     * drawing). [bar]: above the car's own bars, through the accessibility service. A later pane is above an earlier one.
+     * [off]: not drawn and not touched, but it keeps its place in that order.
+     */
+    fun show(
+        id: String, bounds: PxRect, unit: Float, bar: Boolean = false, focusable: Boolean = false, off: Boolean = false,
+        content: @Composable () -> Unit,
+    ) {
+        if (bounds.width <= 0 || bounds.height <= 0) return remove(id)
+        val drawn: @Composable () -> Unit = { CompositionLocalProvider(LocalDensity provides Density(unit, 1f), content = content) }
+        guarded {
+            val old = panes[id]
+            if (old != null && old.bar == bar) {
+                old.view.setContent(drawn)
+                old.off = off
+                setVisibility(old)
+                if (old.bounds != bounds || old.focusable != focusable) {
+                    old.bounds = bounds
+                    old.focusable = focusable
+                    old.update()
+                }
+                return
+            }
+            remove(id)
+            val context: Context = if (bar) checkNotNull(DeckAccessibilityService.running.value) { "no accessibility service" } else owner
+            val view = ComposeView(context).apply {
+                setViewTreeLifecycleOwner(owner)
+                setViewTreeSavedStateRegistryOwner(owner)
+                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
+                setContent(drawn)
+            }
+            val pane = Pane(view, context, bar, bounds, focusable, off)
+            setVisibility(pane)
+            context.windows().addView(view, params(pane, id))
+            panes[id] = pane
+        }
+    }
+
+    /** Above every other of its layer, where only a window added last can be. Its content starts again if it has to move there. */
+    fun showOnTop(id: String, bounds: PxRect, unit: Float, focusable: Boolean, content: @Composable () -> Unit) {
+        if (panes.keys.lastOrNull() != id) remove(id)
+        show(id, bounds, unit, focusable = focusable, content = content)
+    }
+
+    fun remove(id: String) {
+        val pane = panes.remove(id) ?: return
+        // The system has already taken the windows of an accessibility service that stopped.
+        runCatching { pane.context.windows().removeViewImmediate(pane.view) }.onFailure { Log.w(TAG, "remove $id", it) }
+    }
+
+    /** Removes every pane not in [ids]. */
+    fun retain(ids: Set<String>) = (panes.keys - ids).forEach(::remove)
+
+    fun removeAll() = retain(emptySet())
+
+    private inline fun guarded(block: () -> Unit) {
+        try {
+            block()
+        } catch (e: RuntimeException) {
+            Log.e(TAG, "pane refused", e)
+            removeAll()
+            onFailure(e)
+        }
+    }
+
+    private fun setVisibility(pane: Pane) {
+        pane.view.visibility = if (hidden || pane.off) View.GONE else View.VISIBLE
+    }
+
+    private fun Pane.update() = context.windows().updateViewLayout(view, params(this, null))
+
+    private fun Context.windows() = getSystemService(WindowManager::class.java)
+
+    @SuppressLint("RtlHardcoded")
+    private fun params(pane: Pane, title: String?): LayoutParams {
+        val old = pane.view.layoutParams as? LayoutParams
+        return LayoutParams(
+            pane.bounds.width, pane.bounds.height, pane.bounds.left, pane.bounds.top,
+            if (pane.bar) LayoutParams.TYPE_ACCESSIBILITY_OVERLAY else LayoutParams.TYPE_APPLICATION_OVERLAY,
+            LayoutParams.FLAG_NOT_TOUCH_MODAL or LayoutParams.FLAG_LAYOUT_IN_SCREEN or LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                if (pane.focusable) 0 else LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.LEFT
+            // The bounds are of the whole screen, bars included.
+            setFitInsetsTypes(0)
+            layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            this.title = title?.let { "CarDeck $it" } ?: old?.title
+        }
+    }
+
+    private companion object {
+        const val TAG = "DeckPanes"
+    }
+}

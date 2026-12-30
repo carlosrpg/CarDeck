@@ -27,6 +27,8 @@ data class DeckConfig(
     val videoWarning: Boolean = true,
     val answerHome: Boolean = true,
     val startWithCar: Boolean = true,
+    /** The strip and the dock lie over the car's own bars; false: everything fits between them. */
+    val coverBars: Boolean = true,
     val cluster: ClusterView = ClusterView.CAR,
     val clusterWidgets: Boolean = true,
 ) {

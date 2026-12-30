@@ -1,0 +1,39 @@
+package com.carlosrpg.cardeck.window
+
+import com.google.common.truth.Truth.assertThat
+import org.junit.jupiter.api.Test
+
+class TasksTest {
+    /** Cut from the report of an Android 11 emulator. */
+    private val dump = """
+        |ACTIVITY MANAGER ACTIVITIES (dumpsys activity activities)
+        |Display #0 (activities from top to bottom):
+        |  Stack #1000620: type=standard mode=freeform
+        |    * Task{59ae0d3 #1000620 visible=true type=standard mode=freeform translucent=false I=com.example.video/.Main U=10 StackId=1000620 sz=2}
+        |      mBounds=Rect(188, 778 - 1418, 1449)
+        |      mActivityComponent=com.example.video/.Main
+        |      * Hist #1: ActivityRecord{a8a3362 u10 com.example.login/.Login t1000620}
+        |          mActivityComponent=com.example.login/.Login
+        |    * Task{86612c3 #1000616 visible=false type=standard mode=freeform translucent=true A=1010221:com.example.map U=10 StackId=1000616 sz=1}
+        |      mActivityComponent=com.example.map/com.example.Car${'$'}Home
+        |    * Task{2bcf100 #1000006 visible=false type=home mode=fullscreen translucent=true A=10155:com.example.home U=0 StackId=1 sz=1}
+        |      mActivityComponent=com.example.home/.Home
+        |Display #2 (activities from top to bottom):
+        |    * Task{1bcf100 #1000005 visible=true type=standard mode=fullscreen translucent=false A=1010221:com.example.map U=10 StackId=5 sz=1}
+        |      mActivityComponent=com.example.map/.Cluster
+    """.trimMargin()
+
+    @Test
+    fun `tasks of this user, topmost first, by the app that owns each, with their display`() {
+        assertThat(tasksFrom(dump, userId = 10))
+            .containsExactly(
+                AppTask(1000620, "com.example.video", 0), AppTask(1000616, "com.example.map", 0), AppTask(1000005, "com.example.map", 2),
+            ).inOrder()
+    }
+
+    @Test
+    fun `another text gives nothing`() {
+        assertThat(tasksFrom("Permission Denial: can't dump ActivityManager", userId = 10)).isEmpty()
+        assertThat(tasksFrom("", userId = 10)).isEmpty()
+    }
+}

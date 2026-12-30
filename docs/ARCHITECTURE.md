@@ -14,10 +14,10 @@ Nothing here is the system HOME app: the car does not allow replacing it. The de
 
 | Layer (bottom to top) | What | Rules |
 |---|---|---|
-| Backdrop | `BackdropActivity`: full screen, draws the wallpaper | **Never receives a touch.** A tap on a full-screen task brings it in front of every freeform window |
+| Backdrop | `BackdropActivity`: full screen, draws the wallpaper | **Never receives a touch while the deck floats:** a tap on a full-screen task brings it in front of every freeform window. Otherwise it is an ordinary page: why the deck is hidden, what is missing, and the ways out |
 | App windows | Real apps (Waze, YouTube...) in freeform windows, placed exactly over their cell | **Two app windows of a layout never overlap.** Only an app opened in the centre area covers the others, on purpose |
 | Panes | Our overlays: status strip, left rail, bottom dock, one per built-in card, one frame per app card, full pages | **Every pixel that is not an app window belongs to a touchable pane**, gaps included |
-| Sheets | App switcher strip, editor, warning dialog | Above the panes |
+| Sheets | App switcher strip, editor, warning dialog | Above the panes, **between the strip and the dock**: in cover mode those two are on a higher layer, so a sheet never extends under them. A sheet or a page is `Scene.sheet`: one pane over the whole centre, kept above every other, and no app is moved while it is open. It may hold a text field: with the keyboard up the dock is not drawn, but its window stays, because a sheet whose neighbours change is made again and loses the focus |
 
 An overlay swallows touches even where it is transparent, so an app's area is a real hole: no window of ours there except
 small ones (the app card's chip) and untouchable decoration (rounded corners).
@@ -28,9 +28,11 @@ status bar 17, navigation bar 24, toasts 28, message pop-up 29, calls and climat
 
 ### The car's bars
 
-The car shows its bars whenever a freeform window is visible (**unverified**). Two modes:
-- **Cover** (default): full screen; the strip and the dock cover the car's bars.
+The car shows its bars whenever a freeform window is visible (**unverified**). Two modes (`DeckConfig.coverBars`):
+- **Cover** (default): full screen; the strip and the dock cover the car's bars and are at least as tall.
 - **Fit** (chosen in the settings): everything inside the usable area, measured at run time.
+
+The backdrop and the diagnostics page never cover the bars, so the car's Home button is there whatever happens to the deck.
 
 The system setting `hideNavigationBar` does nothing: do not use it.
 
@@ -39,37 +41,105 @@ The system setting `hideNavigationBar` does nothing: do not use it.
 The overlay permission and the accessibility service (it tells which app is in front, sends Back and checks window bounds). With
 either missing the deck does not float: `BackdropActivity` shows what is missing, with the exact adb command.
 
+| Command (`adb shell ...`) | For |
+|---|---|
+| `appops set com.carlosrpg.cardeck SYSTEM_ALERT_WINDOW allow` | The panes, and starting apps from the background |
+| `pm grant com.carlosrpg.cardeck android.permission.WRITE_SECURE_SETTINGS` | The app switches its own accessibility service on, and again after a force-stop; the other services stay in the list |
+| `pm grant com.carlosrpg.cardeck android.permission.DUMP` and `... PACKAGE_USAGE_STATS` | Recommended: moving an app that is already open ("App windows"). Without them the deck floats, but such an app may be refused its card |
+
 ### When the deck must get out of the way
 
 Safety rule, above every feature. All windows of ours are hidden at once, and stay hidden until it is over, when:
 - the gear is R, or the reversing/surround camera is on. QNX draws that camera, not Android, so no window or front app shows it:
-  it is on while the VDBus domain `rvc` reports `VIDEO_SIGNAL` (786635) status 2 or `RVC_STATUS` (786634) status 2, both subscribed
-  **and** read again every second (**unverified**). With `rvc` not connected only the gear counts, and the diagnostics page says so.
-  Never write to `rvc`: `AVM_ICON_PRESS` opens the camera;
+  its state comes from the VDBus domain `rvc` ("The camera", below);
 - a phone projection (CarPlay `com.desaysv.vehicle.carplayapp`, Android Auto `com.google.android.projection.sink`) is full screen;
 - a system screen or any app the deck did not place is full screen in front.
 
-Once running, if the deck cannot tell, it hides. A crash must leave the car's own interface usable: no window outlives the process.
+Once running, if the deck cannot tell, it hides: gear unknown, screen unknown (no window list for 3 s), or `rvc` connected and silent.
+The rule is the pure function `hideReason`; its inputs are read on every change and four times a second. A crash must leave the
+car's own interface usable: no window outlives the process.
+
+**The eye.** Android does not list an app window that touchable ones cover completely, so the deck would never see what comes in front.
+One pixel of the margin beside the centre (`DeckFrame.eye`) is therefore open in every scene: no card, gap, sheet or zoomed app covers it.
+
+**The camera.** `rvc` has two signals, `VIDEO_SIGNAL` (786635) and `RVC_STATUS` (786634), both subscribed. As a safety net they are also
+read, **one after the other**, on connecting and then every 10 s. The pure class `CameraState` keeps them (**unverified** on the car):
+
+| What `rvc` says | The deck |
+|---|---|
+| Status 2 in either signal | Hidden |
+| Status 1 in both | Shown |
+| Any other status: no value. It never changes a known value, and it is an answer, not silence | As the last real value says; with none yet, only the gear counts and the diagnostics say "the camera has not reported yet" |
+| Connected, and a signal has not answered for 25 s | Hidden, except in P, or a car that never answers could not show the deck at all |
+| Not connected | Only the gear counts, and the diagnostics say so |
+| Disconnected while the camera was on | Hidden until that signal gives a real value again, or the gear is in P |
+
+A push always wins over a read that was asked for before it. Read in the firmware: the car's service keeps no value. Each read asks the
+camera's unit again, up to five times with a second between, and holds **one lock** all that time. A write needs the same lock, and the
+car's own 360 button is a write: reads in a hurry would make the driver's button wait. Pushes do not take it. So: never read more often,
+never both at once, and silence is 25 s, above 10 s plus two reads of 5 s. When the service gets no value it means to say 99 but adds
+one like to every status, so **100** arrives, and it can at any read, not only before the first value. Pushes are only ever 1 or 2. Never
+write to `rvc`: `AVM_ICON_PRESS` opens the camera. The diagnostics log how long the reads take.
 
 ### Coming back
 
+Known limit: after a **force-stop** nothing of the deck runs, not even at the next start of the car, until the user opens it; Android
+also takes its accessibility service off the list, and the deck puts it back only with the `WRITE_SECURE_SETTINGS` grant. It tries
+three times, then waits for the user, and never writes the list when it could not read it.
+
 The car's Home button starts the stock launcher and then sends the permission-free broadcast
-`com.desaysv.systemui.ACTION_CLICK_HOME_MENU_KEY`; the deck answers by showing itself (setting, on by default). It also starts with
-the car (setting, on by default). "Leave CarDeck" in the settings closes it until it is opened again.
+`com.desaysv.systemui.ACTION_CLICK_HOME_MENU_KEY`; the deck answers by showing the current layout (setting, on by default). It also starts with
+the car (setting, on by default). "Leave CarDeck" in the settings closes it until it is opened again or the car starts. If the system
+restarts the service by itself, perhaps after a crash, the deck waits for the user.
 
 ### App windows
 
-`WindowEngine` starts an app with its explicit MAIN/LAUNCHER component and no package set. **Unverified** on the car:
+`WindowEngine` places one app at a time and checks its real bounds (accessibility windows) after each step, with a time limit. What each
+step should be is chosen by the pure `Arrangement`. **Unverified** on the car; the emulator column of "What was tried" says what it did.
 
-1. Not running, or full screen: `ActivityOptions` with launch bounds plus the bundle keys `android.activity.windowingMode=5` and
-   `android.activity.forceFreeformWindowingMode=true`, flags `NEW_TASK | LAUNCH_ADJACENT` (as the stock launcher's `FreeformHelper`).
-2. Already freeform somewhere else: bring the backdrop to the front, start the app again with `windowingMode=1` and without
-   `LAUNCH_ADJACENT`, then step 1.
-3. Check the real bounds (accessibility windows) after each step. If they are still wrong, keep the app where it is and draw the frame
-   around its real bounds. The diagnostics page says what worked.
+1. The app has no task: its explicit MAIN/LAUNCHER component, no package set, with launch bounds plus the bundle keys
+   `android.activity.windowingMode=5` and `android.activity.forceFreeformWindowingMode=true`, flags `NEW_TASK | LAUNCH_ADJACENT` (as the
+   stock launcher's `FreeformHelper`).
+2. The app has a task, full screen or freeform: `ActivityManager.moveTaskToFront` with the same bundle. It is the only public call that
+   gives a freeform window new bounds. The id of another app's task is only in the system's own report (`dumpsys activity activities`),
+   which the app reads with the two recommended permissions; without them step 1 is all there is.
+3. Still in the wrong place: once more, the other way. Then, if it covers no other app's cell, it stays where it is and the frame goes
+   around its real bounds. **If it would cover another cell, or fills the screen, it is not shown**: the backdrop goes in front, the
+   others are raised again, and its card says so and offers to open it in the centre.
+
+An app whose only task is on another display, the instrument cluster, is neither opened nor moved: that would take it from there. Its
+card says so (known only with the two recommended permissions).
+
+A screen of another package that comes up inside an app's cell (a sign-in, a permission prompt) counts as that app's. A full-screen one
+hides the deck, which returns when it closes. When steps are cut short (another layout, the camera), the app may still come up late: the
+backdrop covers it (`Leftovers`, at most five times in a row), but never an app that the deck did not open. The same for an app that was
+given up for taking too long. The apps are asked again only when their places
+changed or the deck was hidden. A scene belongs to one grid: when the screen turns it is built again.
+
+A zoomed card, or an app opened in the centre, is the same call with that one app; returning asks for the layout again.
+
+| What was tried | Android 11 emulator (stock, without the car's patches) |
+|---|---|
+| Freeform windows that do not overlap, and taps on each and on the panes | All stay visible |
+| A tap on a full-screen task behind a freeform window | It comes in front and the window is gone; the panes prevent it |
+| A new launch intent, with any flags or `windowingMode=1`, for a task already freeform | Ignored: old place, old mode |
+| `moveTaskToFront` with bounds | Moves it in about a quarter of a second; also a full-screen task |
+| Duplicate tasks after all of it | None: one for each app |
+| Title bar of a freeform window | About 57 px at the top of the app, with maximize and close buttons |
+
+**Open: the title bar.** If the car draws it too, "maximize" makes the app full screen and the deck hides (`OTHER_APP`), and the app
+card's chip must not lie over it. The diagnostics page asks.
 
 Never leave a duplicate task. An activity of ours that takes focus (permission prompt, settings intent) raises our task over the
 apps: run it in its own task and restore the layout's windows afterwards.
+
+### Diagnostics
+
+A page that stays in the app (`shell/lab`), for the owner to run in the car by hand: each test shows something, measures what it can and
+asks what the eyes see; the gear and the camera are logged with times. Results are on the page and in a text file in the app's external
+files folder. The test of the car's bars comes first and starts between them, so that the answers can be seen. If the deck may not show
+(gear, camera), the test ends without an answer and the page says why; the page itself never opens over the camera or a projection.
+It writes nothing to the car. In the mock build it also flips the simulated gear and camera, "no value" included.
 
 ## Packages (`com.carlosrpg.cardeck`)
 
@@ -95,7 +165,8 @@ Wiring is by hand in `DeckApp` (no DI library). Feeds are started only while som
   orientation the user has not drawn (a new layout) is arranged from the other one; the editor says which cards found no space there.
 - Cards: built-in types (below), or an **app card**: a name plus one or more apps in order. With more than one app, its chip
   opens a strip to switch the app drawn there; size and place never change. The choice is remembered. An app has one window: when two app cards of a layout come to the same app,
-  the first in reading order keeps it and the other shows its next app, or an empty state.
+  the first in reading order keeps it and the other shows its next app, or an empty state. In the other card's strip that app is shown
+  as unavailable.
 - Favourites: apps in the user's order; none chosen, the card shows the first installed ones.
 - Presets: Duo, Mini, Navegar, Coluna, Painel, Cinema, exactly as in the prototype.
 - **Driver side.** Cards with buttons sit on the driver's side, map and video on the other. Presets are written for a driver on
@@ -116,7 +187,7 @@ Wiring is by hand in `DeckApp` (no DI library). Feeds are started only while som
 - **Início**: closes everything and shows the active layout. **Apps**: every installed app with search; one opens over the whole
   centre area with the bars still visible. **Abertos**: the three active layouts and the running apps.
 - **Dock**: layout arrows, temperature, fan (same control), volume. Hidden while a keyboard is up.
-- **Tela cheia** in an app card's chip enlarges the card to the centre area, and back (step 2 of "App windows").
+- **Tela cheia** in an app card's chip enlarges the card to the centre area, and back ("App windows").
 - **Cluster** button: page to choose what the instrument cluster shows: the car's own view, Waze, Google Maps, widgets only; and
   widgets over the map on/off.
 - **Video in motion**: an app marked as video, shown in a card or in the centre area while speed > 0, brings a warning: audio only
