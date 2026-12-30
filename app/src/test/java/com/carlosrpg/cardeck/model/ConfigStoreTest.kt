@@ -1,0 +1,168 @@
+package com.carlosrpg.cardeck.model
+
+import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
+import java.io.File
+import kotlin.random.Random
+import org.json.JSONException
+import org.json.JSONObject
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.io.TempDir
+
+class ConfigStoreTest {
+    @TempDir
+    lateinit var dir: File
+    private val file get() = File(dir, "sub/deck.json")
+    private val bad get() = File(dir, "sub/deck.json.bad")
+
+    /** Nothing in it is a default. */
+    private val full = DeckConfig()
+        .saveAppCard(null, "Conversas \"é\"", listOf("a.b", "c.d"), true).value.chooseApp("c1", "c.d")
+        .run { save(newLayout(Grid.LANDSCAPE).add(AppCardId("c1")).value.add(BuiltinCard.TYRES).value, 1, "Meu").value }
+        .duplicate("painel", "Outro").chooseQuick(2, OpenApp("x.y")).chooseQuick(3, BuiltinAction.REGEN)
+        .copy(
+            skin = Skin.BLOCKS, mode = ThemeMode.AUTO, driverSide = DriverSide.RIGHT, videoWarning = false, answerHome = false,
+            startWithCar = true, cluster = ClusterView.WAZE, clusterWidgets = false,
+        )
+
+    private fun assertValid(c: DeckConfig, what: String) {
+        assertWithMessage(what).that(c.layouts.all { it.isValid && it.name != null }).isTrue()
+        assertWithMessage(what).that(c.allLayouts.map { it.id }).containsNoDuplicates()
+        assertWithMessage(what).that(c.active.toSet()).hasSize(3)
+        assertWithMessage(what).that(c.active.all { c.layout(it) != null }).isTrue()
+        assertWithMessage(what).that(c.selected in 0..2).isTrue()
+        assertWithMessage(what).that(c.quick.toSet()).hasSize(5)
+        assertWithMessage(what).that(c.appCards.map { it.id }).containsNoDuplicates()
+        assertWithMessage(what).that(c.appCards.all { it.apps.isNotEmpty() }).isTrue()
+        val used = c.allLayouts.flatMap { it.portrait.keys + it.landscape.keys }.filterIsInstance<AppCardId>()
+        assertWithMessage(what).that(used.all { c.appCard(it) != null }).isTrue()
+    }
+
+    private fun changed(change: JSONObject.() -> Unit) = deckConfigFromJson(JSONObject(full.toJson()).apply(change).toString())
+    private fun JSONObject.layout(i: Int) = getJSONArray("layouts").getJSONObject(i)
+
+    @Test
+    fun `everything survives the round trip`() {
+        assertThat(deckConfigFromJson(full.toJson())).isEqualTo(full)
+        assertThat(deckConfigFromJson(DeckConfig().toJson())).isEqualTo(DeckConfig())
+        assertThat(JSONObject(full.toJson()).getInt("version")).isEqualTo(1)
+        assertValid(full, "full")
+    }
+
+    @Test
+    fun `missing fields are defaults and unknown ones are ignored`() {
+        assertThat(deckConfigFromJson("{}")).isEqualTo(DeckConfig())
+        assertThat(changed { put("future", JSONObject()); put("version", 99); layout(0).put("x", 1) }).isEqualTo(full)
+        assertThat(changed { put("skin", "neon"); put("mode", 3) }).isEqualTo(full.copy(skin = Skin.AURORA, mode = ThemeMode.DARK))
+    }
+
+    @Test
+    fun `an unknown card leaves the layout, the rest stays`() {
+        val c = changed { layout(1).getJSONObject("portrait").put("radar", listOf(1, 1, 6, 12)).put("app:gone", listOf(1, 1, 6, 12)) }
+        assertThat(c).isEqualTo(full)
+    }
+
+    @Test
+    fun `a broken arrangement is made again from the other one, and with both broken the layout goes`() {
+        val broken = listOf(
+            listOf(1, 1, 6, 99), listOf(0, 1, 3, 3), listOf(1, 1, 1, 1), listOf(1, 1, 3),
+            listOf("a", 1, 3, 3), listOf(1, 5, 6, 3),
+        )
+        for (rect in broken) {
+            val one = changed { layout(1).getJSONObject("portrait").put("clock", rect) }
+            assertValid(one, "$rect")
+            assertThat(one.layouts[1].landscape).isEqualTo(full.layouts[1].landscape)
+            assertThat(one.layouts[1].portrait.keys).isEqualTo(full.layouts[1].landscape.keys)
+        }
+        val none = changed { layout(0).put("portrait", JSONObject()).put("landscape", "x") }
+        assertThat(none.layouts.map { it.id }).containsExactly("u2")
+        assertWithMessage("it was active").that(none.active).containsExactly("duo", "mini", "painel").inOrder()
+    }
+
+    @Test
+    fun `the preset cards always exist, and cards without apps go`() {
+        val c = changed { getJSONArray("appCards").getJSONObject(2).put("apps", listOf("", 3)); getJSONArray("appCards").remove(0) }
+        assertThat(c.appCard(AppCardId.NAV)).isEqualTo(AppCard.DEFAULTS[0])
+        assertThat(c.appCard(AppCardId("c1"))).isNull()
+        assertValid(c, "no c1")
+    }
+
+    @Test
+    fun `repeated or unknown entries of the active layouts and the rail are replaced in place`() {
+        val c = changed {
+            put("active", listOf("painel", "painel", "gone", "duo"))
+            put("selected", 7)
+            put("quick", listOf("voice", "nope", "voice", "app:"))
+        }
+        assertThat(c.active).containsExactly("painel", "duo", "mini").inOrder()
+        assertThat(c.selected).isEqualTo(2)
+        assertThat(c.quick).containsExactly(
+            BuiltinAction.VOICE, BuiltinAction.CLUSTER, BuiltinAction.FILES, BuiltinAction.ANDROID_AUTO, BuiltinAction.CARPLAY,
+        ).inOrder()
+    }
+
+    /** Values replaced at random: whatever still parses must load as a valid configuration. */
+    @Test
+    fun `a damaged file never loads as something invalid`() {
+        val random = Random(11)
+        val text = full.toJson()
+        val tokens = Regex(""""[^"\\]*"|-?\d+|true|false""").findAll(text).map { it.range }.toList()
+        val values = listOf(
+            "0", "-1", "7", "2147483647", "99999999999", "1.5", "null", "[]", "{}", "\"\"",
+            "\"duo\"", "\"nav\"", "true", "\"media\"",
+        )
+        var loaded = 0
+        repeat(5000) {
+            var s = text
+            tokens.shuffled(random).take(1 + random.nextInt(3)).sortedByDescending { it.first }.forEach {
+                s = s.replaceRange(it, values.random(random))
+            }
+            val c = try { deckConfigFromJson(s) } catch (_: JSONException) { return@repeat }
+            loaded++
+            assertValid(c, s)
+        }
+        assertThat(loaded).isGreaterThan(1000)
+    }
+
+    @Test
+    fun `saves and loads, replacing the old file and leaving nothing beside it`() {
+        val store = ConfigStore(file)
+        assertThat(store.load()).isEqualTo(DeckConfig())
+        assertThat(store.save(DeckConfig())).isTrue()
+        assertThat(store.save(full)).isTrue()
+        assertThat(ConfigStore(file).load()).isEqualTo(full)
+        assertThat(file.parentFile!!.list()).asList().containsExactly("deck.json")
+    }
+
+    @Test
+    fun `an unreadable file is set aside and defaults are used`() {
+        file.parentFile!!.mkdirs()
+        bad.writeText("older")
+        for (text in listOf("", "not json", "[]", full.toJson().dropLast(40))) {
+            file.writeText(text)
+            assertThat(ConfigStore(file).load()).isEqualTo(DeckConfig())
+            assertThat(file.exists()).isFalse()
+            assertThat(bad.readText()).isEqualTo(text)
+            assertThrows<JSONException> { deckConfigFromJson(text) }
+        }
+    }
+
+    @Test
+    fun `a file that lost something on reading is also kept`() {
+        file.parentFile!!.mkdirs()
+        val text = JSONObject(full.toJson()).apply { layout(0).put("portrait", 1).put("landscape", 1) }.toString()
+        file.writeText(text)
+        assertThat(ConfigStore(file).load().layouts).hasSize(1)
+        assertThat(bad.readText()).isEqualTo(text)
+    }
+
+    @Test
+    fun `a failed save says so and keeps the old file`() {
+        val store = ConfigStore(file)
+        store.save(full)
+        File(file.path + ".tmp").mkdirs()
+        assertThat(store.save(DeckConfig())).isFalse()
+        assertThat(store.load()).isEqualTo(full)
+    }
+}

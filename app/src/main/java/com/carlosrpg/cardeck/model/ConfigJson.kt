@@ -1,0 +1,105 @@
+package com.carlosrpg.cardeck.model
+
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+/** Raise it when an old file needs more than defaults for what is missing, and convert in [deckConfigFromJson]. */
+private const val VERSION = 1
+
+fun DeckConfig.toJson(): String = JSONObject()
+    .put("version", VERSION)
+    .put("layouts", JSONArray(layouts.map {
+        JSONObject().put("id", it.id).put("name", it.name).put("portrait", it.portrait.toJson()).put("landscape", it.landscape.toJson())
+    }))
+    .put("appCards", JSONArray(appCards.map {
+        JSONObject().put("id", it.id).put("name", it.name).put("apps", JSONArray(it.apps)).put("video", it.video).put("chosen", it.chosen)
+    }))
+    .put("active", JSONArray(active))
+    .put("selected", selected)
+    .put("quick", JSONArray(quick.map { it.key }))
+    .put("skin", skin.key)
+    .put("mode", mode.key)
+    .put("driverSide", driverSide.key)
+    .put("videoWarning", videoWarning)
+    .put("answerHome", answerHome)
+    .put("startWithCar", startWithCar)
+    .put("cluster", cluster.key)
+    .put("clusterWidgets", clusterWidgets)
+    .toString()
+
+/**
+ * The result is always valid. What is missing or wrong becomes the default, an unknown card is left out, a broken arrangement is made
+ * again from the layout's other one, and a layout with both broken is dropped.
+ */
+@Throws(JSONException::class)
+fun deckConfigFromJson(text: String): DeckConfig {
+    val json = JSONObject(text)
+    val default = DeckConfig()
+    val appCards = json.objects("appCards").mapNotNull(::readAppCard).distinctBy { it.id }
+        .let { read -> read + AppCard.DEFAULTS.filter { d -> read.none { it.id == d.id } } }
+    val cardIds = (BuiltinCard.entries + appCards.map { AppCardId(it.id) }).associateBy { it.key }
+    val layouts = json.objects("layouts").mapNotNull { readLayout(it, cardIds) }.distinctBy { it.id }
+    val layoutIds = Preset.entries.map { it.id }
+    val known = layoutIds + layouts.map { it.id }
+    return DeckConfig(
+        layouts = layouts,
+        appCards = appCards,
+        active = json.optJSONArray("active")?.let { a ->
+            fillSlots(a.items().map { id -> known.find { it == id } }, default.active.size, layoutIds)
+        } ?: default.active,
+        selected = (json.opt("selected") as? Int ?: default.selected).coerceIn(default.active.indices),
+        quick = json.optJSONArray("quick")?.let { q ->
+            fillSlots(q.items().map { (it as? String)?.let(QuickAction::of) }, default.quick.size, QuickAction.DEFAULTS)
+        } ?: default.quick,
+        skin = json.enum("skin", default.skin),
+        mode = json.enum("mode", default.mode),
+        driverSide = json.enum("driverSide", default.driverSide),
+        videoWarning = json.optBoolean("videoWarning", default.videoWarning),
+        answerHome = json.optBoolean("answerHome", default.answerHome),
+        startWithCar = json.optBoolean("startWithCar", default.startWithCar),
+        cluster = json.enum("cluster", default.cluster),
+        clusterWidgets = json.optBoolean("clusterWidgets", default.clusterWidgets),
+    )
+}
+
+private fun Cards.toJson() = JSONObject().also { json ->
+    forEach { (id, r) -> json.put(id.key, JSONArray(listOf(r.col, r.row, r.cols, r.rows))) }
+}
+
+private fun readAppCard(json: JSONObject): AppCard? {
+    val id = json.text("id") ?: return null
+    val apps = json.optJSONArray("apps")?.items().orEmpty().filterIsInstance<String>().filter(String::isNotBlank).distinct()
+    if (apps.isEmpty()) return null
+    return AppCard(id, json.text("name"), apps, json.optBoolean("video"), json.text("chosen")?.takeIf { it in apps })
+}
+
+private fun readLayout(json: JSONObject, cardIds: Map<String, CardId>): Layout? {
+    val id = json.text("id")?.takeIf { Preset.of(it) == null } ?: return null
+    fun cards(grid: Grid, key: String) = json.optJSONObject(key)?.let { o ->
+        o.keys().asSequence().mapNotNull { k -> cardIds[k]?.let { it to readRect(o.optJSONArray(k)) } }.toMap()
+    }?.takeIf { it.isValid(grid) }
+
+    val portrait = cards(Grid.PORTRAIT, "portrait")
+    val landscape = cards(Grid.LANDSCAPE, "landscape")
+    return Layout(
+        id, json.text("name") ?: id,
+        portrait ?: landscape?.arrangedOn(Grid.PORTRAIT) ?: return null,
+        landscape ?: portrait?.arrangedOn(Grid.LANDSCAPE) ?: return null,
+    )
+}
+
+/** Anything but four whole numbers gives a rectangle that no grid accepts. */
+private fun readRect(json: JSONArray?): CellRect {
+    val n = json?.items().orEmpty().map { it as? Int ?: 0 }
+    return if (n.size == 4) CellRect(n[0], n[1], n[2], n[3]) else CellRect(0, 0, 0, 0)
+}
+
+private val Enum<*>.key get() = name.lowercase()
+
+private inline fun <reified T : Enum<T>> JSONObject.enum(key: String, default: T): T =
+    enumValues<T>().find { it.key == opt(key) } ?: default
+
+private fun JSONObject.text(key: String) = (opt(key) as? String)?.takeIf(String::isNotBlank)
+private fun JSONArray.items(): List<Any?> = List(length(), ::opt)
+private fun JSONObject.objects(key: String) = optJSONArray(key)?.items().orEmpty().filterIsInstance<JSONObject>()

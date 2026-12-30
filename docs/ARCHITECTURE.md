@@ -68,18 +68,21 @@ Wiring is by hand in `DeckApp` (no DI library). Feeds are started only while som
 ## Model
 
 - Grid: portrait 6 columns x 12 rows, landscape 12 x 6. A card is a rectangle of whole cells.
-- `Layout` = id, name, cards for portrait and for landscape. Both must be valid on their own.
+- `Layout` = id, name, cards for portrait and for landscape. Both must be valid on their own, and each is edited on its own. An
+  orientation the user has not drawn (a new layout) is arranged from the other one.
 - Cards: built-in types (below), or an **app card**: a name plus one or more apps in order. With more than one app, its chip
   opens a strip to switch the app drawn there; size and place never change. The choice is remembered.
 - Presets: Duo, Mini, Navegar, Coluna, Painel, Cinema, exactly as in the prototype.
 - **Driver side.** Cards with buttons sit on the driver's side, map and video on the other. Presets are written for a driver on
-  the left; the setting "driver on the right" mirrors columns and moves the rail.
+  the left; the setting "driver on the right" mirrors columns and moves the rail. Every layout, the user's too, is stored as for a driver on
+  the left; `DeckConfig.cards` gives the cards as shown.
 - Three active layouts, changed with the dock's arrows. Any number of saved layouts. The user can edit, create, duplicate,
   rename and delete their own; editing a preset saves a copy.
 - Rail: five fixed buttons (Início, Voltar, Apps, Abertos, Ajustes) and five the user picks. Defaults: Cluster, Arquivos,
   Android Auto, CarPlay, Mensagens. Others offered: drive/battery mode, regeneration, auto hold, recirculation, A/C, voice,
   notifications, any installed app.
-- Stored as versioned JSON; an unreadable or invalid file falls back to defaults and keeps the bad file beside it.
+- Stored as versioned JSON; an unreadable or invalid file falls back to defaults and keeps the bad file beside it (`.bad`).
+  Only what is broken falls back: one bad layout does not cost the others.
 
 ## Behaviour
 
