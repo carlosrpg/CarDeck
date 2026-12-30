@@ -15,6 +15,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -28,6 +29,8 @@ class CarSignals(private val bus: CarBus, private val events: CarEventClient?) {
         val gear: Int? = null, val gearAt: Long = 0,
         val connection: ConnectionState = ConnectionState.DISCONNECTED,
         val rvc: CameraState = CameraState(),
+        /** How long the last read of each camera signal took, for the diagnostics. */
+        val videoMs: Long? = null, val reversingMs: Long? = null,
     )
 
     private val _raw = MutableStateFlow(Raw())
@@ -45,7 +48,7 @@ class CarSignals(private val bus: CarBus, private val events: CarEventClient?) {
         } catch (e: LinkageError) {
             Log.w(TAG, "bind $DOMAIN", e)
         }
-        // One loop each: a call that never returns must not freeze the other signal.
+        // Apart from the camera: a call that never returns must not freeze the other.
         scope.launch(Dispatchers.IO) {
             while (true) {
                 val gear = bus.getItemValueOrNull(VDEventCarInfo.MODULE_READONLY_INFO, TelemetryIds.ITEM_GEAR)
@@ -64,8 +67,16 @@ class CarSignals(private val bus: CarBus, private val events: CarEventClient?) {
                 }
             }
         }
-        // One loop each here too: the car's service can take seconds to answer one of them.
-        Signal.entries.forEach { signal -> scope.launch(Dispatchers.IO) { poll(events, signal) } }
+        // Apart from the state, which must change at once even while a read is stuck.
+        scope.launch(Dispatchers.IO) {
+            events.connectionState(DOMAIN).collectLatest { state ->
+                while (state == ConnectionState.CONNECTED) {
+                    // One after the other and seldom: a read holds the lock that the car's own 360 button needs. The pushes do the work.
+                    Signal.entries.forEach { read(events, it) }
+                    delay(CAMERA_MS)
+                }
+            }
+        }
     }
 
     private enum class Signal(val id: Int, val of: (CameraState) -> RvcSignal, val with: (CameraState, RvcSignal) -> CameraState) {
@@ -73,16 +84,15 @@ class CarSignals(private val bus: CarBus, private val events: CarEventClient?) {
         REVERSING(VDEventRvc.RVC_STATUS, { it.reversing }, { s, v -> s.copy(reversing = v) }),
     }
 
-    private suspend fun poll(events: CarEventClient, signal: Signal) {
-        while (true) {
-            val asked = signal.of(_raw.value.rvc).changes
-            // No vendor call unless connected: the client would bind again by itself, and a refused bind kills the process.
-            if (events.connectionState(DOMAIN).value == ConnectionState.CONNECTED) {
-                val status = status(events.pollRawValue(signal.id))
-                change(signal) { it.read(status, asked, now()) }
-            }
-            delay(CAMERA_MS)
-        }
+    private fun read(events: CarEventClient, signal: Signal) {
+        // No vendor call unless connected: the client would bind again by itself, and a refused bind kills the process.
+        if (events.connectionState(DOMAIN).value != ConnectionState.CONNECTED) return
+        val asked = signal.of(_raw.value.rvc).changes
+        val start = now()
+        val status = status(events.pollRawValue(signal.id))
+        val took = now() - start
+        change(signal) { it.read(status, asked, now()) }
+        _raw.update { if (signal == Signal.VIDEO) it.copy(videoMs = took) else it.copy(reversingMs = took) }
     }
 
     private fun change(signal: Signal, by: (RvcSignal) -> RvcSignal) =
@@ -96,7 +106,7 @@ class CarSignals(private val bus: CarBus, private val events: CarEventClient?) {
         const val TAG = "DeckSignals"
         const val DOMAIN = "rvc"
         const val GEAR_MS = 500L
-        const val CAMERA_MS = 1_000L
+        const val CAMERA_MS = 10_000L
         const val STALE_MS = 4_000L
     }
 }

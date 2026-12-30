@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -87,6 +88,8 @@ class Lab(private val app: DeckApp) {
     private var job: Job? = null
     private var watching: Job? = null
     private var homes = 0
+    /** One write at a time. */
+    private val files = Dispatchers.IO.limitedParallelism(1)
     private val name = "lab-${DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(LocalDateTime.now())}.txt"
 
     fun answer(answer: Answer) {
@@ -95,7 +98,7 @@ class Lab(private val app: DeckApp) {
 
     fun tapPane() = _state.update { it.copy(paneTaps = it.paneTaps + 1) }
 
-    /** The text field needs the keyboard, and with it the focus. */
+    /** The text field, in a sheet as the deck's own will be, needs the keyboard, and with it the focus. */
     fun type(on: Boolean) {
         _state.update { it.copy(typing = on) }
         DeckService.running.value?.let { service -> service.show(keyboardScene(service)) }
@@ -132,7 +135,12 @@ class Lab(private val app: DeckApp) {
             combine(app.signals.raw, DeckService.state) { raw, deck ->
                 // The answer's own time changes with every reading.
                 val (video, reversing) = raw.rvc.video.last to raw.rvc.reversing.last
-                listOf("gear=${raw.gear}", "rvc=${raw.connection}", "video=$video", "reversing=$reversing", "hidden=${deck.hidden}")
+                // In whole seconds, or every read would be a line.
+                val reads = listOf(raw.videoMs, raw.reversingMs).joinToString("/") { ms -> "${ms?.div(1_000)}s" }
+                listOf(
+                    "gear=${raw.gear}", "rvc=${raw.connection}", "video=$video", "reversing=$reversing", "camera=${app.signals.camera()}",
+                    "reads=$reads", "hidden=${deck.hidden}",
+                )
             }.distinctUntilChanged().collect { note(it.joinToString("  ")) }
         }
     }
@@ -203,6 +211,7 @@ class Lab(private val app: DeckApp) {
             appendLine("strip ${f.strip.height} dock ${f.dock.height} density ${app.resources.displayMetrics.densityDpi}")
         }
         appendLine("apps ${s.apps}")
+        app.signals.raw.value.let { appendLine("last camera reads: video ${it.videoMs} ms, reversing ${it.reversingMs} ms") }
         s.results.forEach { (check, r) ->
             appendLine("== $check: ${r.answer}")
             r.lines.forEach { appendLine("   $it") }
@@ -213,7 +222,7 @@ class Lab(private val app: DeckApp) {
 
     suspend fun save() {
         val text = report()
-        val saved = withContext(Dispatchers.IO) {
+        val saved = withContext(files) {
             try {
                 File(app.getExternalFilesDir(null), name).apply { writeText(text) }.path
             } catch (e: IOException) {
@@ -224,7 +233,7 @@ class Lab(private val app: DeckApp) {
         _state.update { it.copy(file = saved) }
     }
 
-    private fun keyboardScene(service: DeckService) = labScene(service, this, emptyMap(), Place.HIGH)
+    private fun keyboardScene(service: DeckService) = labScene(service, this, emptyMap(), info = null)
 
     private class NotShown(val reason: HideReason?) : Exception()
 
@@ -290,6 +299,8 @@ class Lab(private val app: DeckApp) {
                 }
                 Check.BARS -> bars()
                 Check.HOME -> {
+                    // The dock would cover the car's button.
+                    service.coverOverride = false
                     show(two, quiet = true)
                     val before = homes
                     ask(R.string.ask_home).also { lines += "home broadcasts ${homes - before}" }
@@ -338,7 +349,9 @@ class Lab(private val app: DeckApp) {
             _state.update { it.copy(question = null) }
             val start = SystemClock.elapsedRealtime()
             service.show(scene, front = DeckService.ownPage.value)
-            val done = withTimeoutOrNull(PRESENT_MS) { unlessHidden(service.arranged.filterNotNull(), hidden, HIDDEN_MS) }
+            // No app is moved while a sheet is open: then the deck being there is enough.
+            val ready = if (scene.sheet == null) service.arranged.filterNotNull() else hidden.filter { it == null }.map { emptyList() }
+            val done = withTimeoutOrNull(PRESENT_MS) { unlessHidden(ready, hidden, HIDDEN_MS) }
                 ?: throw NotShown(DeckService.state.value.hidden)
             if (quiet && done.all { it.bounds?.near(it.target) == true }) return
             done.forEach { lines += it.line() }

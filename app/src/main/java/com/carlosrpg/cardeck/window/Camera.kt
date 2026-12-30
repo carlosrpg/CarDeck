@@ -65,7 +65,7 @@ data class CameraState(val connected: Boolean = false, val video: RvcSignal = Rv
     }
 
     companion object {
-        /** The car's service may take 5 s, trying again once a second, before it answers that it has no value. */
-        const val SILENT_MS = 8_000L
+        /** Above the 10 s between two rounds of reads and the 5 s that each of the two may take to answer that it has no value. */
+        const val SILENT_MS = 25_000L
     }
 }

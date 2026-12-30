@@ -42,6 +42,7 @@ import com.carlosrpg.cardeck.window.Camera
 import com.carlosrpg.cardeck.window.DeckAccessibilityService
 import com.carlosrpg.cardeck.window.HideReason
 import com.carlosrpg.cardeck.window.Tasks
+import kotlinx.coroutines.launch
 
 /** "Diagnostics": starts the checks and shows their results, large enough to photograph. The deck stays away while it is in front. */
 class LabActivity : ComponentActivity() {
@@ -61,6 +62,8 @@ class LabActivity : ComponentActivity() {
 
     override fun onStop() {
         DeckService.ownPage.value = false
+        // With what the log has since the last check: the 360 camera is tried on this page.
+        deck.scope.launch { lab.save() }
         super.onStop()
     }
 
@@ -107,7 +110,7 @@ class LabActivity : ComponentActivity() {
                 Words("gear=${raw.gear} (${deck.signals.gear()})   rvc=${raw.connection}", size = 24)
                 val camera = deck.signals.camera()
                 Words("VIDEO_SIGNAL=${raw.rvc.video.last}   RVC_STATUS=${raw.rvc.reversing.last}   ($camera)", size = 24)
-                Words("hidden=${hidden.hidden}", size = 24)
+                Words("read in ${raw.videoMs} ms, ${raw.reversingMs} ms   hidden=${hidden.hidden}", size = 24)
                 hidden.hidden?.takeIf { it != HideReason.OWN_PAGE }?.let { Words(stringResource(it.text), size = 26, bold = true, color = Warn) }
                 when (camera) {
                     Camera.NOT_CONNECTED -> Words(stringResource(R.string.lab_no_camera), size = 22, color = Warn)

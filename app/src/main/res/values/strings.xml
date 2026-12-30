@@ -69,5 +69,5 @@
     <string name="lab_camera_not_reported">The camera has not reported yet: only the gear hides the deck.</string>
     <string name="lab_try_camera">In P, open the 360 camera with the car\'s own button and close it: the change must appear in the list at the end of this page.</string>
     <string name="lab_home">The Home button</string>
-    <string name="ask_home">Press the car\'s Home button. Did this screen come back by itself, with the two apps?</string>
+    <string name="ask_home">Press the car\'s Home button, in its bar at the bottom of the screen. Did this screen come back by itself, with the two apps?</string>
 </resources>

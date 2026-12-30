@@ -68,5 +68,5 @@
     <string name="lab_camera_not_reported">A câmera ainda não informou nada: só a marcha esconde o deck.</string>
     <string name="lab_try_camera">Em P, abra a câmera 360 pelo botão do carro e feche: a mudança deve aparecer na lista no fim desta página.</string>
     <string name="lab_home">O botão Home</string>
-    <string name="ask_home">Aperte o botão Home do carro. Esta tela voltou sozinha, com os dois apps?</string>
+    <string name="ask_home">Aperte o botão Home do carro, na barra dele embaixo na tela. Esta tela voltou sozinha, com os dois apps?</string>
 </resources>

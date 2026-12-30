@@ -76,4 +76,17 @@ class CameraTest {
         val gone = state.disconnected().video { it.read(1, state.video.changes, 5) }
         assertThat(gone.video.value).isNull()
     }
+
+    @Test
+    fun `reads as slow as the car's service can be are not silence`() {
+        // A round every 10 s after the one before, each read taking 5 s.
+        var state = both(none, none, now = 0)
+        for (round in 0L until 5) {
+            val start = round * 20_000 + 10_000
+            assertThat(state.camera(start + 4_999)).isEqualTo(Camera.NOT_REPORTED)
+            state = state.video { it.read(none, it.changes, start + 5_000) }
+            assertThat(state.camera(start + 9_999)).isEqualTo(Camera.NOT_REPORTED)
+            state = state.reversing { it.read(none, it.changes, start + 10_000) }
+        }
+    }
 }

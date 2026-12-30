@@ -91,7 +91,6 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
     /** Where the apps were last asked to be; null: they have to be asked again. */
     private var asked: Map<String, PxRect>? = null
     private val leftovers = Leftovers()
-    private var coveredAt = 0L
 
     /** The backdrop has to come in front of what is there, as soon as the car and the permissions allow. */
     private var raise = false
@@ -267,11 +266,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             raise = false
             engine.showBackdrop()
         }
-        val now = SystemClock.elapsedRealtime()
-        if (leftovers.toCover(reason, screen?.apps.orEmpty(), engine.placed.value, now) && now - coveredAt > COVER_AGAIN_MS) {
-            coveredAt = now
-            engine.showBackdrop()
-        }
+        if (leftovers.toCover(reason, screen?.apps.orEmpty(), engine.placed.value, SystemClock.elapsedRealtime())) engine.showBackdrop()
         if (reason != null) return
         if ((screen?.keyboard != null) != keyboard) {
             keyboard = !keyboard
@@ -303,7 +298,11 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         if (panes.hidden || now.sheet != null) return
         asked = wanted
         arranging = lifecycleScope.launch {
-            _arranged.value = engine.arrange(wanted, frame.usable)
+            val reports = engine.arrange(wanted, frame.usable, leftovers.packages.toSet())
+            // Given up, but it may still come up.
+            val slow = reports.filter { it.outcome == Outcome.TIMED_OUT }.associate { it.app.substringBefore('/') to it.target }
+            leftovers.cut(slow, SystemClock.elapsedRealtime())
+            _arranged.value = reports
             draw()
         }
     }
@@ -317,16 +316,16 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         val absent = done.orEmpty().filter { it.outcome != Outcome.PLACED && it.outcome != Outcome.ELSEWHERE }
         val unit = frame.unit
         val bodies = LinkedHashMap<String, PxRect>()
-        fun add(id: String, bounds: PxRect, bar: Boolean = false, content: @Composable () -> Unit) {
+        fun add(id: String, bounds: PxRect, bar: Boolean = false, off: Boolean = false, content: @Composable () -> Unit) {
             // A window was refused, and the deck has closed.
             if (scene == null) return
             bodies[id] = bounds
-            panes.show(id, bounds, unit, bar, focusable = id == now.focus, content = content)
+            panes.show(id, bounds, unit, bar, focusable = id == now.focus, off = off, content = content)
         }
-        add("strip", frame.strip, frame.cover, now.strip)
+        add("strip", frame.strip, frame.cover, content = now.strip)
         add("rail", frame.rail, content = now.rail)
-        // Over the car's bars it would also lie over the keyboard.
-        if (!keyboard) add("dock", frame.dock, frame.cover, now.dock)
+        // Over the car's bars it would also lie over the keyboard. Kept, or the panes would change and a sheet lose its text field.
+        add("dock", frame.dock, frame.cover, off = keyboard, content = now.dock)
         now.panes.forEach { (id, cell) -> add(id, frame.cell(cell)) { now.pane(id) } }
         absent.forEach { add("missing ${it.app}", frame.cell(now.apps.getValue(it.app))) { now.missing(it) } }
         val gaps = frame.fillers(holes, bodies.values.toList())
@@ -358,7 +357,6 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         private const val NOTIFICATION_ID = 1
         private const val CHANNEL = "deck"
         private const val CHECK_MS = 250L
-        private const val COVER_AGAIN_MS = 1_000L
         private const val ACTION_HOME = "com.desaysv.systemui.ACTION_CLICK_HOME_MENU_KEY"
         /** Nothing of ours may come over these, a page neither. */
         val IN_FRONT = setOf(HideReason.REVERSE, HideReason.CAMERA, HideReason.PROJECTION)

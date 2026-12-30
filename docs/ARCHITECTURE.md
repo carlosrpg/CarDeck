@@ -17,7 +17,7 @@ Nothing here is the system HOME app: the car does not allow replacing it. The de
 | Backdrop | `BackdropActivity`: full screen, draws the wallpaper | **Never receives a touch while the deck floats:** a tap on a full-screen task brings it in front of every freeform window. Otherwise it is an ordinary page: why the deck is hidden, what is missing, and the ways out |
 | App windows | Real apps (Waze, YouTube...) in freeform windows, placed exactly over their cell | **Two app windows of a layout never overlap.** Only an app opened in the centre area covers the others, on purpose |
 | Panes | Our overlays: status strip, left rail, bottom dock, one per built-in card, one frame per app card, full pages | **Every pixel that is not an app window belongs to a touchable pane**, gaps included |
-| Sheets | App switcher strip, editor, warning dialog | Above the panes, **between the strip and the dock**: in cover mode those two are on a higher layer, so a sheet never extends under them. A sheet or a page is `Scene.sheet`: one pane over the whole centre, kept above every other, and no app is moved while it is open |
+| Sheets | App switcher strip, editor, warning dialog | Above the panes, **between the strip and the dock**: in cover mode those two are on a higher layer, so a sheet never extends under them. A sheet or a page is `Scene.sheet`: one pane over the whole centre, kept above every other, and no app is moved while it is open. It may hold a text field: with the keyboard up the dock is not drawn, but its window stays, because a sheet whose neighbours change is made again and loses the focus |
 
 An overlay swallows touches even where it is transparent, so an app's area is a real hole: no window of ours there except
 small ones (the app card's chip) and untouchable decoration (rounded corners).
@@ -62,22 +62,24 @@ car's own interface usable: no window outlives the process.
 **The eye.** Android does not list an app window that touchable ones cover completely, so the deck would never see what comes in front.
 One pixel of the margin beside the centre (`DeckFrame.eye`) is therefore open in every scene: no card, gap, sheet or zoomed app covers it.
 
-**The camera.** `rvc` has two signals, `VIDEO_SIGNAL` (786635) and `RVC_STATUS` (786634), both subscribed **and** read again every second,
-each on its own. The pure class `CameraState` keeps them (**unverified** on the car):
+**The camera.** `rvc` has two signals, `VIDEO_SIGNAL` (786635) and `RVC_STATUS` (786634), both subscribed. As a safety net they are also
+read, **one after the other**, on connecting and then every 10 s. The pure class `CameraState` keeps them (**unverified** on the car):
 
 | What `rvc` says | The deck |
 |---|---|
 | Status 2 in either signal | Hidden |
 | Status 1 in both | Shown |
 | Any other status: no value. It never changes a known value, and it is an answer, not silence | As the last real value says; with none yet, only the gear counts and the diagnostics say "the camera has not reported yet" |
-| Connected, and a signal has not answered for 8 s | Hidden, except in P, or a car that never answers could not show the deck at all |
+| Connected, and a signal has not answered for 25 s | Hidden, except in P, or a car that never answers could not show the deck at all |
 | Not connected | Only the gear counts, and the diagnostics say so |
 | Disconnected while the camera was on | Hidden until that signal gives a real value again, or the gear is in P |
 
-A push always wins over a read that was asked for before it. The car's service (read in the firmware) keeps nothing: each read asks the
-camera's unit again, up to five times with a second between, so an answer can take over 5 s; that is why silence is 8 s. When it gets no
-value it means to say 99 but adds one like to every status, so **100** arrives, and it can at any read, not only before the first
-value. Pushes are only ever 1 or 2. Never write to `rvc`: `AVM_ICON_PRESS` opens the camera.
+A push always wins over a read that was asked for before it. Read in the firmware: the car's service keeps no value. Each read asks the
+camera's unit again, up to five times with a second between, and holds **one lock** all that time. A write needs the same lock, and the
+car's own 360 button is a write: reads in a hurry would make the driver's button wait. Pushes do not take it. So: never read more often,
+never both at once, and silence is 25 s, above 10 s plus two reads of 5 s. When the service gets no value it means to say 99 but adds
+one like to every status, so **100** arrives, and it can at any read, not only before the first value. Pushes are only ever 1 or 2. Never
+write to `rvc`: `AVM_ICON_PRESS` opens the camera. The diagnostics log how long the reads take.
 
 ### Coming back
 
@@ -110,7 +112,8 @@ card says so (known only with the two recommended permissions).
 
 A screen of another package that comes up inside an app's cell (a sign-in, a permission prompt) counts as that app's. A full-screen one
 hides the deck, which returns when it closes. When steps are cut short (another layout, the camera), the app may still come up late: the
-backdrop covers it (`Leftovers`), but never an app that the deck did not open. The apps are asked again only when their places
+backdrop covers it (`Leftovers`, at most five times in a row), but never an app that the deck did not open. The same for an app that was
+given up for taking too long. The apps are asked again only when their places
 changed or the deck was hidden. A scene belongs to one grid: when the screen turns it is built again.
 
 A zoomed card, or an app opened in the centre, is the same call with that one app; returning asks for the layout again.

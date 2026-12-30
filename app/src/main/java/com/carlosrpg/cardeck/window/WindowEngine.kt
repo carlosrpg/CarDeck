@@ -58,8 +58,9 @@ class WindowEngine(
      * Makes the screen show exactly these apps. [targets]: package name, or `package/class`, to pixels; they must not overlap. For a
      * zoomed card, or an app opened in the centre, ask for that one app over the centre; to return, ask for the layout again.
      * Cancel it freely: the next call starts from what is on screen. [usable] is the deck's area, to know a full-screen window.
+     * [late]: packages of steps that were cut short, which may still come up and are not to be taken for a screen of another app.
      */
-    suspend fun arrange(targets: Map<String, PxRect>, usable: PxRect): List<AppReport> = one.withLock {
+    suspend fun arrange(targets: Map<String, PxRect>, usable: PxRect, late: Set<String>): List<AppReport> = one.withLock {
         val components = targets.keys.associateWith(::resolve)
         val away = tasks.read().orEmpty().groupBy { it.packageName }.filterValues { all -> all.none { it.display == CENTRE } }.keys
         // Two names for one package would fight for its only window: the first keeps it.
@@ -70,7 +71,7 @@ class WindowEngine(
         // Those still in place: another package there is a screen of theirs.
         val asked = places.filterTo(mutableMapOf()) { (p, at) -> _placed.value[p]?.near(at) == true }
         val others = look()?.apps.orEmpty().filter { w -> asked.values.none { it.holds(w.bounds) } }.mapNotNull { it.packageName }
-        val before = (others + _placed.value.keys - byPackage.keys).toSet()
+        val before = (others + _placed.value.keys + late - byPackage.keys).toSet()
         val ways = mutableMapOf<String, Way>()
         val steps = byPackage.keys.associateWith { mutableListOf<String>() }
         fun outcomeBounds() = byPackage.keys.mapNotNull { p -> plan.boundsOf(p)?.let { p to it } }.toMap()

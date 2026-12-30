@@ -28,7 +28,7 @@ class PaneHost<T>(private val owner: T, private val onFailure: (Throwable) -> Un
     where T : Context, T : LifecycleOwner, T : SavedStateRegistryOwner {
 
     /** [context] made the window and has to remove it: the accessibility service for [bar] ones. */
-    private class Pane(val view: ComposeView, val context: Context, val bar: Boolean, var bounds: PxRect, var focusable: Boolean)
+    private class Pane(val view: ComposeView, val context: Context, val bar: Boolean, var bounds: PxRect, var focusable: Boolean, var off: Boolean)
 
     private val panes = LinkedHashMap<String, Pane>()
 
@@ -36,20 +36,26 @@ class PaneHost<T>(private val owner: T, private val onFailure: (Throwable) -> Un
     var hidden = true
         set(value) {
             field = value
-            panes.values.forEach { it.view.visibility = if (value) View.GONE else View.VISIBLE }
+            panes.values.forEach(::setVisibility)
         }
 
     /**
      * Adds the pane [id], or moves and redraws it. Its content is measured in the prototype's units (1.dp is one pixel of the 900 wide
      * drawing). [bar]: above the car's own bars, through the accessibility service. A later pane is above an earlier one.
+     * [off]: not drawn and not touched, but it keeps its place in that order.
      */
-    fun show(id: String, bounds: PxRect, unit: Float, bar: Boolean = false, focusable: Boolean = false, content: @Composable () -> Unit) {
+    fun show(
+        id: String, bounds: PxRect, unit: Float, bar: Boolean = false, focusable: Boolean = false, off: Boolean = false,
+        content: @Composable () -> Unit,
+    ) {
         if (bounds.width <= 0 || bounds.height <= 0) return remove(id)
         val drawn: @Composable () -> Unit = { CompositionLocalProvider(LocalDensity provides Density(unit, 1f), content = content) }
         guarded {
             val old = panes[id]
             if (old != null && old.bar == bar) {
                 old.view.setContent(drawn)
+                old.off = off
+                setVisibility(old)
                 if (old.bounds != bounds || old.focusable != focusable) {
                     old.bounds = bounds
                     old.focusable = focusable
@@ -63,10 +69,10 @@ class PaneHost<T>(private val owner: T, private val onFailure: (Throwable) -> Un
                 setViewTreeLifecycleOwner(owner)
                 setViewTreeSavedStateRegistryOwner(owner)
                 setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
-                visibility = if (hidden) View.GONE else View.VISIBLE
                 setContent(drawn)
             }
-            val pane = Pane(view, context, bar, bounds, focusable)
+            val pane = Pane(view, context, bar, bounds, focusable, off)
+            setVisibility(pane)
             context.windows().addView(view, params(pane, id))
             panes[id] = pane
         }
@@ -97,6 +103,10 @@ class PaneHost<T>(private val owner: T, private val onFailure: (Throwable) -> Un
             removeAll()
             onFailure(e)
         }
+    }
+
+    private fun setVisibility(pane: Pane) {
+        pane.view.visibility = if (hidden || pane.off) View.GONE else View.VISIBLE
     }
 
     private fun Pane.update() = context.windows().updateViewLayout(view, params(this, null))

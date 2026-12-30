@@ -16,7 +16,7 @@ class LeftoversTest {
     @Test
     fun `an app of the layout before that comes up late is covered, full screen or in its old cell`() {
         assertThat(cover(AppWindow("video", all))).isTrue()
-        assertThat(cover(AppWindow("video", cell), AppWindow("map", below))).isTrue()
+        assertThat(cover(AppWindow("video", cell), AppWindow("map", below), now = 3_000)).isTrue()
     }
 
     @Test
@@ -56,5 +56,24 @@ class LeftoversTest {
     fun `nothing was cut, nothing is covered`() {
         left.clear()
         assertThat(cover(AppWindow("video", all))).isFalse()
+    }
+
+    @Test
+    fun `asked for once a second, and only a few times until the deck was visible or another cut`() {
+        fun asks(from: Long) = (0 until 100).count { cover(AppWindow("video", all), now = from + it * 250L) }
+        assertThat(cover(AppWindow("video", all), now = 1_000)).isTrue()
+        assertThat(cover(AppWindow("video", all), now = 1_250)).isFalse()
+        assertThat(asks(from = 2_000)).isEqualTo(4)
+        cover(reason = null, now = 30_000)
+        assertThat(asks(from = 31_000)).isEqualTo(5)
+        left.cut(mapOf("map" to below), now = 60_000)
+        assertThat(asks(from = 61_000)).isEqualTo(5)
+    }
+
+    @Test
+    fun `its packages are those cut, until forgotten`() {
+        assertThat(left.packages).containsExactly("video")
+        cover(reason = null, now = 200_000)
+        assertThat(left.packages).isEmpty()
     }
 }

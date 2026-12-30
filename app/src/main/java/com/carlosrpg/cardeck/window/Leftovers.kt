@@ -13,11 +13,18 @@ class Leftovers {
     /** Something that is not the deck's has been in front since the cut. */
     private var stranger = false
 
+    /** Times the backdrop was asked for since the deck was last visible, and when it may be again. */
+    private var covers = 0
+    private var coverAt = 0L
+
+    val packages: Set<String> get() = cells.keys
+
     /** [apps]: packages and the places they were asked to come to. */
     fun cut(apps: Map<String, PxRect>, now: Long) {
         if (apps.isEmpty()) return
         cells += apps
         until = now + LATE_MS
+        covers = 0
     }
 
     /**
@@ -27,6 +34,7 @@ class Leftovers {
     fun toCover(reason: HideReason?, apps: List<AppWindow>, placed: Map<String, PxRect>, now: Long): Boolean {
         if (reason == null) {
             stranger = false
+            covers = 0
             if (now >= until) cells.clear()
             return false
         }
@@ -40,12 +48,19 @@ class Leftovers {
             return false
         }
         // After another app, a full-screen one may be the user's choice; one in its cell is still ours.
-        return !stranger || apps.all { w -> ours.values.any { it.holds(w.bounds) } }
+        if (stranger && apps.any { w -> ours.values.none { it.holds(w.bounds) } }) return false
+        // One that comes back over the backdrop again and again is left there.
+        if (now < coverAt || covers == MAX_COVERS) return false
+        coverAt = now + COVER_AGAIN_MS
+        covers++
+        return true
     }
 
     fun clear() = cells.clear()
 
     private companion object {
         const val LATE_MS = 15_000L
+        const val COVER_AGAIN_MS = 1_000L
+        const val MAX_COVERS = 5
     }
 }

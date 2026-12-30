@@ -17,6 +17,7 @@ import com.carlosrpg.cardeck.model.PxRect
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * The deck's eyes: which app windows are on the centre display, where, and whether a keyboard is up. It also sends Back, and gives
@@ -44,6 +46,7 @@ class DeckAccessibilityService : AccessibilityService() {
     private val asked = ConcurrentHashMap.newKeySet<Int>()
 
     override fun onServiceConnected() {
+        attempts = 0
         _running.value = this
         scope.launch {
             for (signal in changed) {
@@ -155,10 +158,16 @@ class DeckAccessibilityService : AccessibilityService() {
          */
         suspend fun enable(context: Context) = enabling.withLock {
             if (context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) != PackageManager.PERMISSION_GRANTED) return@withLock
-            if (_running.value != null) return@withLock retry()
-            if (attempts == MAX_ATTEMPTS) return@withLock
+            if (_running.value != null || attempts == MAX_ATTEMPTS) return@withLock
+            // Left between its two writes, the service would stay off the list.
+            withContext(NonCancellable) { write(context) }
+            // Until it is bound another call would only start over.
+            delay(BIND_MS)
+        }
+
+        private suspend fun write(context: Context) {
             try {
-                val others = others(context) ?: return@withLock Unit.also { Log.w(TAG, "the list of services cannot be read: not written") }
+                val others = others(context) ?: return Unit.also { Log.w(TAG, "the list of services cannot be read: not written") }
                 attempts++
                 val own = ComponentName(context, DeckAccessibilityService::class.java).flattenToShortString()
                 Settings.Secure.putInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
@@ -168,8 +177,6 @@ class DeckAccessibilityService : AccessibilityService() {
             } catch (e: RuntimeException) {
                 Log.w(TAG, "settings", e)
             }
-            // Until it is bound another call would only start over.
-            delay(BIND_MS)
         }
 
         private fun others(context: Context): List<String>? {
