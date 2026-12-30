@@ -22,31 +22,54 @@ Nothing here is the system HOME app: the car does not allow replacing it. The de
 An overlay swallows touches even where it is transparent, so an app's area is a real hole: no window of ours there except
 small ones (the app card's chip) and untouchable decoration (rounded corners).
 
-Panes are `TYPE_ACCESSIBILITY_OVERLAY` when our accessibility service is on (they can then cover the car's own bars) and
-`TYPE_APPLICATION_OVERLAY` inside the usable area otherwise. Both cases must work.
+Only the panes over the car's own bars (status strip, dock) are `TYPE_ACCESSIBILITY_OVERLAY`; all others are
+`TYPE_APPLICATION_OVERLAY`, so the car's pop-ups stay visible over them. **Unverified** window layers: ours 31 and 12; the car's
+status bar 17, navigation bar 24, toasts 28, message pop-up 29, calls and climate panels 36-40 (above everything of ours).
+
+### The car's bars
+
+The car shows its bars whenever a freeform window is visible (**unverified**). Two modes:
+- **Cover** (default): full screen; the strip and the dock cover the car's bars.
+- **Fit** (chosen in the settings): everything inside the usable area, measured at run time.
+
+The system setting `hideNavigationBar` does nothing: do not use it.
+
+### What the deck needs to run
+
+The overlay permission and the accessibility service (it tells which app is in front, sends Back and checks window bounds). With
+either missing the deck does not float: `BackdropActivity` shows what is missing, with the exact adb command.
 
 ### When the deck must get out of the way
 
 Safety rule, above every feature. All windows of ours are hidden at once, and stay hidden until it is over, when:
-- the gear is R, or the car shows its reversing/surround camera, or the gear cannot be read while the camera app is in front;
+- the gear is R, or the reversing/surround camera is on. QNX draws that camera, not Android, so no window or front app shows it:
+  it is on while the VDBus domain `rvc` reports `VIDEO_SIGNAL` (786635) status 2 or `RVC_STATUS` (786634) status 2, both subscribed
+  **and** read again every second (**unverified**). With `rvc` not connected only the gear counts, and the diagnostics page says so.
+  Never write to `rvc`: `AVM_ICON_PRESS` opens the camera;
 - a phone projection (CarPlay `com.desaysv.vehicle.carplayapp`, Android Auto `com.google.android.projection.sink`) is full screen;
 - a system screen or any app the deck did not place is full screen in front.
 
-If the deck cannot tell, it hides. A crash must leave the car's own interface usable: no window outlives the process.
+Once running, if the deck cannot tell, it hides. A crash must leave the car's own interface usable: no window outlives the process.
 
 ### Coming back
 
 The car's Home button starts the stock launcher and then sends the permission-free broadcast
-`com.desaysv.systemui.ACTION_CLICK_HOME_MENU_KEY`; the deck answers by showing itself (setting, on by default).
-"Leave CarDeck" in the settings closes it until it is opened again.
+`com.desaysv.systemui.ACTION_CLICK_HOME_MENU_KEY`; the deck answers by showing itself (setting, on by default). It also starts with
+the car (setting, on by default). "Leave CarDeck" in the settings closes it until it is opened again.
 
 ### App windows
 
-`ActivityOptions` with launch bounds plus the bundle keys `android.activity.windowingMode=5` and
-`android.activity.forceFreeformWindowingMode=true`, flags `NEW_TASK | LAUNCH_ADJACENT` (the stock launcher's own
-`FreeformHelper` does this). **Unverified:** moving a task that is already freeform may be ignored by the car's patch;
-`WindowEngine` therefore checks the real bounds (accessibility windows) after a launch and falls back step by step,
-reporting what worked in the diagnostics page.
+`WindowEngine` starts an app with its explicit MAIN/LAUNCHER component and no package set. **Unverified** on the car:
+
+1. Not running, or full screen: `ActivityOptions` with launch bounds plus the bundle keys `android.activity.windowingMode=5` and
+   `android.activity.forceFreeformWindowingMode=true`, flags `NEW_TASK | LAUNCH_ADJACENT` (as the stock launcher's `FreeformHelper`).
+2. Already freeform somewhere else: bring the backdrop to the front, start the app again with `windowingMode=1` and without
+   `LAUNCH_ADJACENT`, then step 1.
+3. Check the real bounds (accessibility windows) after each step. If they are still wrong, keep the app where it is and draw the frame
+   around its real bounds. The diagnostics page says what worked.
+
+Never leave a duplicate task. An activity of ours that takes focus (permission prompt, settings intent) raises our task over the
+apps: run it in its own task and restore the layout's windows afterwards.
 
 ## Packages (`com.carlosrpg.cardeck`)
 
@@ -68,18 +91,23 @@ Wiring is by hand in `DeckApp` (no DI library). Feeds are started only while som
 ## Model
 
 - Grid: portrait 6 columns x 12 rows, landscape 12 x 6. A card is a rectangle of whole cells.
-- `Layout` = id, name, cards for portrait and for landscape. Both must be valid on their own.
+- `Layout` = id, name, cards for portrait and for landscape. Both must be valid on their own, and each is edited on its own. An
+  orientation the user has not drawn (a new layout) is arranged from the other one; the editor says which cards found no space there.
 - Cards: built-in types (below), or an **app card**: a name plus one or more apps in order. With more than one app, its chip
-  opens a strip to switch the app drawn there; size and place never change. The choice is remembered.
+  opens a strip to switch the app drawn there; size and place never change. The choice is remembered. An app has one window: when two app cards of a layout come to the same app,
+  the first in reading order keeps it and the other shows its next app, or an empty state.
+- Favourites: apps in the user's order; none chosen, the card shows the first installed ones.
 - Presets: Duo, Mini, Navegar, Coluna, Painel, Cinema, exactly as in the prototype.
 - **Driver side.** Cards with buttons sit on the driver's side, map and video on the other. Presets are written for a driver on
-  the left; the setting "driver on the right" mirrors columns and moves the rail.
+  the left; the setting "driver on the right" mirrors columns and moves the rail. Every layout, the user's too, is stored as for a
+  driver on the left; `DeckConfig.cards` gives the cards as shown.
 - Three active layouts, changed with the dock's arrows. Any number of saved layouts. The user can edit, create, duplicate,
   rename and delete their own; editing a preset saves a copy.
 - Rail: five fixed buttons (Início, Voltar, Apps, Abertos, Ajustes) and five the user picks. Defaults: Cluster, Arquivos,
   Android Auto, CarPlay, Mensagens. Others offered: drive/battery mode, regeneration, auto hold, recirculation, A/C, voice,
-  notifications, any installed app.
-- Stored as versioned JSON; an unreadable or invalid file falls back to defaults and keeps the bad file beside it.
+  notifications, any installed app. There is no cameras button.
+- Stored as versioned JSON; an unreadable or invalid file falls back to defaults and keeps the bad file beside it (`.bad`).
+  Only what is broken falls back: one bad layout does not cost the others.
 
 ## Behaviour
 
@@ -87,11 +115,13 @@ Wiring is by hand in `DeckApp` (no DI library). Feeds are started only while som
   Back to the app in use (accessibility service); an app in the centre area that has nothing to go back to closes and the layout returns.
 - **Início**: closes everything and shows the active layout. **Apps**: every installed app with search; one opens over the whole
   centre area with the bars still visible. **Abertos**: the three active layouts and the running apps.
-- **Dock**: layout arrows, temperature, fan (same control), volume.
+- **Dock**: layout arrows, temperature, fan (same control), volume. Hidden while a keyboard is up.
+- **Tela cheia** in an app card's chip enlarges the card to the centre area, and back (step 2 of "App windows").
 - **Cluster** button: page to choose what the instrument cluster shows: the car's own view, Waze, Google Maps, widgets only; and
   widgets over the map on/off.
-- **Video in motion**: a card or centre app marked as video while speed > 0 shows a warning: audio only (a pane covers the video),
-  or continue; "do not show again, at my own risk" starts unticked and can be undone in the settings. Unknown speed counts as moving.
+- **Video in motion**: an app marked as video, shown in a card or in the centre area while speed > 0, brings a warning: audio only
+  (a pane covers the video), or continue; "do not show again, at my own risk" starts unticked and can be undone in the settings. Unknown speed counts as moving.
+  The mark belongs to the app, not to the card (YouTube and Netflix at first; the user can mark others).
 - Theme: six skins; dark, light or automatic (the car's day/night).
 
 ## Cards
