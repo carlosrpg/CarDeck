@@ -1,5 +1,6 @@
 package com.carlosrpg.cardeck.theme
 
+import androidx.compose.ui.geometry.Offset
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.jupiter.api.Test
@@ -13,6 +14,15 @@ class DrawingTest {
         }
         assertThat(touchFor(0f, 9)).isEqualTo(0f)
         assertThat(touchFor(.3f, 0)).isEqualTo(.3f)
+    }
+
+    @Test
+    fun `a drag of exactly the slop counts, and a vertical one does not`() {
+        val slop = 8f
+        assertThat(isSideways(Offset(slop, 0f))).isTrue()
+        assertThat(isSideways(Offset(-slop, 0f))).isTrue()
+        assertThat(isSideways(Offset(0f, slop))).isFalse()
+        assertThat(isSideways(Offset(-5f, -7f))).isFalse()
     }
 
     @Test

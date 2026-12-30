@@ -30,8 +30,8 @@ import kotlin.math.sin
 
 /**
  * A value on its scale, in the skin's form, with [number] on it. [value] and [second] are 0..1; [value] null or NaN: the car does not
- * say, and the scale stays empty. [second] is a second scale (the tank beside the battery): Blocks has no place for it, so its number must also be
- * written beside the gauge. Takes the size it is given; [label] is what a screen reader says.
+ * say, and the scale stays empty. [second] is a second scale (the tank beside the battery): Blocks has no place for it, so its
+ * number must also be written beside the gauge. Takes the size it is given; [label] is what a screen reader says.
  */
 @Composable
 fun Gauge(value: Float?, number: String, label: String, modifier: Modifier = Modifier, second: Float? = null, unit: String? = null) {

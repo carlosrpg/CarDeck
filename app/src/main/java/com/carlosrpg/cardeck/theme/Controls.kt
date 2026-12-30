@@ -384,7 +384,7 @@ fun DeckSlider(value: Float?, label: String, modifier: Modifier = Modifier, enab
     val shown = held ?: value.share()
     Spacer(
         modifier.faded(enabled).fillMaxWidth().height(Space.touch)
-            .slide(shown, label, enabled && shown != null, 0, onMove = { held = it }, onRelease)
+            .slide(shown, label, enabled && value.share() != null, 0, onMove = { held = it }, onRelease)
             .drawBehind {
                 val line = 10.dp.toPx()
                 val knob = 16.dp.toPx()
@@ -429,6 +429,9 @@ internal fun levelAt(x: Float, count: Int) = (x * count + .5f).roundToInt().coer
 /** Where to touch for the [value] a screen reader asks for: with [steps], the middle of its bar. */
 internal fun touchFor(value: Float, steps: Int) = (if (steps > 0) value - .5f / (steps + 1) else value).coerceIn(0f, 1f)
 
+/** By the whole movement: what is over the slop is zero when the finger lands exactly on it. */
+internal fun isSideways(moved: Offset) = abs(moved.x) >= abs(moved.y)
+
 /** A horizontal touch as a share of the width: [onMove] while it lasts, null when it ends; [onRelease] once, unless it went up or down. */
 @Composable
 private fun Modifier.slide(
@@ -454,8 +457,8 @@ private fun Modifier.slide(
             var done = false
             var vertical = false
             try {
-                val drag = awaitTouchSlopOrCancellation(down.id) { change, over ->
-                    if (!vertical && abs(over.x) > abs(over.y)) {
+                val drag = awaitTouchSlopOrCancellation(down.id) { change, _ ->
+                    if (!vertical && isSideways(change.position - down.position)) {
                         change.consume()
                     } else {
                         vertical = true
