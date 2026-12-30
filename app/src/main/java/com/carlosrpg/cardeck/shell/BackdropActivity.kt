@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement.spacedBy
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,10 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -32,6 +30,12 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.shell.lab.LabActivity
+import com.carlosrpg.cardeck.theme.BigButton
+import com.carlosrpg.cardeck.theme.DeckTheme
+import com.carlosrpg.cardeck.theme.SheetFrame
+import com.carlosrpg.cardeck.theme.Space
+import com.carlosrpg.cardeck.theme.Wallpaper
+import com.carlosrpg.cardeck.theme.Words
 import com.carlosrpg.cardeck.window.DeckAccessibilityService
 import com.carlosrpg.cardeck.window.HideReason
 import com.carlosrpg.cardeck.window.RvcSignal
@@ -48,7 +52,7 @@ class BackdropActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setDecorFitsSystemWindows(false)
-        setContent { DeckUnits { Page() } }
+        setContent { PageLook { Page() } }
         lifecycleScope.launch {
             DeckService.state.collect {
                 val floats = it.wanted && it.hidden == null
@@ -84,29 +88,32 @@ class BackdropActivity : ComponentActivity() {
                 }
             }
         }
-        Column(
-            Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0D3B33), Back, Color(0xFF2B1B52)))).padding(60.dp),
-            verticalArrangement = spacedBy(20.dp, Alignment.CenterVertically),
-        ) {
-            if (missing.isNotEmpty()) {
-                Words(stringResource(R.string.missing_title), size = 34, bold = true)
-                Words(stringResource(R.string.missing_how), size = 22)
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = spacedBy(20.dp)) {
-                    Permissions.lacking(this@BackdropActivity).forEach { Commands(it) }
+        Wallpaper()
+        if (missing.isEmpty() && state.hidden == null && state.wanted) return
+        val why = state.hidden?.takeIf { it != HideReason.OWN_PAGE }
+        val title = when {
+            missing.isNotEmpty() -> R.string.missing_title
+            why != null -> R.string.hidden_title
+            else -> R.string.app_name
+        }
+        Box(Modifier.fillMaxSize().padding(60.dp), Alignment.Center) {
+            SheetFrame(stringResource(title)) {
+                if (missing.isNotEmpty()) {
+                    Words(stringResource(R.string.missing_how), size = 22)
+                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = spacedBy(20.dp)) {
+                        Permissions.lacking(this@BackdropActivity).forEach { Commands(it) }
+                    }
+                } else if (why != null) {
+                    Words(stringResource(why.text), size = 24)
                 }
-            } else {
-                state.hidden?.takeIf { it != HideReason.OWN_PAGE }?.let {
-                    Words(stringResource(R.string.hidden_title), size = 34, bold = true)
-                    Words(stringResource(it.text), size = 24)
-                }
-            }
-            if (missing.isNotEmpty() || state.hidden != null || !state.wanted) {
-                Row(horizontalArrangement = spacedBy(16.dp)) {
+                Row(horizontalArrangement = spacedBy(Space.gap)) {
                     BigButton(stringResource(R.string.open_deck), main = true, size = 24) {
                         DeckAccessibilityService.retry()
                         DeckService.start(this@BackdropActivity, DeckService.ACTION_SHOW)
                     }
-                    BigButton(stringResource(R.string.lab_title), size = 24) { startActivity(Intent(this@BackdropActivity, LabActivity::class.java)) }
+                    BigButton(stringResource(R.string.lab_title), size = 24) {
+                        startActivity(Intent(this@BackdropActivity, LabActivity::class.java))
+                    }
                     BigButton(stringResource(R.string.leave), size = 24) {
                         DeckService.running.value?.leave()
                         finishAndRemoveTask()
@@ -122,7 +129,8 @@ class BackdropActivity : ComponentActivity() {
 @Composable
 internal fun Commands(what: Permissions) = Column(verticalArrangement = spacedBy(8.dp)) {
     Words(stringResource(what.title), size = 24, bold = true)
-    what.commands.forEach { Words(it, Modifier.background(Color.Black).padding(16.dp), size = 26, color = Accent) }
+    val field = Modifier.background(DeckTheme.colors.button, DeckTheme.style.tile).padding(16.dp)
+    what.commands.forEach { Words(it, field, size = 26, color = DeckTheme.colors.accentText) }
 }
 
 internal val HideReason.text
@@ -139,8 +147,8 @@ internal val HideReason.text
 /** Flips the simulated car's signals. Never in the build for the car. */
 @Composable
 internal fun MockButtons(mock: MockSignals) = Column(verticalArrangement = spacedBy(8.dp)) {
-    Words(stringResource(R.string.mock_title), align = TextAlign.Start)
-    Row(horizontalArrangement = spacedBy(12.dp)) {
+    Words(stringResource(R.string.mock_title))
+    Row(horizontalArrangement = spacedBy(8.dp)) {
         listOf("P" to 1, "R" to 2, "N" to 3, "D" to 4).forEach { (name, code) -> BigButton(name) { mock.setGear(code) } }
         BigButton(stringResource(R.string.mock_camera_on)) { mock.setCamera(RvcSignal.ON) }
         BigButton(stringResource(R.string.mock_camera_off)) { mock.setCamera(RvcSignal.OFF) }

@@ -1,0 +1,573 @@
+package com.carlosrpg.cardeck.theme
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Arrangement.spacedBy
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.carlosrpg.cardeck.R
+import com.carlosrpg.cardeck.model.BuiltinCard
+import kotlin.math.roundToInt
+
+// Three states besides the plain one. Pressed: smaller and tinted. Disabled ([enabled] false): faded, takes no touch. Unavailable (a
+// null value: the car does not say): full contrast, a dash for the value, takes no touch.
+
+private const val FADED = .4f
+private const val DASH = "–"
+
+/** What every touchable thing does: its [shape] and [fill], the pressed look, and what a screen reader needs. */
+@Composable
+fun Modifier.press(
+    shape: Shape, fill: Color, enabled: Boolean = true, role: Role = Role.Button, selected: Boolean? = null, onClick: () -> Unit,
+): Modifier {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale = animateFloatAsState(if (pressed) .96f else 1f)
+    val tint = LocalContentColor.current.copy(alpha = if (pressed) .14f else 0f)
+    return graphicsLayer {
+        scaleX = scale.value
+        scaleY = scale.value
+    }.clip(shape).background(fill).background(tint).semantics {
+        if (selected == null) return@semantics
+        if (role == Role.Switch || role == Role.Checkbox) toggleableState = ToggleableState(selected) else this.selected = selected
+    }.clickable(source, null, enabled, role = role, onClick = onClick)
+}
+
+private fun Modifier.faded(enabled: Boolean) = if (enabled) this else graphicsLayer { alpha = FADED }
+
+@Composable
+private fun Ink(color: Color, content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalContentColor provides color, content = content)
+
+// Surfaces
+
+/** A card of the deck. [type] gives it its own colours where the skin has them; [trailing] is at the other end of the header. */
+@Composable
+fun DeckCard(
+    modifier: Modifier = Modifier, type: BuiltinCard? = null, title: String? = null, trailing: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val style = DeckTheme.style
+    WithColors(DeckTheme.palette.card(type)) {
+        val colors = DeckTheme.colors
+        Column(
+            modifier.clip(style.card).background(colors.card).border(1.dp, colors.line, style.card).padding(Space.card),
+            verticalArrangement = spacedBy(8.dp),
+        ) {
+            if (title != null) {
+                Row(horizontalArrangement = spacedBy(8.dp)) {
+                    Words(title, Modifier.weight(1f).semantics { heading() }, TextSize.LABEL, color = colors.muted, maxLines = 1)
+                    trailing?.let { Words(it, size = TextSize.LABEL, color = colors.muted, maxLines = 1) }
+                }
+            }
+            content()
+        }
+    }
+}
+
+/** The dock's surface. The caller gives its height. */
+@Composable
+fun DeckBar(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    val shape = DeckTheme.style.dock
+    WithColors(DeckTheme.palette.dock) {
+        val colors = DeckTheme.colors
+        Row(
+            modifier.fillMaxWidth().clip(shape).background(colors.dock).border(1.dp, colors.line, shape).padding(horizontal = 10.dp),
+            Arrangement.SpaceBetween, Alignment.CenterVertically, content,
+        )
+    }
+}
+
+/** The frame of a page or a sheet. [onClose] null: no close button, as on the pages of the rail. [action] is at the end of the title. */
+@Composable
+fun SheetFrame(
+    title: String, modifier: Modifier = Modifier, onClose: (() -> Unit)? = null, action: @Composable () -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) = SolidFrame(modifier.semantics { paneTitle = title }) {
+    Row(Modifier.heightIn(min = Space.touch), spacedBy(Space.gap), Alignment.CenterVertically) {
+        Heading(title, Modifier.weight(1f).semantics { heading() }, maxLines = 1)
+        action()
+        onClose?.let { IconButton(DeckIcon.CLOSE, stringResource(R.string.close), onClick = it) }
+    }
+    content()
+}
+
+@Composable
+private fun SolidFrame(modifier: Modifier, padding: Int = 22, content: @Composable ColumnScope.() -> Unit) {
+    val shape = DeckTheme.style.card
+    WithColors(DeckTheme.palette.base) {
+        val colors = DeckTheme.colors
+        Column(
+            modifier.clip(shape).background(colors.solid).border(1.dp, colors.line, shape).padding(padding.dp),
+            verticalArrangement = spacedBy(18.dp), content = content,
+        )
+    }
+}
+
+/** A warning or a question over everything around it, which it darkens and closes to touch. [actions] are large buttons side by side. */
+@Composable
+fun DialogFrame(
+    title: String, text: String, modifier: Modifier = Modifier, icon: DeckIcon = DeckIcon.WARNING, actions: @Composable RowScope.() -> Unit,
+    extra: @Composable () -> Unit = {},
+) = Box(
+    modifier.fillMaxSize().background(Color(0xAA000000)).pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume() } }
+        .padding(24.dp),
+    Alignment.Center,
+) {
+    SolidFrame(Modifier.widthIn(max = 640.dp).semantics { paneTitle = title }, padding = 34) {
+        Glyph(icon, size = 60, color = DeckTheme.colors.accent2Text)
+        Heading(title, Modifier.semantics { heading() })
+        Words(text, size = 20)
+        extra()
+        Row(Modifier.height(72.dp), spacedBy(Space.gap), content = actions)
+    }
+}
+
+// Buttons
+
+/** The button. [main]: the one to press, or the choice that is on. */
+@Composable
+fun BigButton(
+    text: String, modifier: Modifier = Modifier, main: Boolean = false, size: Int = TextSize.BODY, icon: DeckIcon? = null,
+    enabled: Boolean = true, onClick: () -> Unit,
+) = Ink(if (main) DeckTheme.colors.onAccent else DeckTheme.colors.text) {
+    Row(
+        modifier.faded(enabled).sizeIn(minWidth = Space.touch, minHeight = Space.touch)
+            .press(DeckTheme.style.button, if (main) DeckTheme.colors.accent else DeckTheme.colors.button, enabled, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 8.dp),
+        spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
+    ) {
+        icon?.let { Glyph(it) }
+        Words(text, size = size, bold = true, align = TextAlign.Center)
+    }
+}
+
+/** A button with only an icon; [label] says what it does. [shape] and [size]: the play button is `style.play` and 34. */
+@Composable
+fun IconButton(
+    icon: DeckIcon, label: String, modifier: Modifier = Modifier, main: Boolean = false, enabled: Boolean = true, size: Int = 26,
+    shape: Shape = DeckTheme.style.button,
+    fill: Color = if (main) DeckTheme.colors.accent else DeckTheme.colors.button, onClick: () -> Unit,
+) = Ink(if (main) DeckTheme.colors.onAccent else DeckTheme.colors.text) {
+    Box(
+        modifier.faded(enabled).sizeIn(minWidth = Space.touch, minHeight = Space.touch)
+            .press(shape, fill, enabled, onClick = onClick),
+        Alignment.Center,
+    ) { Glyph(icon, label = label, size = size) }
+}
+
+/** A button of the rail. The [fixed] ones look different, and so does the one whose page is open. */
+@Composable
+fun RailButton(
+    icon: DeckIcon, text: String, modifier: Modifier = Modifier, on: Boolean = false, fixed: Boolean = false, enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val colors = DeckTheme.colors
+    val (fill, ink) = when {
+        on && fixed -> colors.text to colors.background
+        on -> colors.accent to colors.onAccent
+        else -> (if (fixed) colors.solid else colors.card) to colors.text
+    }
+    Ink(ink) {
+        Column(
+            modifier.faded(enabled).sizeIn(minWidth = Space.touch, minHeight = Space.touch)
+                .press(DeckTheme.style.button, fill, enabled, selected = on, onClick = onClick)
+                .border(1.dp, colors.line, DeckTheme.style.button).padding(2.dp),
+            spacedBy(6.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
+        ) {
+            Glyph(icon, size = 30)
+            Words(text, size = TextSize.SMALL, bold = true, align = TextAlign.Center, maxLines = 2)
+        }
+    }
+}
+
+/** A picture over a name: an app, a layout, a skin, an action. [selected] draws a border; null: a plain button, not a choice. */
+@Composable
+fun Tile(
+    text: String, modifier: Modifier = Modifier, selected: Boolean? = null, enabled: Boolean = true, onClick: () -> Unit,
+    picture: @Composable () -> Unit,
+) {
+    val colors = DeckTheme.colors
+    val shape = DeckTheme.style.tile
+    Column(
+        modifier.faded(enabled).sizeIn(minWidth = Space.touch, minHeight = Space.touch)
+            .press(shape, colors.button, enabled, if (selected == null) Role.Button else Role.RadioButton, selected, onClick)
+            .then(if (selected == true) Modifier.border(3.dp, colors.accent, shape) else Modifier)
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+        spacedBy(10.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
+    ) {
+        picture()
+        Words(text, size = TextSize.LABEL, bold = true, align = TextAlign.Center, maxLines = 2)
+    }
+}
+
+/** One of a few. [selected] is an index; none is on when it is out of range. */
+@Composable
+fun Segments(options: List<String>, selected: Int, modifier: Modifier = Modifier, enabled: Boolean = true, onSelect: (Int) -> Unit) {
+    val colors = DeckTheme.colors
+    Row(modifier.faded(enabled).selectableGroup(), spacedBy(6.dp)) {
+        options.forEachIndexed { i, option ->
+            val on = i == selected
+            val fill = if (on) colors.accent else colors.button
+            Ink(if (on) colors.onAccent else colors.text) {
+                Box(
+                    Modifier.weight(1f).heightIn(min = Space.touch)
+                        .press(DeckTheme.style.button, fill, enabled, Role.RadioButton, on) { onSelect(i) }
+                        .padding(horizontal = 6.dp, vertical = 8.dp),
+                    Alignment.Center,
+                ) { Words(option, size = TextSize.LABEL, bold = true, align = TextAlign.Center, maxLines = 1) }
+            }
+        }
+    }
+}
+
+// Values
+
+/**
+ * Less, the value, more: the same for temperature, fan and volume. [value] null: unavailable; empty: only the [icon], and narrower.
+ * [label] names what it changes. [canLess] and [canMore] are false at the ends of the range.
+ */
+@Composable
+fun Stepper(
+    value: String?, label: String, modifier: Modifier = Modifier, icon: DeckIcon? = null, enabled: Boolean = true, canLess: Boolean = true,
+    canMore: Boolean = true, onLess: () -> Unit, onMore: () -> Unit,
+) {
+    val narrow = value?.isEmpty() == true
+    val works = enabled && value != null
+    val unavailable = stringResource(R.string.unavailable)
+    Row(
+        modifier.size(if (narrow) 172.dp else 192.dp, 72.dp).background(DeckTheme.colors.button, DeckTheme.style.button),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val end = Modifier.weight(58f).fillMaxHeight()
+        IconButton(
+            DeckIcon.MINUS, stringResource(R.string.less, label), end, enabled = works && canLess, fill = Color.Transparent,
+            onClick = onLess,
+        )
+        Row(
+            Modifier.weight(if (narrow) 42f else 76f).faded(enabled).clearAndSetSemantics {
+                contentDescription = label
+                stateDescription = value ?: unavailable
+            },
+            spacedBy(6.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
+        ) {
+            icon?.let { Glyph(it, size = if (narrow) 26 else 20) }
+            if (!narrow) Numeral(value ?: DASH, 36)
+        }
+        IconButton(
+            DeckIcon.PLUS, stringResource(R.string.more, label), end, enabled = works && canMore, fill = Color.Transparent,
+            onClick = onMore,
+        )
+    }
+}
+
+/** The layout switch of the dock: arrows, the name, and a dot for each of [count]. */
+@Composable
+fun Pager(name: String, count: Int, selected: Int, modifier: Modifier = Modifier, onTurn: (Int) -> Unit) {
+    val colors = DeckTheme.colors
+    Row(modifier.size(244.dp, 72.dp).background(colors.button, DeckTheme.style.button), verticalAlignment = Alignment.CenterVertically) {
+        val end = Modifier.width(58.dp).fillMaxHeight()
+        IconButton(DeckIcon.CHEVRON_LEFT, stringResource(R.string.previous_layout), end, fill = Color.Transparent) { onTurn(-1) }
+        Column(Modifier.weight(1f), spacedBy(8.dp), Alignment.CenterHorizontally) {
+            Words(name, size = 17, bold = true, maxLines = 1)
+            Row(horizontalArrangement = spacedBy(7.dp)) {
+                repeat(count) { i ->
+                    val on = i == selected
+                    Spacer(Modifier.size(if (on) 22.dp else 9.dp, 9.dp).background(if (on) colors.accent else colors.track, CircleShape))
+                }
+            }
+        }
+        IconButton(DeckIcon.CHEVRON_RIGHT, stringResource(R.string.next_layout), end, fill = Color.Transparent) { onTurn(1) }
+    }
+}
+
+/** How far something is, 0..1. Not touchable. */
+@Composable
+fun ProgressLine(value: Float?, modifier: Modifier = Modifier) {
+    val colors = DeckTheme.colors
+    Spacer(
+        modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(colors.track)
+            .semantics { value?.let { progressBarRangeInfo = ProgressBarRangeInfo(it.coerceIn(0f, 1f), 0f..1f) } }
+            .drawBehind { value?.let { drawRect(colors.accent, size = Size(size.width * it.coerceIn(0f, 1f), size.height)) } },
+    )
+}
+
+/**
+ * A value set by a tap or a drag, 0..1. [onRelease] is called once, when the finger leaves: a write to the car must not follow every
+ * move of it. A scroll that starts here changes nothing.
+ */
+@Composable
+fun DeckSlider(value: Float?, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onRelease: (Float) -> Unit) {
+    val colors = DeckTheme.colors
+    var held by remember { mutableStateOf<Float?>(null) }
+    val shown = held ?: value?.coerceIn(0f, 1f)
+    Spacer(
+        modifier.faded(enabled).fillMaxWidth().height(Space.touch)
+            .slide(shown, label, enabled && value != null, 0, onMove = { held = it }, onRelease)
+            .drawBehind {
+                val line = 10.dp.toPx()
+                val knob = 16.dp.toPx()
+                val top = (size.height - line) / 2
+                val radius = CornerRadius(line / 2)
+                drawRoundRect(colors.track, Offset(0f, top), Size(size.width, line), radius)
+                if (shown == null) return@drawBehind
+                val x = knob + (size.width - 2 * knob) * shown
+                drawRoundRect(colors.accent, Offset(0f, top), Size(x, line), radius)
+                drawCircle(colors.accent, knob, Offset(x, size.height / 2))
+            },
+    )
+}
+
+/** The fan's rising bars: [level] of [count], picked by a tap or a slide over them. The whole row is one target. */
+@Composable
+fun LevelBars(level: Int?, count: Int, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onRelease: (Int) -> Unit) {
+    val colors = DeckTheme.colors
+    val flag = DeckTheme.style.flag
+    var held by remember { mutableStateOf<Int?>(null) }
+    val shown = held ?: level
+    fun levelAt(x: Float) = (x * count + .5f).roundToInt().coerceIn(1, count)
+    Row(
+        modifier.faded(enabled).fillMaxWidth().height(Space.touch).slide(
+            shown?.let { it.toFloat() / count }, label, enabled && level != null, count - 1, onMove = { held = it?.let(::levelAt) },
+            onRelease = { onRelease(levelAt(it)) },
+        ),
+        spacedBy(5.dp), Alignment.Bottom,
+    ) {
+        repeat(count) { i ->
+            val fill = if (shown != null && i < shown) colors.accent else colors.track
+            Spacer(Modifier.weight(1f).fillMaxHeight(.2f + .8f * (i + 1) / count).background(fill, flag))
+        }
+    }
+}
+
+/** A horizontal touch as a share of the width: [onMove] while it lasts, null when it ends; [onRelease] once, unless it became a scroll. */
+@Composable
+private fun Modifier.slide(
+    value: Float?, label: String, works: Boolean, steps: Int, onMove: (Float?) -> Unit, onRelease: (Float) -> Unit,
+): Modifier {
+    val move by rememberUpdatedState(onMove)
+    val release by rememberUpdatedState(onRelease)
+    val unavailable = stringResource(R.string.unavailable)
+    return semantics {
+        contentDescription = label
+        if (value == null) stateDescription = unavailable else progressBarRangeInfo = ProgressBarRangeInfo(value, 0f..1f, steps)
+        if (!works) return@semantics disabled()
+        setProgress {
+            // With steps, the middle of the one asked for.
+            release((if (steps > 0) it - .5f / (steps + 1) else it).coerceIn(0f, 1f))
+            true
+        }
+    }.then(if (!works) Modifier else Modifier.pointerInput(Unit) {
+        awaitEachGesture {
+            fun share(x: Float) = (x / size.width).coerceIn(0f, 1f)
+            val down = awaitFirstDown()
+            var last = share(down.position.x)
+            move(last)
+            var done = false
+            try {
+                val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+                if (drag == null) {
+                    // Lifted without moving: a tap. Otherwise the list around has taken it.
+                    done = currentEvent.changes.none { it.isConsumed || it.pressed }
+                } else {
+                    last = share(drag.position.x)
+                    move(last)
+                    done = horizontalDrag(drag.id) {
+                        it.consume()
+                        last = share(it.position.x)
+                        move(last)
+                    }
+                }
+            } finally {
+                move(null)
+            }
+            if (done) release(last)
+        }
+    })
+}
+
+/** On, off, or a dash when the car does not say. */
+@Composable
+fun Flag(on: Boolean?, modifier: Modifier = Modifier) {
+    val colors = DeckTheme.colors
+    val text = stringResource(when (on) {
+        true -> R.string.active
+        false -> R.string.inactive
+        null -> R.string.unavailable
+    })
+    Words(
+        if (on == null) DASH else text,
+        modifier.background(if (on == true) colors.accent else colors.track, DeckTheme.style.flag)
+            .padding(horizontal = 12.dp, vertical = 6.dp).clearAndSetSemantics { },
+        TextSize.LABEL, color = if (on == true) colors.onAccent else colors.text, maxLines = 1,
+    )
+}
+
+/**
+ * A line of a list: [leading], the name with [detail] under it, [trailing]. [filled]: with a button's surface, as outside a card.
+ * [selected] draws a border.
+ */
+@Composable
+fun ListRow(
+    text: String, modifier: Modifier = Modifier, detail: String? = null, selected: Boolean? = null, filled: Boolean = true,
+    enabled: Boolean = true, leading: @Composable () -> Unit = {}, trailing: @Composable () -> Unit = {}, onClick: () -> Unit,
+) = RowLine(text, modifier, detail, selected, filled, enabled, enabled, Role.Button, leading, trailing, onClick)
+
+@Composable
+private fun RowLine(
+    text: String, modifier: Modifier, detail: String?, selected: Boolean?, filled: Boolean, enabled: Boolean, works: Boolean, role: Role,
+    leading: @Composable () -> Unit, trailing: @Composable () -> Unit, onClick: () -> Unit,
+) {
+    val colors = DeckTheme.colors
+    val shape = DeckTheme.style.tile
+    Row(
+        modifier.faded(enabled).fillMaxWidth().heightIn(min = Space.touch)
+            .press(shape, if (filled) colors.button else Color.Transparent, works, role, selected, onClick)
+            .then(if (selected == true && role == Role.Button) Modifier.border(3.dp, colors.accent, shape) else Modifier)
+            .padding(horizontal = if (filled) 18.dp else 4.dp, vertical = 6.dp),
+        spacedBy(Space.gap), Alignment.CenterVertically,
+    ) {
+        leading()
+        Column(Modifier.weight(1f)) {
+            Words(text, bold = true, maxLines = 2)
+            detail?.let { Words(it, size = TextSize.SMALL, color = colors.muted, maxLines = 1) }
+        }
+        trailing()
+    }
+}
+
+/** A function of the car or a setting that is on or off. [on] null: unavailable. */
+@Composable
+fun ToggleRow(
+    text: String, on: Boolean?, modifier: Modifier = Modifier, icon: DeckIcon? = null, filled: Boolean = false, enabled: Boolean = true,
+    onChange: (Boolean) -> Unit,
+) {
+    val unavailable = stringResource(R.string.unavailable)
+    RowLine(
+        text, modifier.semantics { if (on == null) stateDescription = unavailable }, null, on, filled, enabled,
+        works = enabled && on != null, Role.Switch, { icon?.let { Glyph(it) } }, { Flag(on) },
+    ) { onChange(on != true) }
+}
+
+/** A box to tick, for the dialogs. */
+@Composable
+fun CheckRow(text: String, checked: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
+    val colors = DeckTheme.colors
+    val shape = RoundedCornerShape(9.dp)
+    RowLine(text, modifier, null, checked, false, true, true, Role.Checkbox, {
+        Box(
+            Modifier.size(36.dp).background(if (checked) colors.accent else Color.Transparent, shape)
+                .border(3.dp, if (checked) colors.accent else colors.muted, shape),
+            Alignment.Center,
+        ) { if (checked) Glyph(DeckIcon.CHECK, color = colors.onAccent) }
+    }, {}) { onChange(!checked) }
+}
+
+/** The label of an app's window, over it. [name] null: no space for it. [many]: a tap opens the switcher. */
+@Composable
+fun AppChip(
+    icon: @Composable () -> Unit, name: String?, label: String, modifier: Modifier = Modifier, many: Boolean = false, onClick: () -> Unit,
+) {
+    val colors = DeckTheme.window
+    Ink(colors.text) {
+        Row(
+            modifier.sizeIn(minWidth = 60.dp, minHeight = 60.dp).semantics { contentDescription = label }
+                .press(RoundedCornerShape(18.dp), colors.back, onClick = onClick).padding(horizontal = 16.dp),
+            spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
+        ) {
+            icon()
+            name?.let { Words(it, Modifier.clearAndSetSemantics { }, TextSize.LABEL, bold = true, maxLines = 1) }
+            if (many) Glyph(DeckIcon.CHEVRON_DOWN, size = 20)
+        }
+    }
+}
+
+/** One line of text to type in. */
+@Composable
+fun TextLine(text: String, label: String, modifier: Modifier = Modifier, icon: DeckIcon? = null, onChange: (String) -> Unit) {
+    val colors = DeckTheme.colors
+    val shape = DeckTheme.style.tile
+    BasicTextField(
+        text, onChange, modifier.semantics { contentDescription = label }, singleLine = true, cursorBrush = SolidColor(colors.accent),
+        textStyle = TextStyle(colors.text, 20.sp, FontWeight.Medium, fontFamily = DeckTheme.style.font),
+    ) { field ->
+        Row(
+            Modifier.fillMaxWidth().height(60.dp).background(colors.button, shape).border(1.dp, colors.line, shape)
+                .padding(horizontal = 18.dp),
+            spacedBy(Space.gap), Alignment.CenterVertically,
+        ) {
+            icon?.let { Glyph(it, color = colors.muted) }
+            Box(Modifier.weight(1f)) {
+                if (text.isEmpty()) Words(label, Modifier.clearAndSetSemantics { }, 20, color = colors.muted, maxLines = 1)
+                field()
+            }
+        }
+    }
+}
