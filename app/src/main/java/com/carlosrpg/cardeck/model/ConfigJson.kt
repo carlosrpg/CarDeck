@@ -13,8 +13,10 @@ fun DeckConfig.toJson(): String = JSONObject()
         JSONObject().put("id", it.id).put("name", it.name).put("portrait", it.portrait.toJson()).put("landscape", it.landscape.toJson())
     }))
     .put("appCards", JSONArray(appCards.map {
-        JSONObject().put("id", it.id).put("name", it.name).put("apps", JSONArray(it.apps)).put("video", it.video).put("chosen", it.chosen)
+        JSONObject().put("id", it.id).put("name", it.name).put("apps", JSONArray(it.apps)).put("chosen", it.chosen)
     }))
+    .put("favourites", JSONArray(favourites))
+    .put("videoApps", JSONArray(videoApps))
     .put("active", JSONArray(active))
     .put("selected", selected)
     .put("quick", JSONArray(quick.map { it.key }))
@@ -34,7 +36,12 @@ fun DeckConfig.toJson(): String = JSONObject()
  */
 @Throws(JSONException::class)
 fun deckConfigFromJson(text: String): DeckConfig {
-    val json = JSONObject(text)
+    val json = try {
+        JSONObject(text)
+    } catch (_: StackOverflowError) {
+        // Android's parser has no nesting limit of its own.
+        throw JSONException("Nested too deep")
+    }
     val default = DeckConfig()
     val appCards = json.objects("appCards").mapNotNull(::readAppCard).distinctBy { it.id }
         .let { read -> read + AppCard.DEFAULTS.filter { d -> read.none { it.id == d.id } } }
@@ -45,6 +52,8 @@ fun deckConfigFromJson(text: String): DeckConfig {
     return DeckConfig(
         layouts = layouts,
         appCards = appCards,
+        favourites = json.optJSONArray("favourites").packages(),
+        videoApps = json.optJSONArray("videoApps")?.packages()?.toSet() ?: default.videoApps,
         active = json.optJSONArray("active")?.let { a ->
             fillSlots(a.items().map { id -> known.find { it == id } }, default.active.size, layoutIds)
         } ?: default.active,
@@ -69,9 +78,9 @@ private fun Cards.toJson() = JSONObject().also { json ->
 
 private fun readAppCard(json: JSONObject): AppCard? {
     val id = json.text("id") ?: return null
-    val apps = json.optJSONArray("apps")?.items().orEmpty().filterIsInstance<String>().filter(String::isNotBlank).distinct()
+    val apps = json.optJSONArray("apps").packages()
     if (apps.isEmpty()) return null
-    return AppCard(id, json.text("name"), apps, json.optBoolean("video"), json.text("chosen")?.takeIf { it in apps })
+    return AppCard(id, json.text("name"), apps, json.text("chosen")?.takeIf { it in apps })
 }
 
 private fun readLayout(json: JSONObject, cardIds: Map<String, CardId>): Layout? {
@@ -102,4 +111,5 @@ private inline fun <reified T : Enum<T>> JSONObject.enum(key: String, default: T
 
 private fun JSONObject.text(key: String) = (opt(key) as? String)?.takeIf(String::isNotBlank)
 private fun JSONArray.items(): List<Any?> = List(length(), ::opt)
+private fun JSONArray?.packages() = this?.items().orEmpty().filterIsInstance<String>().filter(String::isNotBlank).distinct()
 private fun JSONObject.objects(key: String) = optJSONArray(key)?.items().orEmpty().filterIsInstance<JSONObject>()

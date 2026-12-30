@@ -95,17 +95,53 @@ class DeckConfigTest {
 
     @Test
     fun `an app card is one definition for every layout`() {
-        assertThat(config.saveAppCard(null, "x", emptyList(), false)).isEqualTo(Edit(config, Refusal.NO_APPS))
-        val made = config.saveAppCard(null, " Talk ", listOf("a", "b", "a"), false).value
+        assertThat(config.saveAppCard(null, "x", emptyList())).isEqualTo(Edit(config, Refusal.NO_APPS))
+        val made = config.saveAppCard(null, " Talk ", listOf("a", "b", "a")).value
         assertThat(made.appCards.last()).isEqualTo(AppCard("c1", "Talk", listOf("a", "b")))
         val chosen = made.chooseApp("c1", "b")
         assertThat(chosen.appCard(AppCardId("c1"))!!.chosen).isEqualTo("b")
         assertThat(chosen.chooseApp("c1", "z")).isEqualTo(chosen)
-        val changed = chosen.saveAppCard("c1", "", listOf("v"), true).value
+        val changed = chosen.saveAppCard("c1", "", listOf("v")).value
         assertThat(changed.appCards).hasSize(3)
-        assertThat(changed.appCards.last()).isEqualTo(AppCard("c1", null, listOf("v"), video = true))
-        assertThat(changed.isVideoApp("v")).isTrue()
-        assertThat(changed.isVideoApp("com.waze")).isFalse()
+        assertThat(changed.appCards.last()).isEqualTo(AppCard("c1", null, listOf("v")))
+    }
+
+    @Test
+    fun `the video mark belongs to the app, in a card or not`() {
+        val youtube = "com.google.android.youtube"
+        val mixed = config.saveAppCard("video", "", listOf("com.spotify.music", youtube)).value
+        assertThat(mixed.isVideoApp(youtube)).isTrue()
+        assertThat(mixed.isVideoApp("com.spotify.music")).isFalse()
+        assertThat(config.saveAppCard("video", "", listOf("a")).value.isVideoApp(youtube)).isTrue()
+        assertThat(config.setVideo("disney", true).isVideoApp("disney")).isTrue()
+        assertThat(config.setVideo(youtube, false).isVideoApp(youtube)).isFalse()
+    }
+
+    @Test
+    fun `blank names survive a restart`() {
+        val c = config.duplicate("duo", " ").save(config.edit("mini", Grid.PORTRAIT)!!, 0, "").value.duplicate("duo", " A ")
+        assertThat(c.layouts.map { it.name }).containsExactly("u1", "u2", "A").inOrder()
+        assertThat(deckConfigFromJson(c.toJson())).isEqualTo(c)
+    }
+
+    @Test
+    fun `cards that find no space in the other orientation are reported`() {
+        val cards = mapOf(
+            AppCardId.NAV to CellRect(10, 5, 3, 2), BuiltinCard.NAVIGATION to CellRect(1, 1, 2, 2),
+            BuiltinCard.NOTIFICATIONS to CellRect(3, 1, 4, 3), CLOCK to CellRect(7, 1, 2, 2),
+            BuiltinCard.FAVOURITES to CellRect(9, 1, 3, 2), BuiltinCard.AUTONOMY to CellRect(7, 3, 3, 2),
+            BuiltinCard.CAR_MODE to CellRect(1, 4, 4, 2), BuiltinCard.TRIPS to CellRect(10, 3, 3, 2),
+            AppCardId.VIDEO to CellRect(5, 4, 2, 2), BuiltinCard.ASSIST to CellRect(7, 5, 3, 2),
+        )
+        assertThat(cards.isValid(Grid.LANDSCAPE)).isTrue()
+        val saved = config.save(config.newLayout(Grid.LANDSCAPE).copy(cards = cards), 0, "x")
+        assertThat(saved.refusal).isNull()
+        assertThat(saved.leftOut).containsExactly(AppCardId.NAV, AppCardId.VIDEO)
+        val layout = saved.value.currentLayout
+        assertThat(layout.portrait.keys + saved.leftOut).isEqualTo(layout.landscape.keys)
+        // Later the two are edited on their own: a difference is what the user wants.
+        val again = saved.value.edit(layout.id, Grid.LANDSCAPE)!!
+        assertThat(saved.value.save(again, 0, "x").leftOut).isEmpty()
     }
 
     @Test

@@ -6,8 +6,8 @@ import kotlin.math.roundToInt
 /** Why an edit was not done; the UI has a sentence for each. */
 enum class Refusal { SWAP_DOES_NOT_FIT, NO_FREE_SPACE, EMPTY_LAYOUT, NO_APPS }
 
-/** [value] is always usable: after a refusal it is what remains. */
-data class Edit<T>(val value: T, val refusal: Refusal? = null)
+/** [value] is always usable: after a refusal it is what remains. [leftOut]: done, but without these cards ([DeckConfig.save]). */
+data class Edit<T>(val value: T, val refusal: Refusal? = null, val leftOut: Set<CardId> = emptySet())
 
 enum class DragKind { MOVE, RESIZE }
 
@@ -17,6 +17,7 @@ data class CardDrag(val id: CardId, val kind: DragKind, val x: Float, val y: Flo
 /**
  * One orientation of a layout being edited, in the coordinates the user sees. From [DeckConfig.edit] or [DeckConfig.newLayout];
  * [DeckConfig.save] keeps it. Pointer positions are in cells from the top left of the grid: pixels / cell width, pixels / cell height.
+ * One that is not a number (the grid not measured yet, so a division by zero) is ignored.
  */
 data class LayoutDraft(
     val sourceId: String?,
@@ -28,11 +29,11 @@ data class LayoutDraft(
     val isChanged get() = cards != original
 
     fun down(id: CardId, kind: DragKind, x: Float, y: Float): LayoutDraft =
-        cards[id]?.let { copy(drag = CardDrag(id, kind, x, y, it)) } ?: this
+        cards[id]?.takeIf { x.isFinite() && y.isFinite() }?.let { copy(drag = CardDrag(id, kind, x, y, it)) } ?: this
 
     /** The card follows in whole cells while the place is free and large enough; otherwise it stays at the last good one. */
     fun move(x: Float, y: Float): LayoutDraft {
-        val g = drag ?: return this
+        val g = drag?.takeIf { x.isFinite() && y.isFinite() } ?: return this
         val f = g.from
         val dx = (x - g.x).roundToInt()
         val dy = (y - g.y).roundToInt()

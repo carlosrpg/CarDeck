@@ -18,12 +18,13 @@ class ConfigStoreTest {
 
     /** Nothing in it is a default. */
     private val full = DeckConfig()
-        .saveAppCard(null, "Conversas \"é\"", listOf("a.b", "c.d"), true).value.chooseApp("c1", "c.d")
+        .saveAppCard(null, "Conversas \"é\"", listOf("a.b", "c.d")).value.chooseApp("c1", "c.d")
         .run { save(newLayout(Grid.LANDSCAPE).add(AppCardId("c1")).value.add(BuiltinCard.TYRES).value, 1, "Meu").value }
         .duplicate("painel", "Outro").chooseQuick(2, OpenApp("x.y")).chooseQuick(3, BuiltinAction.REGEN)
         .copy(
             skin = Skin.BLOCKS, mode = ThemeMode.AUTO, driverSide = DriverSide.RIGHT, videoWarning = false, answerHome = false,
-            startWithCar = true, cluster = ClusterView.WAZE, clusterWidgets = false,
+            startWithCar = false, cluster = ClusterView.WAZE, clusterWidgets = false,
+            favourites = listOf("z.z", "a.b"), videoApps = setOf("disney", "a.b"),
         )
 
     private fun assertValid(c: DeckConfig, what: String) {
@@ -54,6 +55,8 @@ class ConfigStoreTest {
     fun `missing fields are defaults and unknown ones are ignored`() {
         assertThat(deckConfigFromJson("{}")).isEqualTo(DeckConfig())
         assertThat(changed { put("future", JSONObject()); put("version", 99); layout(0).put("x", 1) }).isEqualTo(full)
+        assertThat(changed { put("videoApps", emptyList<String>()) }.videoApps).isEmpty()
+        assertThat(changed { put("favourites", listOf("a", "", 3, "b", "a")) }.favourites).containsExactly("a", "b").inOrder()
         assertThat(changed { put("skin", "neon"); put("mode", 3) }).isEqualTo(full.copy(skin = Skin.AURORA, mode = ThemeMode.DARK))
     }
 
@@ -139,12 +142,40 @@ class ConfigStoreTest {
     fun `an unreadable file is set aside and defaults are used`() {
         file.parentFile!!.mkdirs()
         bad.writeText("older")
-        for (text in listOf("", "not json", "[]", full.toJson().dropLast(40))) {
+        for (text in listOf("", "not json", "[]", full.toJson().dropLast(40), """{"x":""" + "[".repeat(100_000))) {
             file.writeText(text)
             assertThat(ConfigStore(file).load()).isEqualTo(DeckConfig())
             assertThat(file.exists()).isFalse()
             assertThat(bad.readText()).isEqualTo(text)
             assertThrows<JSONException> { deckConfigFromJson(text) }
+        }
+    }
+
+    @Test
+    fun `a file that cannot be opened is set aside too`() {
+        File(file, "x").mkdirs()
+        val store = ConfigStore(file)
+        assertThat(store.load()).isEqualTo(DeckConfig())
+        assertThat(File(bad, "x").exists()).isTrue()
+        assertThat(store.save(full)).isTrue()
+        assertThat(store.load()).isEqualTo(full)
+    }
+
+    @Test
+    fun `the only copy of a bad or repaired file is never replaced`() {
+        val repaired = JSONObject(full.toJson()).apply { layout(0).put("portrait", 1).put("landscape", 1) }.toString()
+        for (text in listOf("not json", repaired)) {
+            File(bad, "in the way").mkdirs()
+            file.writeText(text)
+            val store = ConfigStore(file)
+            val config = store.load()
+            assertThat(store.save(config)).isFalse()
+            assertThat(file.readText()).isEqualTo(text)
+            bad.deleteRecursively()
+            assertWithMessage("tried again").that(store.save(config)).isTrue()
+            assertThat(bad.readText()).isEqualTo(text)
+            assertThat(store.load()).isEqualTo(config)
+            bad.delete()
         }
     }
 

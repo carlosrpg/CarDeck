@@ -13,6 +13,10 @@ data class DeckConfig(
     /** The user's own; the presets are not here. */
     val layouts: List<Layout> = emptyList(),
     val appCards: List<AppCard> = AppCard.DEFAULTS,
+    /** Package names in the user's order. Empty: not chosen yet, the card shows the first installed apps. */
+    val favourites: List<String> = emptyList(),
+    /** Package names that get the warning in motion, in a card or in the centre area. */
+    val videoApps: Set<String> = setOf("com.google.android.youtube", "com.netflix.mediaclient"),
     val active: List<String> = listOf(Preset.DUO.id, Preset.NAVEGAR.id, Preset.PAINEL.id),
     /** Index in [active]. */
     val selected: Int = 0,
@@ -22,7 +26,7 @@ data class DeckConfig(
     val driverSide: DriverSide = DriverSide.LEFT,
     val videoWarning: Boolean = true,
     val answerHome: Boolean = true,
-    val startWithCar: Boolean = false,
+    val startWithCar: Boolean = true,
     val cluster: ClusterView = ClusterView.CAR,
     val clusterWidgets: Boolean = true,
 ) {
@@ -32,8 +36,9 @@ data class DeckConfig(
     fun layout(id: String) = allLayouts.find { it.id == id }
     fun appCard(id: AppCardId) = appCards.find { it.id == id.id }
 
-    /** Also for an app opened in the centre area, outside any card. */
-    fun isVideoApp(packageName: String) = appCards.any { it.video && packageName in it.apps }
+    fun isVideoApp(packageName: String) = packageName in videoApps
+    fun setVideo(packageName: String, on: Boolean) =
+        copy(videoApps = if (on) videoApps + packageName else videoApps - packageName)
 
     /** The cards as shown, with the driver's side applied. */
     fun cards(layout: Layout, grid: Grid): Cards = layout[grid].forDriver(grid)
@@ -55,24 +60,32 @@ data class DeckConfig(
     fun newLayout(grid: Grid) = LayoutDraft(null, grid, emptyMap())
 
     /**
-     * Keeps [draft], puts it in place [slot] and shows it. An edited preset or a new layout becomes a new layout called [newName].
-     * An orientation that has no cards yet is arranged from the one just drawn.
+     * Keeps [draft], puts it in place [slot] and shows it. An edited preset or a new layout becomes a new layout called [newName]
+     * (its id when blank). The other orientation of a new layout is arranged from the one just drawn; the cards that found no space
+     * there are in [Edit.leftOut].
      */
     fun save(draft: LayoutDraft, slot: Int, newName: String): Edit<DeckConfig> {
         if (draft.cards.isEmpty()) return Edit(this, Refusal.EMPTY_LAYOUT)
         val source = draft.sourceId?.let(::layout)
-        val own = source?.takeIf { it in layouts } ?: Layout(newId("u", layouts.map { it.id }), newName, emptyMap(), emptyMap())
+        val own = source?.takeIf { it in layouts } ?: newLayout(newName, emptyMap(), emptyMap())
         val drawn = draft.cards.forDriver(draft.grid)
-        val saved = own.with(draft.grid, drawn)
-            .with(draft.grid.other, source?.get(draft.grid.other) ?: drawn.arrangedOn(draft.grid.other))
+        val other = source?.get(draft.grid.other) ?: drawn.arrangedOn(draft.grid.other)
+        val saved = own.with(draft.grid, drawn).with(draft.grid.other, other)
         val all = if (own in layouts) layouts.map { if (it.id == saved.id) saved else it } else layouts + saved
-        return Edit(copy(layouts = all).assign(slot, saved.id).copy(selected = slot))
+        val leftOut = if (source == null) drawn.keys - other.keys else emptySet()
+        return Edit(copy(layouts = all).assign(slot, saved.id).copy(selected = slot), leftOut = leftOut)
     }
 
-    /** The copy is the last of [layouts]. */
+    /** The copy is the last of [layouts], called [newName] (its id when blank). */
     fun duplicate(id: String, newName: String): DeckConfig {
         val source = layout(id) ?: return this
-        return copy(layouts = layouts + source.copy(id = newId("u", layouts.map { it.id }), name = newName))
+        return copy(layouts = layouts + newLayout(newName, source.portrait, source.landscape))
+    }
+
+    // A layout read back from the file always has a name, so it must have one here too.
+    private fun newLayout(name: String, portrait: Cards, landscape: Cards): Layout {
+        val id = newId("u", layouts.map { it.id })
+        return Layout(id, name.trim().ifEmpty { id }, portrait, landscape)
     }
 
     /** Only the user's own; a blank name changes nothing. */
@@ -94,9 +107,9 @@ data class DeckConfig(
      * Changes the card [id] in every layout that has it, or creates one (last of [appCards]) when [id] is null. To create and place
      * in one step, add it to the draft next and drop this result if there is no space.
      */
-    fun saveAppCard(id: String?, name: String, apps: List<String>, video: Boolean): Edit<DeckConfig> {
+    fun saveAppCard(id: String?, name: String, apps: List<String>): Edit<DeckConfig> {
         if (apps.isEmpty()) return Edit(this, Refusal.NO_APPS)
-        val card = AppCard(id ?: newId("c", appCards.map { it.id }), name.trim().ifEmpty { null }, apps.distinct(), video)
+        val card = AppCard(id ?: newId("c", appCards.map { it.id }), name.trim().ifEmpty { null }, apps.distinct())
         val known = appCards.any { it.id == card.id }
         return Edit(copy(appCards = if (known) appCards.map { if (it.id == card.id) card else it } else appCards + card))
     }

@@ -57,18 +57,20 @@ data class AppCard(
     val id: String,
     val name: String?,
     val apps: List<String>,
-    val video: Boolean = false,
     val chosen: String? = null,
 ) {
-    /** The app to draw, skipping what is not installed. Null: none of them is. */
-    fun appToShow(isInstalled: (String) -> Boolean): String? =
-        chosen?.takeIf { it in apps && isInstalled(it) } ?: apps.firstOrNull(isInstalled)
+    /**
+     * The app to draw, skipping what cannot be drawn: not installed, or already drawn by a card before this one in reading order.
+     * Null: none is left.
+     */
+    fun appToShow(isAvailable: (String) -> Boolean): String? =
+        chosen?.takeIf { it in apps && isAvailable(it) } ?: apps.firstOrNull(isAvailable)
 
     companion object {
         /** Used by the presets, so a configuration always has them. */
         val DEFAULTS = listOf(
             AppCard(AppCardId.NAV.id, null, listOf("com.carlosrpg.waze", "com.waze", "com.google.android.apps.maps")),
-            AppCard(AppCardId.VIDEO.id, null, listOf("com.google.android.youtube", "com.netflix.mediaclient"), video = true),
+            AppCard(AppCardId.VIDEO.id, null, listOf("com.google.android.youtube", "com.netflix.mediaclient")),
         )
     }
 }

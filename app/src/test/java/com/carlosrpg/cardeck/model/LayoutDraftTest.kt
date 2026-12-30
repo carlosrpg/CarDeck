@@ -89,6 +89,17 @@ class LayoutDraftTest {
     }
 
     @Test
+    fun `positions that are not numbers are ignored`() {
+        val d = draft(CLOCK to CellRect(1, 1, 2, 3))
+        val held = d.down(CLOCK, DragKind.MOVE, 0f, 0f)
+        for (bad in listOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) {
+            assertThat(d.down(CLOCK, DragKind.MOVE, bad, 1f)).isEqualTo(d)
+            assertThat(held.move(bad, 1f)).isEqualTo(held)
+            assertThat(held.move(1f, bad)).isEqualTo(held)
+        }
+    }
+
+    @Test
     fun `no sequence of gestures leaves an invalid layout`() {
         val random = Random(7)
         for (grid in Grid.entries) for (p in Preset.entries) {
