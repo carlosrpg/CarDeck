@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.carlosrpg.cardeck.R
@@ -86,6 +87,7 @@ internal fun Gallery(onClose: () -> Unit) {
             item { Cards() }
             item { Bar() }
             item { Controls() }
+            item { Rail() }
             item { States() }
             item { Lists() }
             item { Heading(stringResource(R.string.gallery_icons)) }
@@ -163,6 +165,18 @@ private fun Cards() = Column(verticalArrangement = spacedBy(Space.gap)) {
             }
         }
     }
+    // As in the first layout: six cells wide and one high.
+    DeckCard(Modifier.fillMaxWidth().height(75.dp), BuiltinCard.MEDIA, padding = PaddingValues(0.dp)) {
+        Row(Modifier.weight(1f).padding(start = 18.dp, end = 12.dp), spacedBy(4.dp), Alignment.CenterVertically) {
+            Heading(stringResource(R.string.gallery_song), Modifier.padding(end = 8.dp), size = 20, maxLines = 1)
+            Words(stringResource(R.string.gallery_artist), Modifier.weight(1f), color = DeckTheme.colors.muted, maxLines = 1)
+            val button = Modifier.size(58.dp)
+            IconButton(DeckIcon.PREVIOUS, stringResource(R.string.gallery_previous), button, fill = Color.Transparent) {}
+            IconButton(DeckIcon.PAUSE, stringResource(R.string.gallery_play), button, size = 30, fill = Color.Transparent) {}
+            IconButton(DeckIcon.NEXT, stringResource(R.string.gallery_next), button, fill = Color.Transparent) {}
+        }
+        ProgressLine(.38f)
+    }
     Row(Modifier.height(270.dp), spacedBy(Space.gap)) {
         DeckCard(Modifier.weight(1f).fillMaxHeight(), BuiltinCard.ASSIST, stringResource(R.string.gallery_assist)) {
             listOf(
@@ -175,15 +189,9 @@ private fun Cards() = Column(verticalArrangement = spacedBy(Space.gap)) {
             }
         }
         DeckCard(Modifier.weight(1f).fillMaxHeight(), BuiltinCard.TRIPS, stringResource(R.string.gallery_trip), "38 min") {
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = spacedBy(6.dp)) {
-                Numeral("23,4", 72)
-                Words("km", color = DeckTheme.colors.muted)
-            }
+            Numeral("23,4", 72, unit = "km")
             ProgressLine(.6f)
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = spacedBy(6.dp)) {
-                Numeral("15,2", 28)
-                Words("kWh/100", color = DeckTheme.colors.muted)
-            }
+            Numeral("15,2", 28, unit = "kWh/100")
         }
     }
 }
@@ -223,6 +231,18 @@ private fun Controls() {
         DeckCard(Modifier.weight(1f).fillMaxHeight(), BuiltinCard.MEDIA, stringResource(R.string.gallery_position)) {
             DeckSlider(share, stringResource(R.string.gallery_position)) { share = it }
         }
+    }
+}
+
+/** The longest names of the rail, on buttons as high as ten of them are on a portrait and on a landscape screen. */
+@Composable
+private fun Rail() = Column(verticalArrangement = spacedBy(7.dp)) {
+    for (height in listOf(95, 65)) Row(horizontalArrangement = spacedBy(7.dp)) {
+        listOf(
+            DeckIcon.ANDROID_AUTO to "Android Auto", DeckIcon.NOTIFICATIONS to stringResource(R.string.gallery_notifications),
+            DeckIcon.SETTINGS to stringResource(R.string.gallery_settings), DeckIcon.MESSAGE to stringResource(R.string.gallery_messages),
+            DeckIcon.RECIRCULATION to stringResource(R.string.gallery_recirculation), DeckIcon.CLOSE to stringResource(R.string.leave),
+        ).forEach { (icon, name) -> RailButton(icon, name, Modifier.size(91.dp, height.dp)) {} }
     }
 }
 

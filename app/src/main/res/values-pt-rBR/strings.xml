@@ -112,6 +112,9 @@
     <string name="gallery_layout">Painel</string>
     <string name="gallery_files">Arquivos</string>
     <string name="gallery_messages">Mensagens</string>
+    <string name="gallery_notifications">Notificações</string>
+    <string name="gallery_settings">Configurações</string>
+    <string name="gallery_recirculation">Recirculação</string>
     <string name="gallery_normal">Normal</string>
     <string name="gallery_main">Principal</string>
     <string name="gallery_disabled">Desativado</string>

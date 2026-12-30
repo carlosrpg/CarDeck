@@ -54,7 +54,8 @@ fun palette(skin: Skin, dark: Boolean): DeckPalette = when (skin) {
     Skin.BLOCKS -> if (dark) blocksDark() else blocksLight()
 }
 
-/** In Blocks every function owns a colour. A card the prototype does not have takes the one of its nearest relative. */
+/** In Blocks every function owns a colour. Cards the prototype does not have: the car mode, consumption and weather
+ * take the one of their nearest relative, and the others (navigation, tyres, messages, notifications, favourites) the plain one. */
 private fun byFunction(
     energy: DeckColors, climate: DeckColors, media: DeckColors, clock: DeckColors, assist: DeckColors, trip: DeckColors,
 ) = mapOf(

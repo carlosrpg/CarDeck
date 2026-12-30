@@ -1,14 +1,11 @@
 package com.carlosrpg.cardeck.theme
 
-import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
@@ -32,8 +29,8 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * A value on its scale, in the skin's form, with [number] on it. [value] and [second] are 0..1; [value] null: the car does not say, and
- * the scale stays empty. [second] is a second scale (the tank beside the battery): Blocks has no place for it, so its number must also be
+ * A value on its scale, in the skin's form, with [number] on it. [value] and [second] are 0..1; [value] null or NaN: the car does not
+ * say, and the scale stays empty. [second] is a second scale (the tank beside the battery): Blocks has no place for it, so its number must also be
  * written beside the gauge. Takes the size it is given; [label] is what a screen reader says.
  */
 @Composable
@@ -51,7 +48,7 @@ fun Gauge(value: Float?, number: String, label: String, modifier: Modifier = Mod
                     withTransform({
                         translate((size.width - 200 * scale) / 2, (size.height - 200 * scale) / 2)
                         scale(scale, scale, Offset.Zero)
-                    }) { scale(style.skin, colors, value?.coerceIn(0f, 1f), second?.coerceIn(0f, 1f), line, thin) }
+                    }) { scale(style.skin, colors, value.share(), second.share(), line, thin) }
                 }
             },
         )
@@ -67,21 +64,21 @@ fun Gauge(value: Float?, number: String, label: String, modifier: Modifier = Mod
         val font = (side.value * size * minOf(1f, 3.4f / number.length)).roundToInt()
         Box(Modifier.size(side), BiasAlignment(0f, centre * 2 - 1)) {
             if (style.skin == Skin.MATRIX) {
-                Row(horizontalArrangement = spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { Number(number, font, unit) }
+                Numeral(number, font, unit = unit, unitSize = TextSize.SMALL)
             } else {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Number(number, font, unit.takeIf { style.skin != Skin.BLOCKS })
+                    Numeral(number, font)
+                    if (unit != null && style.skin != Skin.BLOCKS) {
+                        Words(unit, size = TextSize.SMALL, color = colors.muted, maxLines = 1)
+                    }
                 }
             }
         }
     }
 }
 
-@Composable
-private fun Number(number: String, size: Int, unit: String?) {
-    Numeral(number, size)
-    if (unit != null) Words(unit, size = TextSize.SMALL, color = DeckTheme.colors.muted, maxLines = 1)
-}
+/** Into 0..1; NaN, a feed's 0/0, is no value. */
+internal fun Float?.share() = this?.takeUnless { it.isNaN() }?.coerceIn(0f, 1f)
 
 /** On 200 x 200. Angles are clockwise from the top. */
 private fun DrawScope.scale(skin: Skin, colors: DeckColors, value: Float?, second: Float?, line: Stroke, thin: Stroke) {

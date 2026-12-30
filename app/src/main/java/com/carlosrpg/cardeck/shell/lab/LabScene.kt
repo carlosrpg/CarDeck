@@ -93,13 +93,11 @@ private fun LabStrip(lab: Lab) {
 
 @Composable
 private fun LabRail(service: DeckService, lab: Lab) =
-    OnWallpaper {
-        Column(Modifier.fillMaxSize().padding(horizontal = 13.dp), verticalArrangement = spacedBy(7.dp)) {
-            RailButton(DeckIcon.BACK, stringResource(R.string.lab_stop), Modifier.weight(1f).fillMaxWidth(), fixed = true) { lab.stop() }
-            RailButton(DeckIcon.CLOSE, stringResource(R.string.leave), Modifier.weight(1f).fillMaxWidth(), fixed = true) {
-                lab.stop(open = false)
-                service.leave()
-            }
+    Column(Modifier.fillMaxSize().padding(horizontal = 13.dp), verticalArrangement = spacedBy(7.dp)) {
+        RailButton(DeckIcon.BACK, stringResource(R.string.lab_stop), Modifier.weight(1f).fillMaxWidth(), fixed = true) { lab.stop() }
+        RailButton(DeckIcon.CLOSE, stringResource(R.string.leave), Modifier.weight(1f).fillMaxWidth(), fixed = true) {
+            lab.stop(open = false)
+            service.leave()
         }
     }
 

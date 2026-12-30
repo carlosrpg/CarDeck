@@ -120,9 +120,9 @@ private fun DrawScope.aurora(colors: DeckColors) {
     bitmap.getPixels(pixels, 0, small.width, 0, 0, small.width, small.height)
     bitmap.setPixels(soften(pixels, small.width, small.height), 0, small.width, 0, 0, small.width, small.height)
     drawImage(small, dstSize = IntSize(ART.width.toInt(), ART.height.toInt()))
-    // Fainter than the prototype's: without its blur they would show through the cards, among the letters.
+    // Smaller and fainter than the prototype's: without its blur they would show through the cards, as dots among the letters.
     if (colors.isDark) for (i in 0 until 70) {
-        drawCircle(Star, if (i % 3 > 0) 1f else 1.8f, Offset(i * 197 % 800f, i * 331 % 1174f), alpha = .5f)
+        drawCircle(Star, .8f, Offset(i * 197 % 800f, i * 331 % 1174f), alpha = .25f)
     }
 }
 
@@ -169,11 +169,12 @@ private fun DrawScope.guilloche(colors: DeckColors) {
 private class Horizon(val sky: List<Pair<Float, Color>>, val ridges: List<Color>)
 
 private val Sun = Color(0xFFFFF0CF)
+private val DarkGlow = Color(0xFFFFC27A)
 
 private fun horizon(colors: DeckColors) = if (colors.isDark) {
     Horizon(
         listOf(0f to Color(0xFF17183A), .24f to Color(0xFF3D2A5E), .4f to Color(0xFF94476C),
-            .53f to Color(0xFFF08B5F), .6f to Color(0xFFFFC27A)),
+            .53f to Color(0xFFF08B5F), .6f to DarkGlow),
         listOf(Color(0xFFB35F73), Color(0xFF7C4668), Color(0xFF4E3359), Color(0xFF2D2446), Color(0xFF17172F)),
     )
 } else {
@@ -189,7 +190,14 @@ private val Ridges = listOf(
 )
 
 private fun DrawScope.mountains(colors: DeckColors) {
-    drawCircle(Sun, 66f, Offset(560f, 600f))
+    val sun = Offset(560f, 600f)
+    if (colors.isDark) {
+        // A glow, and no cream in it: without the prototype's blur a disc shows its edge through the cards, and cream turns grey there.
+        val glow = listOf(DarkGlow, DarkGlow.copy(alpha = 0f))
+        drawCircle(Brush.radialGradient(glow, sun, 150f), 150f, sun)
+    } else {
+        drawCircle(Sun, 66f, sun)
+    }
     Ridges.zip(horizon(colors).ridges).forEach { (ridge, color) ->
         val (base, relief, phase) = ridge
         val path = Path().apply { moveTo(0f, ART.height) }

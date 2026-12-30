@@ -51,20 +51,18 @@ class DeckScene(private val service: DeckService, private val config: DeckConfig
     }
 
     @Composable
-    private fun Rail() = OnWallpaper {
-        Column(Modifier.fillMaxSize().padding(horizontal = 13.dp), verticalArrangement = spacedBy(7.dp)) {
-            val button = Modifier.weight(1f).fillMaxWidth()
-            RailButton(DeckIcon.HOME, stringResource(R.string.rail_home), button, on = true, fixed = true) { service.open(config) }
-            RailButton(DeckIcon.BACK, stringResource(R.string.rail_back), button, fixed = true) {
-                DeckAccessibilityService.running.value?.back()
-            }
-            RailButton(DeckIcon.SETTINGS, stringResource(R.string.lab_title_short), button, fixed = true) {
-                service.startActivity(Intent(service, LabActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
-            RailButton(DeckIcon.CLOSE, stringResource(R.string.leave), button, fixed = true) { service.leave() }
-            // The prototype's ten places; the others come with the real rail.
-            Spacer(Modifier.weight(6f))
+    private fun Rail() = Column(Modifier.fillMaxSize().padding(horizontal = 13.dp), verticalArrangement = spacedBy(7.dp)) {
+        val button = Modifier.weight(1f).fillMaxWidth()
+        RailButton(DeckIcon.HOME, stringResource(R.string.rail_home), button, on = true, fixed = true) { service.open(config) }
+        RailButton(DeckIcon.BACK, stringResource(R.string.rail_back), button, fixed = true) {
+            DeckAccessibilityService.running.value?.back()
         }
+        RailButton(DeckIcon.SETTINGS, stringResource(R.string.lab_title_short), button, fixed = true) {
+            service.startActivity(Intent(service, LabActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        RailButton(DeckIcon.CLOSE, stringResource(R.string.leave), button, fixed = true) { service.leave() }
+        // The prototype's ten places; the others come with the real rail.
+        repeat(6) { Spacer(Modifier.weight(1f)) }
     }
 
     @Composable

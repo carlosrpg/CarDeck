@@ -6,6 +6,21 @@ import org.junit.jupiter.api.Test
 
 class DrawingTest {
     @Test
+    fun `a touch picks the bar under it, and a screen reader any level`() {
+        assertThat(listOf(0f, .099f, .101f, .55f, .999f, 1f).map { levelAt(it, 10) }).isEqualTo(listOf(1, 1, 2, 6, 10, 10))
+        for (count in listOf(2, 7, 10)) for (level in 1..count) {
+            assertThat(levelAt(touchFor(level.toFloat() / count, count - 1), count)).isEqualTo(level)
+        }
+        assertThat(touchFor(0f, 9)).isEqualTo(0f)
+        assertThat(touchFor(.3f, 0)).isEqualTo(.3f)
+    }
+
+    @Test
+    fun `a share that is not a number is no value`() {
+        assertThat(listOf(null, Float.NaN, -1f, .4f, 2f).map { it.share() }).isEqualTo(listOf(null, null, 0f, .4f, 1f))
+    }
+
+    @Test
     fun `every icon is a valid path`() {
         DeckIcon.entries.forEach { assertWithMessage(it.name).that(it.vector.root.size).isEqualTo(1) }
     }

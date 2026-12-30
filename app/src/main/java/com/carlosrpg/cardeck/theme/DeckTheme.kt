@@ -41,10 +41,10 @@ class DeckStyle(
     val gauge: Float,
 )
 
-/** Text sizes. The prototype's 13 and 14 are 15 and 16 here, to be read at arm's length. */
+/** Text sizes. The prototype's 13 and 14 are 15 and 18 here, to be read at arm's length. */
 object TextSize {
     const val SMALL = 15
-    const val LABEL = 16
+    const val LABEL = 18
     const val BODY = 18
     const val TITLE = 27
     const val PAGE = 32
@@ -67,7 +67,7 @@ private val Circle = RoundedCornerShape(50)
 private val Cut = CutCornerShape(topEnd = 22.dp, bottomStart = 22.dp)
 
 // Only the system's families. A name the head unit does not have falls back to its default font.
-private val Condensed = DeviceFontFamilyName("sans-serif-condensed").let { name ->
+internal val Condensed = DeviceFontFamilyName("sans-serif-condensed").let { name ->
     FontFamily(listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.Bold).map { Font(name, it) })
 }
 

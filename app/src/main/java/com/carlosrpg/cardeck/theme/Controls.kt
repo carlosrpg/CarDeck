@@ -6,15 +6,17 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -44,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -74,10 +77,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.model.BuiltinCard
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 // Three states besides the plain one. Pressed: smaller and tinted. Disabled ([enabled] false): faded, takes no touch. Unavailable (a
-// null value: the car does not say): full contrast, a dash for the value, takes no touch.
+// null value, or NaN for a share: the car does not say): full contrast, a dash for the value, takes no touch.
 
 private const val FADED = .4f
 private const val DASH = "–"
@@ -108,17 +112,20 @@ private fun Ink(color: Color, content: @Composable () -> Unit) =
 
 // Surfaces
 
-/** A card of the deck. [type] gives it its own colours where the skin has them; [trailing] is at the other end of the header. */
+/**
+ * A card of the deck. [type] gives it its own colours where the skin has them; [trailing] is at the other end of the header. A card one
+ * cell high needs less [padding] to keep its buttons at [Space.touch].
+ */
 @Composable
 fun DeckCard(
     modifier: Modifier = Modifier, type: BuiltinCard? = null, title: String? = null, trailing: String? = null,
-    content: @Composable ColumnScope.() -> Unit,
+    padding: PaddingValues = PaddingValues(Space.card), content: @Composable ColumnScope.() -> Unit,
 ) {
     val style = DeckTheme.style
     WithColors(DeckTheme.palette.card(type)) {
         val colors = DeckTheme.colors
         Column(
-            modifier.clip(style.card).background(colors.card).border(1.dp, colors.line, style.card).padding(Space.card),
+            modifier.clip(style.card).background(colors.card).border(1.dp, colors.line, style.card).padding(padding),
             verticalArrangement = spacedBy(8.dp),
         ) {
             if (title != null) {
@@ -223,7 +230,7 @@ fun IconButton(
     ) { Glyph(icon, label = label, size = size) }
 }
 
-/** A button of the rail. The [fixed] ones look different, and so does the one whose page is open. */
+/** A button of the rail. The [fixed] ones look different, and so does the one whose page is open. Its [text] is never cut inside a word. */
 @Composable
 fun RailButton(
     icon: DeckIcon, text: String, modifier: Modifier = Modifier, on: Boolean = false, fixed: Boolean = false, enabled: Boolean = true,
@@ -236,14 +243,19 @@ fun RailButton(
         else -> (if (fixed) colors.solid else colors.card) to colors.text
     }
     Ink(ink) {
-        Column(
+        BoxWithConstraints(
             modifier.faded(enabled).sizeIn(minWidth = Space.touch, minHeight = Space.touch)
                 .press(DeckTheme.style.button, fill, enabled, selected = on, onClick = onClick)
-                .border(1.dp, colors.line, DeckTheme.style.button).padding(2.dp),
-            spacedBy(6.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
+                .border(1.dp, colors.line, DeckTheme.style.button).padding(horizontal = 2.dp),
+            Alignment.Center,
         ) {
-            Glyph(icon, size = 30)
-            Words(text, size = TextSize.SMALL, bold = true, align = TextAlign.Center, maxLines = 2)
+            // Ten buttons on a landscape screen are 66 high, and two lines of text take 38 of them.
+            val low = maxHeight < 76.dp
+            val width = constraints.maxWidth
+            Column(verticalArrangement = spacedBy(if (low) 2.dp else 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Glyph(icon, size = if (low) 25 else 30)
+                FittedWords(text, width)
+            }
         }
     }
 }
@@ -352,25 +364,27 @@ fun Pager(name: String, count: Int, selected: Int, modifier: Modifier = Modifier
 @Composable
 fun ProgressLine(value: Float?, modifier: Modifier = Modifier) {
     val colors = DeckTheme.colors
+    val share = value.share()
     Spacer(
         modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(colors.track)
-            .semantics { value?.let { progressBarRangeInfo = ProgressBarRangeInfo(it.coerceIn(0f, 1f), 0f..1f) } }
-            .drawBehind { value?.let { drawRect(colors.accent, size = Size(size.width * it.coerceIn(0f, 1f), size.height)) } },
+            .semantics { share?.let { progressBarRangeInfo = ProgressBarRangeInfo(it, 0f..1f) } }
+            .drawBehind { share?.let { drawRect(colors.accent, size = Size(size.width * it, size.height)) } },
     )
 }
 
 /**
  * A value set by a tap or a drag, 0..1. [onRelease] is called once, when the finger leaves: a write to the car must not follow every
- * move of it. A scroll that starts here changes nothing.
+ * move of it. A vertical swipe that starts here changes nothing. After the release it shows [value] again: a caller that polls the car
+ * must pass the asked value until the car answers, or the knob jumps back.
  */
 @Composable
 fun DeckSlider(value: Float?, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onRelease: (Float) -> Unit) {
     val colors = DeckTheme.colors
     var held by remember { mutableStateOf<Float?>(null) }
-    val shown = held ?: value?.coerceIn(0f, 1f)
+    val shown = held ?: value.share()
     Spacer(
         modifier.faded(enabled).fillMaxWidth().height(Space.touch)
-            .slide(shown, label, enabled && value != null, 0, onMove = { held = it }, onRelease)
+            .slide(shown, label, enabled && shown != null, 0, onMove = { held = it }, onRelease)
             .drawBehind {
                 val line = 10.dp.toPx()
                 val knob = 16.dp.toPx()
@@ -385,18 +399,20 @@ fun DeckSlider(value: Float?, label: String, modifier: Modifier = Modifier, enab
     )
 }
 
-/** The fan's rising bars: [level] of [count], picked by a tap or a slide over them. The whole row is one target. */
+/**
+ * The fan's rising bars: [level] of [count], picked by a tap or a slide over them. The whole row is one target. As with [DeckSlider],
+ * the caller shows the asked level until the car answers.
+ */
 @Composable
 fun LevelBars(level: Int?, count: Int, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onRelease: (Int) -> Unit) {
     val colors = DeckTheme.colors
     val flag = DeckTheme.style.flag
     var held by remember { mutableStateOf<Int?>(null) }
     val shown = held ?: level
-    fun levelAt(x: Float) = (x * count + .5f).roundToInt().coerceIn(1, count)
     Row(
         modifier.faded(enabled).fillMaxWidth().height(Space.touch).slide(
-            shown?.let { it.toFloat() / count }, label, enabled && level != null, count - 1, onMove = { held = it?.let(::levelAt) },
-            onRelease = { onRelease(levelAt(it)) },
+            shown?.let { it.toFloat() / count }, label, enabled && level != null, count - 1, 
+            onMove = { x -> held = x?.let { levelAt(it, count) } }, onRelease = { onRelease(levelAt(it, count)) },
         ),
         spacedBy(5.dp), Alignment.Bottom,
     ) {
@@ -407,7 +423,13 @@ fun LevelBars(level: Int?, count: Int, label: String, modifier: Modifier = Modif
     }
 }
 
-/** A horizontal touch as a share of the width: [onMove] while it lasts, null when it ends; [onRelease] once, unless it became a scroll. */
+/** The bar under a touch at [x], a share of the width. */
+internal fun levelAt(x: Float, count: Int) = (x * count + .5f).roundToInt().coerceIn(1, count)
+
+/** Where to touch for the [value] a screen reader asks for: with [steps], the middle of its bar. */
+internal fun touchFor(value: Float, steps: Int) = (if (steps > 0) value - .5f / (steps + 1) else value).coerceIn(0f, 1f)
+
+/** A horizontal touch as a share of the width: [onMove] while it lasts, null when it ends; [onRelease] once, unless it went up or down. */
 @Composable
 private fun Modifier.slide(
     value: Float?, label: String, works: Boolean, steps: Int, onMove: (Float?) -> Unit, onRelease: (Float) -> Unit,
@@ -420,8 +442,7 @@ private fun Modifier.slide(
         if (value == null) stateDescription = unavailable else progressBarRangeInfo = ProgressBarRangeInfo(value, 0f..1f, steps)
         if (!works) return@semantics disabled()
         setProgress {
-            // With steps, the middle of the one asked for.
-            release((if (steps > 0) it - .5f / (steps + 1) else it).coerceIn(0f, 1f))
+            release(touchFor(it, steps))
             true
         }
     }.then(if (!works) Modifier else Modifier.pointerInput(Unit) {
@@ -431,11 +452,19 @@ private fun Modifier.slide(
             var last = share(down.position.x)
             move(last)
             var done = false
+            var vertical = false
             try {
-                val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+                val drag = awaitTouchSlopOrCancellation(down.id) { change, over ->
+                    if (!vertical && abs(over.x) > abs(over.y)) {
+                        change.consume()
+                    } else {
+                        vertical = true
+                        move(null)
+                    }
+                }
                 if (drag == null) {
-                    // Lifted without moving: a tap. Otherwise the list around has taken it.
-                    done = currentEvent.changes.none { it.isConsumed || it.pressed }
+                    // Lifted without moving: a tap. Otherwise the list around has taken it, or would have.
+                    done = !vertical && currentEvent.changes.none { it.isConsumed || it.pressed }
                 } else {
                     last = share(drag.position.x)
                     move(last)
@@ -555,7 +584,7 @@ fun TextLine(text: String, label: String, modifier: Modifier = Modifier, icon: D
     val colors = DeckTheme.colors
     val shape = DeckTheme.style.tile
     BasicTextField(
-        text, onChange, modifier.semantics { contentDescription = label }, singleLine = true, cursorBrush = SolidColor(colors.accent),
+        text, onChange, modifier, singleLine = true, cursorBrush = SolidColor(colors.accent),
         textStyle = TextStyle(colors.text, 20.sp, FontWeight.Medium, fontFamily = DeckTheme.style.font),
     ) { field ->
         Row(
@@ -565,7 +594,8 @@ fun TextLine(text: String, label: String, modifier: Modifier = Modifier, icon: D
         ) {
             icon?.let { Glyph(it, color = colors.muted) }
             Box(Modifier.weight(1f)) {
-                if (text.isEmpty()) Words(label, Modifier.clearAndSetSemantics { }, 20, color = colors.muted, maxLines = 1)
+                // Always there for a screen reader, which reads it with the typed text.
+                Words(label, Modifier.drawWithContent { if (text.isEmpty()) drawContent() }, 20, color = colors.muted, maxLines = 1)
                 field()
             }
         }

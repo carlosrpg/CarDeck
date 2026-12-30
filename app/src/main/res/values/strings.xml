@@ -113,6 +113,9 @@
     <string name="gallery_layout">Panel</string>
     <string name="gallery_files">Files</string>
     <string name="gallery_messages">Messages</string>
+    <string name="gallery_notifications">Notifications</string>
+    <string name="gallery_settings">Settings</string>
+    <string name="gallery_recirculation">Recirculation</string>
     <string name="gallery_normal">Normal</string>
     <string name="gallery_main">Main</string>
     <string name="gallery_disabled">Disabled</string>
