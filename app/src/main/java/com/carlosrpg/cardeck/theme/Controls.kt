@@ -411,7 +411,7 @@ fun LevelBars(level: Int?, count: Int, label: String, modifier: Modifier = Modif
     val shown = held ?: level
     Row(
         modifier.faded(enabled).fillMaxWidth().height(Space.touch).slide(
-            shown?.let { it.toFloat() / count }, label, enabled && level != null, count - 1, 
+            shown?.let { it.toFloat() / count }, label, enabled && level != null, count - 1,
             onMove = { x -> held = x?.let { levelAt(it, count) } }, onRelease = { onRelease(levelAt(it, count)) },
         ),
         spacedBy(5.dp), Alignment.Bottom,
