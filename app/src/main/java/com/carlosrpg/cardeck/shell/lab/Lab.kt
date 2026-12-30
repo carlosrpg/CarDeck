@@ -7,14 +7,13 @@ import android.util.Log
 import androidx.annotation.StringRes
 import com.carlosrpg.cardeck.BuildConfig
 import com.carlosrpg.cardeck.R
-import com.carlosrpg.cardeck.model.CellRect
-import com.carlosrpg.cardeck.model.Grid
 import com.carlosrpg.cardeck.model.PxRect
 import com.carlosrpg.cardeck.shell.DeckApp
 import com.carlosrpg.cardeck.shell.DeckService
 import com.carlosrpg.cardeck.shell.Scene
 import com.carlosrpg.cardeck.window.AppReport
 import com.carlosrpg.cardeck.window.DeckAccessibilityService
+import com.carlosrpg.cardeck.window.HideReason
 import com.carlosrpg.cardeck.window.near
 import com.carlosrpg.cardeck.window.text
 import java.io.File
@@ -24,21 +23,30 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 enum class Check(@param:StringRes val title: Int) {
+    /** First, and it starts between the car's bars: if those cannot be covered, the answers in the dock are only seen there. */
+    BARS(R.string.lab_bars),
     TWO_APPS(R.string.lab_two_apps),
     TAP_APPS(R.string.lab_tap_apps),
     TAP_PANE(R.string.lab_tap_pane),
@@ -46,7 +54,7 @@ enum class Check(@param:StringRes val title: Int) {
     MOVE(R.string.lab_move),
     ZOOM(R.string.lab_zoom),
     CENTRE(R.string.lab_centre),
-    BARS(R.string.lab_bars),
+    HOME(R.string.lab_home),
     KEYBOARD(R.string.lab_keyboard),
     REVERSE(R.string.lab_reverse),
 }
@@ -78,6 +86,7 @@ class Lab(private val app: DeckApp) {
     private val answers = Channel<Answer>(Channel.CONFLATED)
     private var job: Job? = null
     private var watching: Job? = null
+    private var homes = 0
     private val name = "lab-${DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(LocalDateTime.now())}.txt"
 
     fun answer(answer: Answer) {
@@ -108,8 +117,11 @@ class Lab(private val app: DeckApp) {
 
     private fun defaultApps(): List<String> {
         val all = installed().map { it.first }
-        val first = listOf(listOf("com.carlosrpg.waze", "com.waze"), listOf("com.google.android.youtube", "com.google.android.apps.automotive.youtube"))
-            .mapNotNull { names -> names.firstOrNull { it in all } }
+        val first = listOf(
+            listOf("com.carlosrpg.waze", "com.waze"),
+            listOf("com.google.android.youtube", "com.google.android.apps.automotive.youtube"),
+            listOf("com.google.android.documentsui", "com.android.documentsui", "com.spotify.music", "com.google.android.apps.maps"),
+        ).mapNotNull { names -> names.firstOrNull { it in all } }
         return (first + (all - first.toSet())).take(3)
     }
 
@@ -119,12 +131,15 @@ class Lab(private val app: DeckApp) {
         watching = app.scope.launch {
             combine(app.signals.raw, DeckService.state) { raw, deck ->
                 // The answer's own time changes with every reading.
-                listOf("gear=${raw.gear}", "rvc=${raw.connection}", "video=${raw.video}", "reversing=${raw.reversing}", "hidden=${deck.hidden}")
-            }.distinctUntilChanged().collect { now ->
-                val line = "${LocalTime.now().truncatedTo(ChronoUnit.MILLIS)}  ${now.joinToString("  ")}"
-                _state.update { it.copy(log = (it.log + line).takeLast(LOG_LINES)) }
-            }
+                val (video, reversing) = raw.rvc.video.last to raw.rvc.reversing.last
+                listOf("gear=${raw.gear}", "rvc=${raw.connection}", "video=$video", "reversing=$reversing", "hidden=${deck.hidden}")
+            }.distinctUntilChanged().collect { note(it.joinToString("  ")) }
         }
+    }
+
+    private fun note(text: String) {
+        val line = "${LocalTime.now().truncatedTo(ChronoUnit.MILLIS)}  $text"
+        _state.update { it.copy(log = (it.log + line).takeLast(LOG_LINES)) }
     }
 
     /** Runs [checks] one by one over the deck, then comes back to the page. */
@@ -132,29 +147,50 @@ class Lab(private val app: DeckApp) {
         job?.cancel()
         job = app.scope.launch {
             val service = DeckService.running.first { it != null }!!
+            service.onHome = {
+                homes++
+                note("home button")
+                service.again()
+            }
             try {
                 for (check in checks) {
                     while (answers.tryReceive().isSuccess) Unit
+                    service.coverOverride = null
                     _state.update { it.copy(running = check, question = null, paneTaps = 0, typing = false) }
                     val lines = mutableListOf<String>()
                     Log.i(TAG, "$check")
-                    val answer = Steps(service, lines).perform(check)
+                    val answer = try {
+                        Steps(service, lines).perform(check)
+                    } catch (e: NotShown) {
+                        lines += "NOT SHOWN: hidden=${e.reason}"
+                        service.stopRaising()
+                        null
+                    }
                     Log.i(TAG, "$check $answer $lines")
                     _state.update { it.copy(results = it.results + (check to Result(answer, lines))) }
                     save()
+                    // The same would happen to all the others.
+                    if (lines.any { it.startsWith("NOT SHOWN") } && DeckService.state.value.hidden != null) break
                 }
             } finally {
                 service.coverOverride = null
+                service.onHome = null
                 _state.update { it.copy(running = null, question = null, typing = false) }
             }
-            app.startActivity(Intent(app, LabActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            openPage()
         }
     }
 
     /** Back to the page, with what was done so far. */
     fun stop(open: Boolean = true) {
         job?.cancel()
-        if (open) app.startActivity(Intent(app, LabActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        if (open) app.scope.launch { openPage() }
+    }
+
+    /** Never over the camera or a phone projection: when they are gone. */
+    private suspend fun openPage() {
+        DeckService.state.first { it.hidden !in DeckService.IN_FRONT }
+        app.startActivity(Intent(app, LabActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     /** Everything as text. In English: it is read by the developer. */
@@ -188,17 +224,14 @@ class Lab(private val app: DeckApp) {
         _state.update { it.copy(file = saved) }
     }
 
-    private fun keyboardScene(service: DeckService) =
-        labScene(service, this, emptyMap(), info = if (service.frame.grid == Grid.PORTRAIT) CellRect(1, 1, 6, 3) else CellRect(1, 1, 12, 2))
+    private fun keyboardScene(service: DeckService) = labScene(service, this, emptyMap(), Place.HIGH)
+
+    private class NotShown(val reason: HideReason?) : Exception()
 
     private inner class Steps(private val service: DeckService, private val lines: MutableList<String>) {
+        private val hidden = DeckService.state.map { it.hidden }
         private val apps = _state.value.apps
-        private val portrait = service.frame.grid == Grid.PORTRAIT
-        private val top = if (portrait) CellRect(1, 1, 6, 5) else CellRect(1, 1, 6, 4)
-        private val bottom = if (portrait) CellRect(1, 6, 6, 5) else CellRect(7, 1, 6, 4)
-        private val info = if (portrait) CellRect(1, 11, 6, 2) else CellRect(1, 5, 12, 2)
-        private val whole = if (portrait) CellRect(1, 1, 6, 10) else CellRect(1, 1, 12, 4)
-        private val two = if (apps.size >= 2) mapOf(apps[0] to top, apps[1] to bottom) else emptyMap()
+        private val two = if (apps.size >= 2) mapOf(apps[0] to Place.TOP, apps[1] to Place.BOTTOM) else emptyMap()
 
         suspend fun perform(check: Check): Answer? {
             if (apps.size < 3 && check !in setOf(Check.KEYBOARD, Check.REVERSE)) {
@@ -225,37 +258,45 @@ class Lab(private val app: DeckApp) {
                 }
                 Check.SWAP -> {
                     show(two, quiet = true)
-                    show(mapOf(apps[0] to bottom, apps[1] to top))
+                    show(mapOf(apps[0] to Place.BOTTOM, apps[1] to Place.TOP))
                     ask(R.string.ask_swap)
                 }
                 Check.MOVE -> {
-                    show(mapOf(apps[0] to top), quiet = true)
-                    val to = service.frame.cell(bottom)
+                    show(mapOf(apps[0] to Place.TOP), quiet = true)
+                    var at: PxRect? = px(Place.TOP)
                     for (byTask in listOf(false, true)) {
-                        val got = service.engine.tryMove(apps[0], to, byTask)
-                        lines += "by ${if (byTask) "task" else "intent"}: asked ${to.text()} got ${got?.text()}: " +
-                            if (got?.near(to) == true) "MOVES" else "REFUSED"
+                        DeckService.state.value.hidden?.let { throw NotShown(it) }
+                        // Never where it already is, or a move that did nothing would look like one that worked.
+                        val to = px(if (at?.near(px(Place.TOP)) == true) Place.BOTTOM else Place.TOP)
+                        val moved = service.engine.tryMove(apps[0], to, byTask)
+                        at = moved.bounds
+                        lines += "by ${if (byTask) "task" else "intent"}: asked ${to.text()} got ${at?.text()}: ${moved.verdict(to)}"
                     }
                     null
                 }
                 Check.ZOOM -> {
                     show(two, quiet = true)
-                    show(mapOf(apps[0] to whole))
+                    show(mapOf(apps[0] to Place.WHOLE))
                     val zoomed = ask(R.string.ask_zoom)
                     show(two)
                     if (zoomed == Answer.YES) ask(R.string.ask_two_apps) else zoomed
                 }
                 Check.CENTRE -> {
                     show(two, quiet = true)
-                    show(mapOf(apps[2] to whole))
+                    show(mapOf(apps[2] to Place.WHOLE))
                     val opened = ask(R.string.ask_centre)
                     show(two)
                     if (opened == Answer.YES) ask(R.string.ask_two_apps) else opened
                 }
                 Check.BARS -> bars()
+                Check.HOME -> {
+                    show(two, quiet = true)
+                    val before = homes
+                    ask(R.string.ask_home).also { lines += "home broadcasts ${homes - before}" }
+                }
                 Check.KEYBOARD -> keyboard()
                 Check.REVERSE -> {
-                    present(labScene(service, this@Lab, emptyMap(), whole))
+                    present(labScene(service, this@Lab, emptyMap(), Place.WHOLE))
                     val from = LocalTime.now().toString()
                     // The log keeps only the last lines, so by time and not by place.
                     ask(R.string.ask_reverse).also { lines += _state.value.log.filter { it > from } }
@@ -290,26 +331,28 @@ class Lab(private val app: DeckApp) {
             }
         }
 
-        private suspend fun show(cells: Map<String, CellRect>, quiet: Boolean = false) =
-            present(labScene(service, this@Lab, cells, info), quiet)
+        private suspend fun show(cells: Map<String, Place>, quiet: Boolean = false) =
+            present(labScene(service, this@Lab, cells), quiet)
 
         private suspend fun present(scene: Scene, quiet: Boolean = false) {
             _state.update { it.copy(question = null) }
             val start = SystemClock.elapsedRealtime()
             service.show(scene, front = DeckService.ownPage.value)
-            val done = withTimeoutOrNull(PRESENT_MS) { service.arranged.first { it?.scene === scene } }
-            if (done == null) lines += "NOT SHOWN: hidden=${DeckService.state.value.hidden}"
-            if (quiet && done?.reports.orEmpty().all { it.bounds?.near(it.target) == true }) return
-            done?.reports.orEmpty().forEach { lines += it.line() }
+            val done = withTimeoutOrNull(PRESENT_MS) { unlessHidden(service.arranged.filterNotNull(), hidden, HIDDEN_MS) }
+                ?: throw NotShown(DeckService.state.value.hidden)
+            if (quiet && done.all { it.bounds?.near(it.target) == true }) return
+            done.forEach { lines += it.line() }
             lines += "${SystemClock.elapsedRealtime() - start} ms, tasks ${service.engine.taskCounts(scene.apps.keys)?.values}"
         }
 
-        private suspend fun stay(cells: Map<String, CellRect>) {
+        private fun px(place: Place) = service.frame.cell(place.cell(service.frame.grid))
+
+        private suspend fun stay(cells: Map<String, Place>) {
             delay(STAY_MS)
             val seen = DeckAccessibilityService.current()?.apps
             cells.forEach { (app, cell) ->
                 val at = seen?.firstOrNull { it.packageName == app }?.bounds
-                lines += "$app ${if (at?.near(service.frame.cell(cell)) == true) "STAYS" else "GONE, now ${at?.text()}"}"
+                lines += "$app ${if (at?.near(px(cell)) == true) "STAYS" else "GONE, now ${at?.text()}"}"
             }
         }
 
@@ -317,7 +360,10 @@ class Lab(private val app: DeckApp) {
             while (answers.tryReceive().isSuccess) Unit
             _state.update { it.copy(question = question) }
             Log.i(TAG, "ASK ${app.resources.getResourceEntryName(question)}")
-            return answers.receive().also { _state.update { s -> s.copy(question = null) } }
+            // The answers are on the deck: if it stays away nobody can give one.
+            val answer = unlessHidden(answers.receiveAsFlow(), hidden, ASK_HIDDEN_MS)
+            _state.update { it.copy(question = null) }
+            return answer ?: throw NotShown(DeckService.state.value.hidden)
         }
 
         private fun AppReport.line() = "$app $outcome wanted ${target.text()} got ${bounds?.let(PxRect::text)} [${steps.joinToString("; ")}]"
@@ -328,5 +374,20 @@ class Lab(private val app: DeckApp) {
         const val LOG_LINES = 200
         const val PRESENT_MS = 90_000L
         const val STAY_MS = 800L
+        const val HIDDEN_MS = 10_000L
+
+        /** Long enough for the reverse test. */
+        const val ASK_HIDDEN_MS = 180_000L
     }
 }
+
+/** The first of [result], or null when the deck has been hidden for [patience] ms on end, so that no check waits for ever. */
+@OptIn(ExperimentalCoroutinesApi::class)
+suspend fun <T> unlessHidden(result: Flow<T>, hidden: Flow<HideReason?>, patience: Long): T? = merge<T?>(
+    result,
+    hidden.distinctUntilChanged().transformLatest {
+        if (it == null) return@transformLatest
+        delay(patience)
+        emit(null)
+    },
+).first()

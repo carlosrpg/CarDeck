@@ -13,8 +13,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** One of the system's tasks on the centre display. */
-data class AppTask(val id: Int, val packageName: String)
+/** One of the system's tasks. [display] 0 is the centre one; the instrument cluster is another. */
+data class AppTask(val id: Int, val packageName: String, val display: Int)
 
 /**
  * The tasks of every app, topmost first, from the system's own report: Android has no other way to give an app the id of another
@@ -50,14 +50,14 @@ class Tasks(private val context: Context, private val scope: CoroutineScope) {
 /** From the text of `dumpsys activity activities` of Android 11, topmost first. Whatever does not look like it is skipped. */
 fun tasksFrom(dump: String, userId: Int): List<AppTask> {
     val found = mutableListOf<AppTask>()
-    var display = ""
+    var display: Int? = null
     var task: MatchResult? = null
     for (line in dump.lineSequence()) {
-        DISPLAY.find(line)?.let { display = it.groupValues[1] }
+        DISPLAY.find(line)?.let { display = it.groupValues[1].toIntOrNull() }
         TASK.find(line)?.let { task = it }
         val (id, user) = task?.destructured ?: continue
         val owner = OWNER.find(line)?.groupValues?.get(1) ?: continue
-        if (display == "0" && user.toInt() == userId) found += AppTask(id.toInt(), owner)
+        display?.let { if (user.toInt() == userId) found += AppTask(id.toInt(), owner, it) }
         // The lines after it are of the activities in the task, which may be other apps'.
         task = null
     }

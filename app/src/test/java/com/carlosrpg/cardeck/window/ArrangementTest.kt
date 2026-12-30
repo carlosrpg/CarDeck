@@ -160,4 +160,26 @@ class ArrangementTest {
             phone.check(phone.arrange(both), both)
         }
     }
+
+    @Test
+    fun `another package inside the place of an app that was asked to come is taken for it`() {
+        val asked = mapOf("map" to top)
+        val dialog = PxRect(300, 200, 900, 600)
+        fun owner(name: String?, at: PxRect, before: Set<String> = emptySet()) =
+            attributed(listOf(AppWindow(name, at)), asked, before).single().packageName
+        assertThat(owner("login", top)).isEqualTo("map")
+        assertThat(owner("login", dialog)).isEqualTo("map")
+        assertThat(owner(null, top)).isEqualTo("map")
+        assertThat(owner("login", usable)).isEqualTo("login")
+        assertThat(owner("login", bottom)).isEqualTo("login")
+        assertThat(owner("files", top, before = setOf("files"))).isEqualTo("files")
+    }
+
+    @Test
+    fun `a move that could not be asked for is not called refused`() {
+        assertThat(Moved(bottom, "no task id").verdict(top)).isEqualTo("NOT TRIED: no task id")
+        assertThat(Moved(top, null).verdict(top)).isEqualTo("MOVES")
+        assertThat(Moved(bottom, null).verdict(top)).isEqualTo("REFUSED")
+        assertThat(Moved(null, null).verdict(top)).isEqualTo("REFUSED")
+    }
 }

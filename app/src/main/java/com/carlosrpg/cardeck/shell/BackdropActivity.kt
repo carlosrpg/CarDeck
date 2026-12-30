@@ -26,12 +26,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.shell.lab.LabActivity
 import com.carlosrpg.cardeck.window.DeckAccessibilityService
 import com.carlosrpg.cardeck.window.HideReason
+import com.carlosrpg.cardeck.window.RvcSignal
 import com.carlosrpg.cardeck.window.WindowEngine
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -62,7 +65,9 @@ class BackdropActivity : ComponentActivity() {
 
     /** By the user, or by the deck itself, which only wants it in front. */
     private fun opened(intent: Intent) {
-        if (intent.action != WindowEngine.ACTION_COVER) DeckService.start(this, DeckService.ACTION_SHOW)
+        if (intent.action == WindowEngine.ACTION_COVER) return
+        DeckAccessibilityService.retry()
+        DeckService.start(this, DeckService.ACTION_SHOW)
     }
 
     @Composable
@@ -71,10 +76,12 @@ class BackdropActivity : ComponentActivity() {
         var missing by remember { mutableStateOf(Permissions.missing(this)) }
         // Granted from a computer, with no callback to the app.
         LaunchedEffect(Unit) {
-            while (true) {
-                missing = Permissions.missing(this@BackdropActivity)
-                if (Permissions.ACCESSIBILITY in missing) DeckAccessibilityService.enable(this@BackdropActivity)
-                delay(1_000)
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    missing = Permissions.missing(this@BackdropActivity)
+                    if (Permissions.ACCESSIBILITY in missing) DeckAccessibilityService.enable(this@BackdropActivity)
+                    delay(1_000)
+                }
             }
         }
         Column(
@@ -95,7 +102,10 @@ class BackdropActivity : ComponentActivity() {
             }
             if (missing.isNotEmpty() || state.hidden != null || !state.wanted) {
                 Row(horizontalArrangement = spacedBy(16.dp)) {
-                    BigButton(stringResource(R.string.open_deck), main = true, size = 24) { DeckService.start(this@BackdropActivity, DeckService.ACTION_SHOW) }
+                    BigButton(stringResource(R.string.open_deck), main = true, size = 24) {
+                        DeckAccessibilityService.retry()
+                        DeckService.start(this@BackdropActivity, DeckService.ACTION_SHOW)
+                    }
                     BigButton(stringResource(R.string.lab_title), size = 24) { startActivity(Intent(this@BackdropActivity, LabActivity::class.java)) }
                     BigButton(stringResource(R.string.leave), size = 24) {
                         DeckService.running.value?.leave()
@@ -132,7 +142,8 @@ internal fun MockButtons(mock: MockSignals) = Column(verticalArrangement = space
     Words(stringResource(R.string.mock_title), align = TextAlign.Start)
     Row(horizontalArrangement = spacedBy(12.dp)) {
         listOf("P" to 1, "R" to 2, "N" to 3, "D" to 4).forEach { (name, code) -> BigButton(name) { mock.setGear(code) } }
-        BigButton(stringResource(R.string.mock_camera_on)) { mock.setCamera(true) }
-        BigButton(stringResource(R.string.mock_camera_off)) { mock.setCamera(false) }
+        BigButton(stringResource(R.string.mock_camera_on)) { mock.setCamera(RvcSignal.ON) }
+        BigButton(stringResource(R.string.mock_camera_off)) { mock.setCamera(RvcSignal.OFF) }
+        BigButton(stringResource(R.string.mock_camera_none)) { mock.setCamera(100) }
     }
 }

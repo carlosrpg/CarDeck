@@ -20,6 +20,20 @@ enum class Outcome {
     /** It would have covered another app's cell, so it was taken off the screen. */
     REMOVED,
     NOT_INSTALLED, REFUSED, TIMED_OUT,
+
+    /** Its only task is on another display, the instrument cluster: opening it here would take it from there. */
+    ON_CLUSTER,
+}
+
+/**
+ * Whose windows [apps] are, for the apps [asked] to come and their places. A screen of another package that came up inside such a place
+ * is taken for the app's own (a sign-in, a permission prompt), and so is one whose owner is not known yet; not one of [before],
+ * which was on screen before the first step.
+ */
+fun attributed(apps: List<AppWindow>, asked: Map<String, PxRect>, before: Set<String>) = apps.map { w ->
+    if (w.packageName in asked || w.packageName in before) return@map w
+    val owner = asked.entries.firstOrNull { it.value.holds(w.bounds) }?.key
+    if (owner == null) w else w.copy(packageName = owner)
 }
 
 /**

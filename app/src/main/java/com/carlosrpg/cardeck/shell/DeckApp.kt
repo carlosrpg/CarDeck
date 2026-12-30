@@ -17,6 +17,7 @@ import com.carlosrpg.cardeck.model.DeckConfig
 import com.carlosrpg.cardeck.shell.lab.Lab
 import com.carlosrpg.cardeck.window.CarSignals
 import com.carlosrpg.cardeck.window.DeckAccessibilityService
+import com.carlosrpg.cardeck.window.RvcSignal
 import com.desaysv.ivi.vdb.event.id.rvc.VDEventRvc
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -72,15 +73,15 @@ class MockSignals {
     val events = MockBus()
 
     init {
-        setCamera(false)
+        setCamera(RvcSignal.OFF)
     }
 
     fun setGear(code: Int) = bus.sendItemValue(
         VDEventCarInfo.MODULE_READONLY_INFO, TelemetryIds.ITEM_GEAR, code,
     )
 
-    fun setCamera(on: Boolean) {
-        val status = mapOf("status" to if (on) 2 else 1)
+    fun setCamera(code: Int) {
+        val status = mapOf("status" to code)
         events.set(VDEventRvc.VIDEO_SIGNAL, status)
         events.set(VDEventRvc.RVC_STATUS, status)
     }

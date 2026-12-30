@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.model.CellRect
+import com.carlosrpg.cardeck.model.Grid
 import com.carlosrpg.cardeck.shell.Accent
 import com.carlosrpg.cardeck.shell.Back
 import com.carlosrpg.cardeck.shell.BigButton
@@ -47,10 +48,24 @@ import kotlinx.coroutines.delay
 
 private const val INFO = "info"
 
+/** Where the checks put things, on either grid. */
+enum class Place(private val portrait: CellRect, private val landscape: CellRect) {
+    TOP(CellRect(1, 1, 6, 5), CellRect(1, 1, 6, 4)),
+    BOTTOM(CellRect(1, 6, 6, 5), CellRect(7, 1, 6, 4)),
+    INFO(CellRect(1, 11, 6, 2), CellRect(1, 5, 12, 2)),
+    WHOLE(CellRect(1, 1, 6, 10), CellRect(1, 1, 12, 4)),
+
+    /** Clear of the keyboard. */
+    HIGH(CellRect(1, 1, 6, 3), CellRect(1, 1, 12, 2));
+
+    fun cell(grid: Grid) = if (grid == Grid.PORTRAIT) portrait else landscape
+}
+
 /** One check on screen: the apps, a pane with the question, the answers in the dock, and the ways out in the rail. */
-fun labScene(service: DeckService, lab: Lab, apps: Map<String, CellRect>, info: CellRect) = Scene(
-    apps = apps,
-    panes = mapOf(INFO to info),
+fun labScene(service: DeckService, lab: Lab, apps: Map<String, Place>, info: Place = Place.INFO): Scene = Scene(
+    service.frame.grid,
+    apps = apps.mapValues { it.value.cell(service.frame.grid) },
+    panes = mapOf(INFO to info.cell(service.frame.grid)),
     focus = INFO.takeIf { lab.state.value.typing },
     strip = { LabStrip(lab) },
     rail = { LabRail(service, lab) },
@@ -62,6 +77,7 @@ fun labScene(service: DeckService, lab: Lab, apps: Map<String, CellRect>, info: 
             Words("${it.outcome} ${it.steps.joinToString("; ")}", size = 16)
         }
     },
+    again = { labScene(service, lab, apps, info) },
 )
 
 @Composable

@@ -47,16 +47,16 @@ class DeckFrame(val screen: PxRect, bars: Bars, val cover: Boolean, side: Driver
         }
     }
 
+    /**
+     * One pixel of the margin beside the centre that nothing of ours ever covers: the accessibility service does not list a window
+     * that touchable ones cover completely, and the deck must always see an app or a phone projection that comes to the front.
+     */
+    val eye = (if (side == DriverSide.LEFT) usable.right - 1 else usable.left).let { PxRect(it, dock.top - 1, it + 1, dock.top) }
+
     fun cell(rect: CellRect) = grid.toPx(rect, centre, gap)
 
-    /**
-     * What no pane and no app covers: the gaps, for untitled touchable panes. With no app on screen one pixel stays open, because the
-     * accessibility service does not list a window that touchable ones cover completely, and the deck must see an app coming to the front.
-     */
-    fun fillers(apps: Collection<PxRect>, panes: Collection<PxRect>): List<PxRect> {
-        val eye = PxRect(centre.right - 1, centre.bottom - 1, centre.right, centre.bottom)
-        return usable.without(apps + panes + if (apps.isEmpty()) listOf(eye) else emptyList())
-    }
+    /** What no pane and no app covers, except [eye]: the gaps, for untitled touchable panes. */
+    fun fillers(apps: Collection<PxRect>, panes: Collection<PxRect>): List<PxRect> = usable.without(apps + panes + eye)
 
     private fun u(units: Int) = (units * unit).toInt()
 }

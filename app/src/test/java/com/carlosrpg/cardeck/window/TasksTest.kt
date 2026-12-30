@@ -24,9 +24,11 @@ class TasksTest {
     """.trimMargin()
 
     @Test
-    fun `tasks of this user on the centre display, topmost first, by the app that owns each`() {
+    fun `tasks of this user, topmost first, by the app that owns each, with their display`() {
         assertThat(tasksFrom(dump, userId = 10))
-            .containsExactly(AppTask(1000620, "com.example.video"), AppTask(1000616, "com.example.map")).inOrder()
+            .containsExactly(
+                AppTask(1000620, "com.example.video", 0), AppTask(1000616, "com.example.map", 0), AppTask(1000005, "com.example.map", 2),
+            ).inOrder()
     }
 
     @Test

@@ -63,4 +63,10 @@
     <string name="answer_yes">Sim</string>
     <string name="answer_no">Não</string>
     <string name="answer_skip">Pular</string>
+    <string name="app_on_cluster">%1$s está no painel de instrumentos.</string>
+    <string name="mock_camera_none">Câmera sem valor</string>
+    <string name="lab_camera_not_reported">A câmera ainda não informou nada: só a marcha esconde o deck.</string>
+    <string name="lab_try_camera">Em P, abra a câmera 360 pelo botão do carro e feche: a mudança deve aparecer na lista no fim desta página.</string>
+    <string name="lab_home">O botão Home</string>
+    <string name="ask_home">Aperte o botão Home do carro. Esta tela voltou sozinha, com os dois apps?</string>
 </resources>

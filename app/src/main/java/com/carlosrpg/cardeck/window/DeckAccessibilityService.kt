@@ -2,6 +2,7 @@ package com.carlosrpg.cardeck.window
 
 import android.Manifest
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
@@ -10,6 +11,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityWindowInfo
 import com.carlosrpg.cardeck.model.PxRect
 import java.util.concurrent.ConcurrentHashMap
@@ -139,23 +141,51 @@ class DeckAccessibilityService : AccessibilityService() {
         private const val BIND_MS = 3_000L
         private val enabling = Mutex()
 
+        /** Times the service was put in the list without being bound since. */
+        private var attempts = 0
+
+        /** The user asks for the deck again: worth trying again too. */
+        fun retry() {
+            attempts = 0
+        }
+
         /**
          * With the owner's one-time adb grant the app switches this service on itself, keeping every other service listed. A
          * force-stop takes it off the list, and Android 11 binds a service again only after it was off the list for a moment.
          */
         suspend fun enable(context: Context) = enabling.withLock {
             if (context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) != PackageManager.PERMISSION_GRANTED) return@withLock
-            if (_running.value != null) return@withLock
-            val key = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-            val own = ComponentName(context, DeckAccessibilityService::class.java)
-            fun others() = Settings.Secure.getString(context.contentResolver, key).orEmpty().split(':')
-                .filter { it.isNotBlank() && ComponentName.unflattenFromString(it) != own }
-            Settings.Secure.putInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
-            Settings.Secure.putString(context.contentResolver, key, others().joinToString(":"))
-            delay(1_000)
-            Settings.Secure.putString(context.contentResolver, key, (others() + own.flattenToShortString()).joinToString(":"))
+            if (_running.value != null) return@withLock retry()
+            if (attempts == MAX_ATTEMPTS) return@withLock
+            try {
+                val others = others(context) ?: return@withLock Unit.also { Log.w(TAG, "the list of services cannot be read: not written") }
+                attempts++
+                val own = ComponentName(context, DeckAccessibilityService::class.java).flattenToShortString()
+                Settings.Secure.putInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+                Settings.Secure.putString(context.contentResolver, SERVICES, others.joinToString(":"))
+                delay(1_000)
+                Settings.Secure.putString(context.contentResolver, SERVICES, ((others(context) ?: others) + own).joinToString(":"))
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "settings", e)
+            }
             // Until it is bound another call would only start over.
             delay(BIND_MS)
         }
+
+        private fun others(context: Context): List<String>? {
+            val on = context.getSystemService(AccessibilityManager::class.java)
+                .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            return otherServices(Settings.Secure.getString(context.contentResolver, SERVICES), context.packageName, on.isNotEmpty())
+        }
+
+        private const val SERVICES = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        private const val MAX_ATTEMPTS = 3
     }
 }
+
+/**
+ * The entries of the system's list of enabled services that are not of [ownPackage]. Null: do not write the list, because it could not
+ * be read and [anyOn], some service is on that would be lost.
+ */
+fun otherServices(list: String?, ownPackage: String, anyOn: Boolean): List<String>? =
+    if (list == null && anyOn) null else list.orEmpty().split(':').filter { it.isNotBlank() && !it.startsWith("$ownPackage/") }

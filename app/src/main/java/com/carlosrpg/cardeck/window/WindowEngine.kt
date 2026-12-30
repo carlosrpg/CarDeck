@@ -20,6 +20,15 @@ import kotlinx.coroutines.sync.withLock
 /** [app] as it was asked for; [bounds] where its window is, null when it is not on screen. */
 data class AppReport(val app: String, val target: PxRect, val outcome: Outcome, val bounds: PxRect?, val steps: List<String>)
 
+/** Where a window is after it was asked to move, and what kept the question from being asked at all. */
+data class Moved(val bounds: PxRect?, val problem: String?) {
+    fun verdict(target: PxRect) = when {
+        problem != null -> "NOT TRIED: $problem"
+        bounds?.near(target) == true -> "MOVES"
+        else -> "REFUSED"
+    }
+}
+
 /** How an app was asked to come: by the intent a launcher uses, or by moving the task it already has. */
 private enum class Way { INTENT, TASK }
 
@@ -41,9 +50,9 @@ class WindowEngine(
     /** The deck's apps on screen, by package, and where each is. */
     val placed: StateFlow<Map<String, PxRect>> = _placed.asStateFlow()
 
-    private val _arranging = MutableStateFlow<Set<String>>(emptySet())
-    /** Packages being moved now, which may be anywhere for a moment. */
-    val arranging: StateFlow<Set<String>> = _arranging.asStateFlow()
+    private val _arranging = MutableStateFlow<Map<String, PxRect>>(emptyMap())
+    /** Packages being moved now, which may be anywhere for a moment, and where to. */
+    val arranging: StateFlow<Map<String, PxRect>> = _arranging.asStateFlow()
 
     /**
      * Makes the screen show exactly these apps. [targets]: package name, or `package/class`, to pixels; they must not overlap. For a
@@ -52,18 +61,24 @@ class WindowEngine(
      */
     suspend fun arrange(targets: Map<String, PxRect>, usable: PxRect): List<AppReport> = one.withLock {
         val components = targets.keys.associateWith(::resolve)
+        val away = tasks.read().orEmpty().groupBy { it.packageName }.filterValues { all -> all.none { it.display == CENTRE } }.keys
         // Two names for one package would fight for its only window: the first keeps it.
         val byPackage = LinkedHashMap<String, String>()
-        components.forEach { (app, c) -> if (c != null) byPackage.putIfAbsent(c.packageName, app) }
-        val plan = Arrangement(byPackage.mapValues { targets.getValue(it.value) }, usable)
+        components.forEach { (app, c) -> if (c != null && c.packageName !in away) byPackage.putIfAbsent(c.packageName, app) }
+        val places = byPackage.mapValues { targets.getValue(it.value) }
+        val plan = Arrangement(places, usable)
+        // Those still in place: another package there is a screen of theirs.
+        val asked = places.filterTo(mutableMapOf()) { (p, at) -> _placed.value[p]?.near(at) == true }
+        val others = look()?.apps.orEmpty().filter { w -> asked.values.none { it.holds(w.bounds) } }.mapNotNull { it.packageName }
+        val before = (others + _placed.value.keys - byPackage.keys).toSet()
         val ways = mutableMapOf<String, Way>()
         val steps = byPackage.keys.associateWith { mutableListOf<String>() }
         fun outcomeBounds() = byPackage.keys.mapNotNull { p -> plan.boundsOf(p)?.let { p to it } }.toMap()
-        _arranging.value = byPackage.keys.toSet()
+        _arranging.value = places
         try {
             var checks = 0
             while (true) {
-                val move = plan.next(seen(plan, byPackage.keys, targets, byPackage))
+                val move = plan.next(attributed(look()?.apps.orEmpty(), asked, before))
                 if (move == null) {
                     // An app may still jump just after it settled (a splash screen, a second activity).
                     if (checks++ == 1) break
@@ -73,17 +88,18 @@ class WindowEngine(
                 checks = 0
                 val start = SystemClock.elapsedRealtime()
                 val app = (move as? Move.Open)?.app
-                val target = app?.let { targets.getValue(byPackage.getValue(it)) }
+                val target = app?.let { plan.boundsOf(it) ?: places.getValue(it) }
+                if (app != null) asked[app] = target!!
                 var name = "backdrop"
                 val error = if (move is Move.Open) {
-                    val (way, problem) = open(components.getValue(byPackage.getValue(move.app))!!, plan.boundsOf(move.app) ?: target!!, move.again, ways)
+                    val (way, problem) = open(components.getValue(byPackage.getValue(move.app))!!, target!!, move.again, ways)
                     name = way.name.lowercase()
                     problem
                 } else {
                     showBackdrop()
                 }
                 if (error != null && app != null) plan.refused(app)
-                if (error == null) await(app, target)
+                if (error == null) await(app, target, before)
                 val at = app?.let { a -> look()?.apps?.firstOrNull { it.packageName == a }?.bounds }
                 val line = "$name ${SystemClock.elapsedRealtime() - start} ms" + (at?.let { " -> ${it.text()}" } ?: "") + (error?.let { " $it" } ?: "")
                 Log.i(TAG, "${app ?: ""} $line")
@@ -92,39 +108,39 @@ class WindowEngine(
             }
         } finally {
             _placed.value = outcomeBounds()
-            _arranging.value = emptySet()
+            _arranging.value = emptyMap()
         }
         targets.map { (app, target) ->
             val p = components[app]?.packageName
             when {
                 p == null -> AppReport(app, target, Outcome.NOT_INSTALLED, null, emptyList())
+                p in away -> AppReport(app, target, Outcome.ON_CLUSTER, null, emptyList())
                 byPackage[p] != app -> AppReport(app, target, Outcome.REMOVED, null, emptyList())
                 else -> AppReport(app, target, plan.outcome(p), plan.boundsOf(p), steps.getValue(p))
             }
         }
     }
 
-    /**
-     * For the diagnostics page: asks for a window that is already freeform to move, by its intent only, or by its task. Where it is
-     * afterwards; null when it is not on screen.
-     */
-    suspend fun tryMove(app: String, target: PxRect, byTask: Boolean): PxRect? = one.withLock {
-        val component = resolve(app) ?: return null
+    /** For the diagnostics page: asks for a window that is already freeform to move, by its intent only, or by its task. */
+    suspend fun tryMove(app: String, target: PxRect, byTask: Boolean): Moved = one.withLock {
+        val component = resolve(app) ?: return Moved(null, "not installed")
         val p = component.packageName
-        _arranging.value = setOf(p)
+        _arranging.value = mapOf(p to target)
         try {
-            val id = tasks.read()?.firstOrNull { it.packageName == p }?.id
-            if (!byTask) launch(component, target) else if (id != null) moveTask(id, target)
-            await(p, target)
-            look()?.apps?.firstOrNull { it.packageName == p }?.bounds.also { if (it != null) _placed.value = mapOf(p to it) }
+            val id = if (byTask) taskOf(p) else null
+            val problem = if (!byTask) launch(component, target) else if (id == null) "no task id" else moveTask(id, target)
+            if (problem == null) await(p, target)
+            val at = look()?.apps?.firstOrNull { it.packageName == p }?.bounds
+            if (at != null) _placed.value = mapOf(p to at)
+            Moved(at, problem)
         } finally {
-            _arranging.value = emptySet()
+            _arranging.value = emptyMap()
         }
     }
 
     /** How many tasks each of [packages] has; more than one is a duplicate. Null: the task list cannot be read. */
     suspend fun taskCounts(packages: Set<String>): Map<String, Int>? =
-        tasks.read()?.let { all -> packages.associateWith { p -> all.count { it.packageName == p } } }
+        tasks.read()?.let { all -> packages.associateWith { p -> all.count { it.packageName == p && it.display == CENTRE } } }
 
     /** Forgets the apps: the deck no longer floats. */
     fun release() {
@@ -143,22 +159,10 @@ class WindowEngine(
         return context.packageManager.queryIntentActivities(query, 0).firstOrNull()?.activityInfo?.let { ComponentName(it.packageName, it.name) }
     }
 
-    private fun seen(plan: Arrangement, packages: Set<String>, targets: Map<String, PxRect>, byPackage: Map<String, String>): List<AppWindow> {
-        val apps = look()?.apps.orEmpty()
-        // A busy app does not say whose window it is; one exactly over a cell we have just asked for is that app's.
-        return apps.map { w ->
-            if (w.packageName != null) return@map w
-            val owner = packages.firstOrNull { p ->
-                plan.boundsOf(p) == null && apps.none { it.packageName == p } && targets.getValue(byPackage.getValue(p)).near(w.bounds)
-            }
-            w.copy(packageName = owner)
-        }
-    }
-
     /** By the app's task when it has one that can be known. [ways] keeps what was used for each package: [again] takes the other. */
     private suspend fun open(component: ComponentName, bounds: PxRect, again: Boolean, ways: MutableMap<String, Way>): Pair<Way, String?> {
         val p = component.packageName
-        val id = tasks.read()?.firstOrNull { it.packageName == p }?.id
+        val id = taskOf(p)
         val before = ways[p]
         val way = when {
             id == null -> Way.INTENT
@@ -169,6 +173,8 @@ class WindowEngine(
         ways[p] = way
         return way to if (way == Way.TASK) moveTask(id!!, bounds) else launch(component, bounds)
     }
+
+    private suspend fun taskOf(p: String) = tasks.read()?.firstOrNull { it.packageName == p && it.display == CENTRE }?.id
 
     private fun launch(component: ComponentName, bounds: PxRect): String? = start(
         Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(component)
@@ -201,7 +207,7 @@ class WindowEngine(
     }
 
     /** Waits until the step on [app] shows its effect, or its time is up; null: until the backdrop covers all. */
-    private suspend fun await(app: String?, target: PxRect?) {
+    private suspend fun await(app: String?, target: PxRect?, before: Set<String> = emptySet()) {
         val start = SystemClock.elapsedRealtime()
         var wrong: PxRect? = null
         var wrongSince = start
@@ -212,7 +218,7 @@ class WindowEngine(
             if (app == null || target == null) {
                 if (apps?.isEmpty() == true || now - start > BACKDROP_MS) return
             } else {
-                val at = apps.orEmpty().filter { it.packageName == app || it.packageName == null && target.near(it.bounds) }.map { it.bounds }
+                val at = attributed(apps.orEmpty(), mapOf(app to target), before).filter { it.packageName == app }.map { it.bounds }
                 if (at.any(target::near) || now - start > OPEN_MS) return
                 val elsewhere = at.firstOrNull()
                 if (elsewhere != wrong) {
@@ -229,6 +235,7 @@ class WindowEngine(
     companion object {
         private const val TAG = "DeckWindows"
         const val ACTION_COVER = "com.carlosrpg.cardeck.COVER"
+        private const val CENTRE = 0
         private const val FULLSCREEN = 1
         private const val FREEFORM = 5
         private const val FIRST_LOOK_MS = 200L

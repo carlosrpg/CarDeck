@@ -72,6 +72,12 @@ class PaneHost<T>(private val owner: T, private val onFailure: (Throwable) -> Un
         }
     }
 
+    /** Above every other of its layer, where only a window added last can be. Its content starts again if it has to move there. */
+    fun showOnTop(id: String, bounds: PxRect, unit: Float, focusable: Boolean, content: @Composable () -> Unit) {
+        if (panes.keys.lastOrNull() != id) remove(id)
+        show(id, bounds, unit, focusable = focusable, content = content)
+    }
+
     fun remove(id: String) {
         val pane = panes.remove(id) ?: return
         // The system has already taken the windows of an accessibility service that stopped.

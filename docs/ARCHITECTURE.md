@@ -17,7 +17,7 @@ Nothing here is the system HOME app: the car does not allow replacing it. The de
 | Backdrop | `BackdropActivity`: full screen, draws the wallpaper | **Never receives a touch while the deck floats:** a tap on a full-screen task brings it in front of every freeform window. Otherwise it is an ordinary page: why the deck is hidden, what is missing, and the ways out |
 | App windows | Real apps (Waze, YouTube...) in freeform windows, placed exactly over their cell | **Two app windows of a layout never overlap.** Only an app opened in the centre area covers the others, on purpose |
 | Panes | Our overlays: status strip, left rail, bottom dock, one per built-in card, one frame per app card, full pages | **Every pixel that is not an app window belongs to a touchable pane**, gaps included |
-| Sheets | App switcher strip, editor, warning dialog | Above the panes, **between the strip and the dock**: in cover mode those two are on a higher layer, so a sheet never extends under them |
+| Sheets | App switcher strip, editor, warning dialog | Above the panes, **between the strip and the dock**: in cover mode those two are on a higher layer, so a sheet never extends under them. A sheet or a page is `Scene.sheet`: one pane over the whole centre, kept above every other, and no app is moved while it is open |
 
 An overlay swallows touches even where it is transparent, so an app's area is a real hole: no window of ours there except
 small ones (the app card's chip) and untouchable decoration (rounded corners).
@@ -51,22 +51,42 @@ either missing the deck does not float: `BackdropActivity` shows what is missing
 
 Safety rule, above every feature. All windows of ours are hidden at once, and stay hidden until it is over, when:
 - the gear is R, or the reversing/surround camera is on. QNX draws that camera, not Android, so no window or front app shows it:
-  it is on while the VDBus domain `rvc` reports `VIDEO_SIGNAL` (786635) status 2 or `RVC_STATUS` (786634) status 2, both subscribed
-  **and** read again every second (**unverified**). With `rvc` not connected only the gear counts, and the diagnostics page says so.
-  Never write to `rvc`: `AVM_ICON_PRESS` opens the camera;
+  its state comes from the VDBus domain `rvc` ("The camera", below);
 - a phone projection (CarPlay `com.desaysv.vehicle.carplayapp`, Android Auto `com.google.android.projection.sink`) is full screen;
 - a system screen or any app the deck did not place is full screen in front.
 
 Once running, if the deck cannot tell, it hides: gear unknown, screen unknown (no window list for 3 s), or `rvc` connected and silent.
-One exception: with the gear in P a silent `rvc` does not hide it, or a car that never answers could not show the deck at all.
-The rule is the pure function `hideReason`; its inputs are read on every change and four times a second. While our panes cover the
-screen completely Android does not list what is under them, so with no app window one pixel stays open. A crash must leave the
+The rule is the pure function `hideReason`; its inputs are read on every change and four times a second. A crash must leave the
 car's own interface usable: no window outlives the process.
+
+**The eye.** Android does not list an app window that touchable ones cover completely, so the deck would never see what comes in front.
+One pixel of the margin beside the centre (`DeckFrame.eye`) is therefore open in every scene: no card, gap, sheet or zoomed app covers it.
+
+**The camera.** `rvc` has two signals, `VIDEO_SIGNAL` (786635) and `RVC_STATUS` (786634), both subscribed **and** read again every second,
+each on its own. The pure class `CameraState` keeps them (**unverified** on the car):
+
+| What `rvc` says | The deck |
+|---|---|
+| Status 2 in either signal | Hidden |
+| Status 1 in both | Shown |
+| Any other status: no value. It never changes a known value, and it is an answer, not silence | As the last real value says; with none yet, only the gear counts and the diagnostics say "the camera has not reported yet" |
+| Connected, and a signal has not answered for 8 s | Hidden, except in P, or a car that never answers could not show the deck at all |
+| Not connected | Only the gear counts, and the diagnostics say so |
+| Disconnected while the camera was on | Hidden until that signal gives a real value again, or the gear is in P |
+
+A push always wins over a read that was asked for before it. The car's service (read in the firmware) keeps nothing: each read asks the
+camera's unit again, up to five times with a second between, so an answer can take over 5 s; that is why silence is 8 s. When it gets no
+value it means to say 99 but adds one like to every status, so **100** arrives, and it can at any read, not only before the first
+value. Pushes are only ever 1 or 2. Never write to `rvc`: `AVM_ICON_PRESS` opens the camera.
 
 ### Coming back
 
+Known limit: after a **force-stop** nothing of the deck runs, not even at the next start of the car, until the user opens it; Android
+also takes its accessibility service off the list, and the deck puts it back only with the `WRITE_SECURE_SETTINGS` grant. It tries
+three times, then waits for the user, and never writes the list when it could not read it.
+
 The car's Home button starts the stock launcher and then sends the permission-free broadcast
-`com.desaysv.systemui.ACTION_CLICK_HOME_MENU_KEY`; the deck answers by showing itself (setting, on by default). It also starts with
+`com.desaysv.systemui.ACTION_CLICK_HOME_MENU_KEY`; the deck answers by showing the current layout (setting, on by default). It also starts with
 the car (setting, on by default). "Leave CarDeck" in the settings closes it until it is opened again or the car starts. If the system
 restarts the service by itself, perhaps after a crash, the deck waits for the user.
 
@@ -84,6 +104,14 @@ step should be is chosen by the pure `Arrangement`. **Unverified** on the car; t
 3. Still in the wrong place: once more, the other way. Then, if it covers no other app's cell, it stays where it is and the frame goes
    around its real bounds. **If it would cover another cell, or fills the screen, it is not shown**: the backdrop goes in front, the
    others are raised again, and its card says so and offers to open it in the centre.
+
+An app whose only task is on another display, the instrument cluster, is neither opened nor moved: that would take it from there. Its
+card says so (known only with the two recommended permissions).
+
+A screen of another package that comes up inside an app's cell (a sign-in, a permission prompt) counts as that app's. A full-screen one
+hides the deck, which returns when it closes. When steps are cut short (another layout, the camera), the app may still come up late: the
+backdrop covers it (`Leftovers`), but never an app that the deck did not open. The apps are asked again only when their places
+changed or the deck was hidden. A scene belongs to one grid: when the screen turns it is built again.
 
 A zoomed card, or an app opened in the centre, is the same call with that one app; returning asks for the layout again.
 
@@ -106,7 +134,9 @@ apps: run it in its own task and restore the layout's windows afterwards.
 
 A page that stays in the app (`shell/lab`), for the owner to run in the car by hand: each test shows something, measures what it can and
 asks what the eyes see; the gear and the camera are logged with times. Results are on the page and in a text file in the app's external
-files folder. It writes nothing to the car. In the mock build it also flips the simulated gear and camera.
+files folder. The test of the car's bars comes first and starts between them, so that the answers can be seen. If the deck may not show
+(gear, camera), the test ends without an answer and the page says why; the page itself never opens over the camera or a projection.
+It writes nothing to the car. In the mock build it also flips the simulated gear and camera, "no value" included.
 
 ## Packages (`com.carlosrpg.cardeck`)
 

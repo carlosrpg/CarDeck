@@ -1,6 +1,7 @@
 package com.carlosrpg.cardeck.window
 
 import com.carlosrpg.cardeck.model.AppCardId
+import com.carlosrpg.cardeck.model.DeckConfig
 import com.carlosrpg.cardeck.model.DriverSide
 import com.carlosrpg.cardeck.model.Preset
 import com.carlosrpg.cardeck.model.PxRect
@@ -12,35 +13,42 @@ class GeometryTest {
     private val screens = listOf(PxRect(0, 0, 1440, 1920), PxRect(0, 0, 1080, 1920), PxRect(0, 0, 1920, 1080))
     private val bars = listOf(Bars(top = 57, bottom = 42), Bars(top = 150, bottom = 300), Bars(left = 133, top = 57), Bars())
 
-    private fun frames() = screens.flatMap { s ->
-        bars.flatMap { b -> listOf(true, false).flatMap { c -> DriverSide.entries.map { DeckFrame(s, b, c, it) } } }
-    }
-
     private fun area(r: PxRect) = r.width.toLong() * r.height
 
+    private fun checkTiles(frame: DeckFrame, apps: List<PxRect>, cards: List<PxRect>, what: String) {
+        val panes = cards + listOf(frame.strip, frame.rail, frame.dock)
+        val parts = apps + panes + frame.fillers(apps, panes)
+        parts.forEachIndexed { i, a ->
+            assertWithMessage(what).that(frame.usable.holds(a, slack = 0)).isTrue()
+            assertWithMessage("$what: $a over the eye").that(a.overlaps(frame.eye)).isFalse()
+            parts.drop(i + 1).forEach { b -> assertWithMessage("$what: $a over $b").that(a.overlaps(b)).isFalse() }
+        }
+        assertWithMessage(what).that(area(frame.eye)).isEqualTo(1)
+        // Inside, and nothing overlaps: so exactly the eye is open.
+        assertWithMessage(what).that(parts.sumOf(::area)).isEqualTo(area(frame.usable) - 1)
+    }
+
     @Test
-    fun `apps, panes and gaps cover every pixel once, for every preset`() {
-        for (frame in frames()) for (preset in Preset.entries) {
-            val (apps, cards) = preset.layout[frame.grid].entries.partition { it.key is AppCardId }.let { (a, c) ->
-                a.map { frame.cell(it.value) } to c.map { frame.cell(it.value) }
+    fun `everything but the eye is covered once, for every preset, with and without app windows`() {
+        for (screen in screens) for (b in bars) for (cover in listOf(true, false)) for (side in DriverSide.entries) {
+            val frame = DeckFrame(screen, b, cover, side)
+            for (preset in Preset.entries) {
+                val what = "$preset ${frame.screen} ${frame.usable} $side"
+                val (apps, cards) = DeckConfig(driverSide = side).cards(preset.layout, frame.grid).entries.partition { it.key is AppCardId }
+                val holes = apps.map { frame.cell(it.value) }
+                val others = cards.map { frame.cell(it.value) }
+                checkTiles(frame, holes, others, "$what apps")
+                checkTiles(frame, emptyList(), holes + others, "$what no apps")
             }
-            val panes = cards + listOf(frame.strip, frame.rail, frame.dock)
-            val parts = apps + panes + frame.fillers(apps, panes)
-            val what = "$preset ${frame.screen} ${frame.usable}"
-            parts.forEachIndexed { i, a ->
-                assertWithMessage(what).that(frame.usable.holds(a, slack = 0)).isTrue()
-                parts.drop(i + 1).forEach { b -> assertWithMessage("$what: $a over $b").that(a.overlaps(b)).isFalse() }
-            }
-            assertWithMessage(what).that(parts.sumOf(::area)).isEqualTo(area(frame.usable) - if (apps.isEmpty()) 1 else 0)
+            checkTiles(frame, emptyList(), listOf(frame.centre), "sheet ${frame.usable} $side")
+            checkTiles(frame, listOf(frame.cell(frame.grid.whole)), emptyList(), "zoom ${frame.usable} $side")
         }
     }
 
     @Test
     fun `an app out of its cell gets its real hole, and nothing else opens`() {
         val frame = DeckFrame(screens[0], bars[0], cover = true, DriverSide.LEFT)
-        val app = PxRect(400, 300, 1300, 900)
-        val panes = listOf(frame.strip, frame.rail, frame.dock)
-        assertThat(frame.fillers(listOf(app), panes).sumOf(::area)).isEqualTo(area(frame.usable) - area(app) - panes.sumOf(::area))
+        checkTiles(frame, listOf(PxRect(400, 300, 1300, 900)), emptyList(), "moved app")
     }
 
     @Test
