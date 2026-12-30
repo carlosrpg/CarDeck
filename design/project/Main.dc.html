@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Protótipo do launcher</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./launcher.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@500;600;700&family=Bricolage+Grotesque:wght@600;800&family=Chakra+Petch:wght@500;600;700&family=DM+Mono:wght@400;500&family=Doto:wght@900&family=Figtree:wght@500;600;700&family=Manrope:wght@300;500;600;700&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="{{rootClass}}">
+<svg class="wall" viewBox="0 0 800 1174" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><sc-for list="{{wall}}" as="s"><path d="{{s.d}}" class="{{s.c}}"></path></sc-for></svg>
+<div class="stat"><b>20:14</b><span>Qua, 30 dez</span><span class="sp"></span><button class="spd" onClick="{{toggleMoving}}" aria-label="Simular carro em movimento">{{speed}}</button><span>19° fora</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6.500 2 6.500H4S6 15 6 10zM10 20a2.200 2.200 0 0 0 4 0"></path></svg><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10-5 4V3l5 4L7 17"></path></svg><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.600a10 10 0 0 1 14 0M8.500 16.100a5 5 0 0 1 7 0M2 9a15 15 0 0 1 20 0M12 19.500h.01"></path></svg><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19v-4M10 19v-7M15 19V9M20 19V5"></path></svg></div>
+
+<nav class="rail" aria-label="Barra lateral"><sc-for list="{{railItems}}" as="r"><button class="{{r.c}}" onClick="{{r.go}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{{r.d}}"></path></svg><small>{{r.name}}</small></button></sc-for></nav>
+
+<main class="stage">
+<sc-for list="{{appCards}}" as="w" hint-placeholder-count="1">
+<section class="{{w.c}}" style="grid-area: {{w.pos}}" aria-label="{{w.title}}">
+<sc-if value="{{w.map}}" hint-placeholder-val="{{true}}"><svg class="scene" viewBox="0 0 800 1100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<g transform="rotate(-14 400 600)">
+<path class="mw" d="M-300 -300H70C130 -60 20 120 90 330C150 520 -10 700 60 900C100 1050 40 1300 60 1500H-300Z"></path>
+<path class="mp" d="M500 640H700V850H500ZM210 60H345V270H210Z"></path>
+<path class="mb" d="M205 330h130v80H205zM205 430h60v90h-60zM285 440h50v80h-50zM500 330h85v90h-85zM605 330h95v190h-95zM500 440h85v80h-85zM500 60h200v90H500zM500 170h90v100h-90zM210 640h125v90H210zM210 750h50v100h-50zM280 750h55v100h-55zM210 910h125v120H210zM500 910h90v120h-90zM610 910h90v120h-90zM760 330h140v190H760zM760 60h140v210H760zM760 640h140v210H760z"></path>
+<path class="ms" d="M130 300H1000M120 545H1000M150 620H1000M140 880H1000M190 -200V1400M480 -200V1400M730 -200V1400M345 -200V1400M80 1060H1000M100 20H1000"></path>
+<path class="mm" d="M418 -300V1500M60 582H1100M130 285H1100"></path>
+<path class="mrc" d="M418 760V285H640V-200"></path><path class="mr" d="M418 760V285H640V-200"></path>
+</g>
+<text class="mt" x="545" y="500" transform="rotate(-14 545 500)">Av. das Palmeiras</text><text class="mt" x="560" y="705" transform="rotate(-14 560 705)">Parque do Lago</text>
+<path d="M457 700l30 66-34-16-28 26z" fill="#fff" stroke="#1f6fe5" stroke-width="6" stroke-linejoin="round"></path>
+</svg>
+<div class="turn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20v-6a4 4 0 0 1 4-4h7M14 6l4 4-4 4"></path></svg><div><b>350 m</b><span>Av. das Palmeiras</span></div></div><div class="eta">20:26 · 12 min · 6,8 km</div></sc-if>
+<sc-if value="{{w.v1}}" hint-placeholder-val="{{false}}"><svg class="scene" viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path fill="#f2a65e" d="M0 0h800v450H0z"></path><path fill="#f7c27c" d="M0 130h800v320H0z"></path><path fill="#fff0c9" d="M560 170a70 70 0 1 1-140 0a70 70 0 1 1 140 0"></path><path fill="#1f5a73" d="M0 235h800v215H0z"></path><path fill="#ffd9a0" d="M410 250h160v6H410zM435 270h110v5H435zM395 292h190v5H395zM450 315h80v5h-80z"></path><path fill="#173c52" d="M0 235c80-70 150-90 210-60 50 25 80 50 130 60z"></path><path fill="#0b1f30" d="M0 450V300c90 10 130 60 210 80s190 20 260 70zM620 270l60-90v90zM690 270v-110l70 110zM600 280h180l-24 26H630z"></path></svg></sc-if>
+<sc-if value="{{w.v2}}" hint-placeholder-val="{{false}}"><svg class="scene" viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path fill="#241a3d" d="M0 0h800v450H0z"></path><path fill="#f4d9b0" d="M660 110a52 52 0 1 1-104 0a52 52 0 1 1 104 0"></path><path fill="#3f2b63" d="M0 300L130 150l110 120L390 110l170 190 90-90 150 150v90H0z"></path><path fill="#5d3f86" d="M390 110l60 68-36 14-22-20-26 24-24-18z"></path><path fill="#150f26" d="M0 360c160-50 300-20 420 10s260 20 380-20v100H0z"></path><path fill="#e8894a" d="M372 392l38-62 38 62zM404 392l6-26 8 26z"></path><path fill="#0c0817" d="M330 396h170v8H330zM470 396l10-34 12 34z"></path></svg></sc-if>
+<sc-if value="{{w.quiet}}" hint-placeholder-val="{{false}}"><div class="ph"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0M19 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0"></path></svg><span>Só áudio com o carro andando</span></div></sc-if>
+<sc-if value="{{w.other}}" hint-placeholder-val="{{false}}"><div class="ph"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{{w.d}}"></path></svg><span>{{w.app}}</span></div></sc-if>
+<button class="tab" onClick="{{w.toggle}}" aria-label="{{w.tabLabel}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{{w.d}}"></path></svg><span class="nm">{{w.app}}</span><sc-if value="{{w.many}}" hint-placeholder-val="{{true}}"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></sc-if></button>
+<sc-if value="{{w.open}}" hint-placeholder-val="{{false}}"><div class="switch"><sc-for list="{{w.apps}}" as="a"><button class="{{a.c}}" onClick="{{a.pick}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{{a.d}}"></path></svg><span>{{a.name}}</span></button></sc-for><button class="s" onClick="{{w.zoom}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"></path></svg><span>{{w.zoomText}}</span></button></div></sc-if>
+</section></sc-for>
+<sc-if value="{{has.clock}}" hint-placeholder-val="{{true}}">
+<section class="c ck" style="grid-area: {{pos.clock}}" aria-label="Relógio e clima"><div class="in ck">
+<div class="lb"><span>Quarta, 30 dez</span></div><div class="n hm">20:14</div>
+<div class="row"><div class="n deg">19°</div><div class="mut" style="font-weight: 600; text-align: right">Céu limpo<br>23° / 16°</div></div>
+</div></section>
+</sc-if>
+<sc-if value="{{has.energy}}" hint-placeholder-val="{{true}}">
+<section class="c en" style="grid-area: {{pos.energy}}" aria-label="Autonomia"><div class="in">
+<div class="lb"><span>Autonomia</span></div>
+<div class="bd"><div class="gz"><svg viewBox="0 0 200 200" aria-hidden="true"><sc-for list="{{gEnergy}}" as="s"><path d="{{s.d}}" class="{{s.c}}"></path></sc-for></svg><div class="num"><span class="n">612</span><small>km</small></div></div>
+<div class="st"><div class="e"><span class="n">72%</span><small class="mut">Elétrica</small></div><div class="g"><span class="n">45%</span><small class="mut">Tanque</small></div></div></div>
+</div></section>
+</sc-if>
+<sc-if value="{{has.climate}}" hint-placeholder-val="{{true}}">
+<section class="c cl" style="grid-area: {{pos.climate}}" aria-label="Ar-condicionado"><div class="in">
+<div class="lb"><span>Ar</span><span>{{fanText}}</span></div>
+<div class="bd"><div class="gz"><svg viewBox="0 0 200 200" aria-hidden="true"><sc-for list="{{gClimate}}" as="s"><path d="{{s.d}}" class="{{s.c}}"></path></sc-for></svg><div class="num"><span class="n">{{tempText}}</span></div></div>
+<div class="fan"><sc-for list="{{fanBars}}" as="f"><button onClick="{{f.pick}}" aria-label="{{f.label}}"><i class="{{f.c}}" style="height: {{f.h}}"></i></button></sc-for></div>
+<div class="btns"><button class="b" onClick="{{tempDown}}" aria-label="Diminuir temperatura"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14"></path></svg></button><button class="b" onClick="{{tempUp}}" aria-label="Aumentar temperatura"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg></button></div></div>
+</div></section>
+</sc-if>
+<sc-if value="{{has.audio}}" hint-placeholder-val="{{true}}">
+<section class="c au" style="grid-area: {{pos.audio}}" aria-label="Áudio"><div class="in">
+<div class="art"><svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path class="a0" d="M0 0h100v100H0z"></path><path class="a1x" d="M50 8a42 42 0 0 1 0 84z"></path><path class="a2x" d="M50 24a26 26 0 0 0 0 52z"></path><path class="a0" d="M50 38a12 12 0 0 1 0 24z"></path></svg></div>
+<div class="ti"><div class="lb"><span>{{media.s}}</span></div><h2>{{media.t}}</h2><div class="mut">{{media.a}}</div><div class="bar"><i></i></div></div>
+<div class="tr"><button class="b" onClick="{{prev}}" aria-label="Anterior"><svg class="ic f" viewBox="0 0 24 24"><path d="M6 5h2v14H6zM19 5v14L9 12z"></path></svg></button><button class="b pp" onClick="{{togglePlay}}" aria-label="Reproduzir ou pausar"><svg class="ic f" viewBox="0 0 24 24"><path d="{{playIcon}}"></path></svg></button><button class="b" onClick="{{next}}" aria-label="Próxima"><svg class="ic f" viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM5 5v14l10-7z"></path></svg></button></div>
+</div></section>
+</sc-if>
+<sc-if value="{{has.assist}}" hint-placeholder-val="{{false}}">
+<section class="c as" style="grid-area: {{pos.assist}}" aria-label="Assistência"><div class="in"><div class="lb"><span>Assistência</span></div><div class="rows">
+<sc-for list="{{assist}}" as="a"><button onClick="{{a.pick}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{{a.d}}"></path></svg><span>{{a.name}}</span><i class="{{a.c}}">{{a.v}}</i></button></sc-for>
+</div></div></section>
+</sc-if>
+<sc-if value="{{has.trip}}" hint-placeholder-val="{{false}}">
+<section class="c tp" style="grid-area: {{pos.trip}}" aria-label="Viagem"><div class="in"><div class="lb"><span>Viagem atual</span><span>38 min</span></div><div class="n big">23,4<span style="font-size: 24px"> km</span></div>
+<svg viewBox="0 0 340 60" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M12 46C60 46 62 14 110 16S160 50 206 40S250 8 326 14"></path><path class="e" d="M20 46a8 8 0 1 1-16 0a8 8 0 1 1 16 0M334 14a8 8 0 1 1-16 0a8 8 0 1 1 16 0"></path></svg>
+<div class="row"><div><span class="n">15,2</span> <span class="mut">kWh/100</span></div><div><span class="n">21,8</span> <span class="mut">km/L</span></div></div></div></section>
+</sc-if>
+<sc-if value="{{has.apps}}" hint-placeholder-val="{{false}}">
+<section class="c ap" style="grid-area: {{pos.apps}}" aria-label="Apps"><div class="in"><div class="g"><sc-for list="{{favs}}" as="a"><button class="b" onClick="{{a.open}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{{a.d}}"></path></svg>{{a.name}}</button></sc-for></div></div></section>
+</sc-if>
+</main>
+
+<sc-if value="{{editing}}" hint-placeholder-val="{{false}}"><div class="stage edl"><sc-for list="{{handles}}" as="h"><div class="{{h.c}}" style="grid-area: {{h.pos}}"><button class="mv" onPointerDown="{{h.down}}" onPointerMove="{{h.move}}" onPointerUp="{{h.up}}" aria-label="{{h.mvLabel}}"><span>{{h.name}}</span></button><button class="rm" onClick="{{h.remove}}" aria-label="{{h.rmLabel}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button><sc-if value="{{h.isApp}}" hint-placeholder-val="{{false}}"><button class="cf" onClick="{{h.config}}">Apps</button></sc-if><button class="rs" onPointerDown="{{h.rdown}}" onPointerMove="{{h.rmove}}" onPointerUp="{{h.up}}" aria-label="{{h.rsLabel}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10v10H10M20 20L10 10"></path></svg></button></div></sc-for></div></sc-if>
+
+<sc-if value="{{pApps}}" hint-placeholder-val="{{false}}">
+<section class="page" aria-label="Apps instalados"><div class="hd"><h1>Apps</h1><label class="find"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10.500a6.500 6.500 0 1 1-13 0a6.500 6.500 0 1 1 13 0M15.500 15.500L21 21"></path></svg><input value="{{query}}" onInput="{{setQuery}}" onChange="{{setQuery}}" placeholder="Buscar" aria-label="Buscar app"></label></div>
+<div class="all"><sc-for list="{{installed}}" as="a"><button onClick="{{a.open}}"><span class="ico" style="background: {{a.bg}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{{a.d}}"></path></svg></span>{{a.name}}</button></sc-for></div>
+<sc-if value="{{noMatch}}" hint-placeholder-val="{{false}}"><p class="mut">Nenhum app com esse nome.</p></sc-if></section>
+</sc-if>
+<sc-if value="{{pOpen}}" hint-placeholder-val="{{false}}">
+<section class="page" aria-label="Alternar"><div class="hd"><h1>Layouts</h1></div>
+<div class="three"><sc-for list="{{actives}}" as="l"><button class="{{l.c}}" onClick="{{l.go}}"><div class="mini big"><sc-for list="{{l.cells}}" as="m"><i class="{{m.c}}" style="grid-area: {{m.p}}"></i></sc-for></div><span>{{l.name}}</span></button></sc-for></div>
+<div class="hd"><h1>Apps abertos</h1><button class="b wide" onClick="{{closeAll}}">Fechar todos</button></div>
+<div class="open"><sc-for list="{{opened}}" as="a"><div class="{{a.c}}"><button class="go" onClick="{{a.open}}"><span class="ico" style="background: {{a.bg}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{{a.d}}"></path></svg></span><span>{{a.name}}<small>{{a.where}}</small></span></button><button class="rm" onClick="{{a.close}}" aria-label="{{a.closeLabel}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></sc-for></div>
+<sc-if value="{{noneOpen}}" hint-placeholder-val="{{false}}"><p class="mut">Nenhum app aberto.</p></sc-if></section>
+</sc-if>
+<sc-if value="{{pCluster}}" hint-placeholder-val="{{false}}">
+<section class="page" aria-label="Cluster"><div class="hd"><h1>O que mostrar no cluster</h1></div>
+<div class="clu" aria-hidden="true"><sc-if value="{{cluMap}}" hint-placeholder-val="{{false}}"><svg viewBox="0 0 960 360" preserveAspectRatio="xMidYMid slice"><path class="rd" d="M-20 250L980 120M300 -20L420 380M640 -20L760 380M-20 60L980 -40"></path><path class="rt" d="M440 380L352 80L640 36"></path></svg></sc-if>
+<b class="cs">48<small>km/h</small></b><sc-if value="{{cluCar}}" hint-placeholder-val="{{true}}"><b class="cr">612<small>km de autonomia</small></b></sc-if><sc-if value="{{cluW}}" hint-placeholder-val="{{false}}"><span class="cw"><i>22°</i><i>72%</i><i>Maré alta</i></span></sc-if></div>
+<div class="three four"><sc-for list="{{shows}}" as="x"><button class="{{x.c}}" onClick="{{x.pick}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{{x.d}}"></path></svg><span>{{x.name}}</span></button></sc-for></div>
+<sc-if value="{{cluToggle}}" hint-placeholder-val="{{false}}"><button class="b line" onClick="{{toggleW}}"><span>Widgets sobre o mapa</span><i class="{{wC}}">{{wText}}</i></button></sc-if></section>
+</sc-if>
+<sc-if value="{{pSet}}" hint-placeholder-val="{{false}}">
+<section class="page" aria-label="Ajustes"><div class="hd"><h1>Ajustes</h1></div>
+<div class="seg tabs"><button class="{{tab.layouts}}" onClick="{{goTab.layouts}}">Layouts</button><button class="{{tab.tema}}" onClick="{{goTab.tema}}">Tema</button><button class="{{tab.barra}}" onClick="{{goTab.barra}}">Barra lateral</button><button class="{{tab.video}}" onClick="{{goTab.video}}">Vídeo</button></div>
+<sc-if value="{{tLayouts}}" hint-placeholder-val="{{true}}"><p class="mut">Três layouts ficam na barra inferior. Toque em uma posição e escolha o layout dela.</p>
+<div class="three"><sc-for list="{{slots}}" as="l"><button class="{{l.c}}" onClick="{{l.pick}}"><div class="mini"><sc-for list="{{l.cells}}" as="m"><i class="{{m.c}}" style="grid-area: {{m.p}}"></i></sc-for></div><span>{{l.n}}. {{l.name}}</span></button></sc-for></div>
+<div class="g3 g4"><sc-for list="{{layouts}}" as="l"><button class="{{l.c}}" onClick="{{l.pick}}"><div class="mini"><sc-for list="{{l.cells}}" as="m"><i class="{{m.c}}" style="grid-area: {{m.p}}"></i></sc-for></div>{{l.name}}</button></sc-for></div>
+<div class="seg"><button class="b wide" onClick="{{editThis}}">Editar {{slotName}}</button><button class="b wide" onClick="{{editNew}}">Criar do zero</button></div></sc-if>
+<sc-if value="{{tTema}}" hint-placeholder-val="{{false}}"><div class="seg"><button class="{{darkC}}" onClick="{{setDark}}">Escuro</button><button class="{{lightC}}" onClick="{{setLight}}">Claro</button></div>
+<div class="g3"><sc-for list="{{skins}}" as="s"><button class="{{s.c}}" onClick="{{s.pick}}"><div class="sw" style="background: {{s.bg}}; border-radius: {{s.r}}"><i style="background: {{s.k}}"></i><i style="background: {{s.a}}"></i><i style="background: {{s.b}}"></i></div>{{s.name}}</button></sc-for></div></sc-if>
+<sc-if value="{{tBarra}}" hint-placeholder-val="{{false}}"><p class="mut">Início, Voltar, Apps, Abertos e Ajustes são fixos. Toque em uma posição e escolha o botão dela.</p>
+<div class="five"><sc-for list="{{quickSlots}}" as="q"><button class="{{q.c}}" onClick="{{q.pick}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{{q.d}}"></path></svg>{{q.name}}</button></sc-for></div>
+<div class="acts"><sc-for list="{{actions}}" as="q"><button class="{{q.c}}" onClick="{{q.pick}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{{q.d}}"></path></svg>{{q.name}}</button></sc-for></div></sc-if>
+<sc-if value="{{tVideo}}" hint-placeholder-val="{{false}}"><button class="b line" onClick="{{toggleWarn}}"><span>Avisar quando houver vídeo com o carro em movimento</span><i class="{{warnC}}">{{warnText}}</i></button></sc-if>
+</section>
+</sc-if>
+<sc-if value="{{sheetAdd}}" hint-placeholder-val="{{false}}">
+<section class="sheet" aria-label="Adicionar card"><div class="hd"><h2>Adicionar card</h2><button class="b" onClick="{{closeSheet}}" aria-label="Fechar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div><div class="apps"><sc-for list="{{addable}}" as="a"><button class="b" onClick="{{a.add}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{{a.d}}"></path></svg>{{a.name}}</button></sc-for><button class="b on" onClick="{{newCard}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Card de app</button></div></section>
+</sc-if>
+<sc-if value="{{sheetCard}}" hint-placeholder-val="{{false}}">
+<section class="sheet" aria-label="Card de app"><div class="hd"><h2>Card de app</h2><button class="b" onClick="{{openAdd}}" aria-label="Fechar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<label class="fld">Nome do card<input value="{{draftName}}" onInput="{{setName}}" onChange="{{setName}}"></label>
+<div class="mut">Escolha um ou mais apps. O primeiro abre junto com o card.</div>
+<div class="apps"><sc-for list="{{pickApps}}" as="a"><button class="{{a.c}}" onClick="{{a.pick}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{{a.d}}"></path></svg>{{a.name}}<em>{{a.n}}</em></button></sc-for></div>
+<div class="seg"><button class="{{okC}}" onClick="{{saveCard}}">{{okText}}</button></div></section>
+</sc-if>
+
+<sc-if value="{{dialog}}" hint-placeholder-val="{{false}}"><div class="scrim"><section class="dlg" role="alertdialog" aria-label="Vídeo com o carro em movimento"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4L21 19H3ZM12 10v4M12 16.500h.01"></path></svg><h2>Vídeo com o carro em movimento</h2><p>Olhar para o vídeo enquanto dirige pode causar um acidente. Ele deve ser visto só pelos passageiros.</p><button class="chk" role="checkbox" aria-checked="{{noAskText}}" onClick="{{toggleNoAsk}}"><i class="{{noAskC}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l5 5L19 7"></path></svg></i><span>Não exibir novamente. Assumo a responsabilidade e o risco.</span></button><div class="seg"><button class="b wide on" onClick="{{audioOnly}}">Só áudio</button><button class="b wide" onClick="{{keepVideo}}">Continuar com vídeo</button></div></section></div></sc-if>
+<sc-if value="{{editing}}" hint-placeholder-val="{{false}}"><nav class="dock edb" aria-label="Edição"><button class="k wide" onClick="{{openAdd}}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Card</button><p>{{hint}}</p><button class="k wide" onClick="{{cancelEdit}}">Cancelar</button><button class="k wide on" onClick="{{saveEdit}}">Salvar</button></nav></sc-if>
+<sc-if value="{{showDock}}" hint-placeholder-val="{{true}}"><nav class="dock" aria-label="Barra de controles">
+<div class="lsw"><button onClick="{{prevLayout}}" aria-label="Layout anterior"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><div><b>{{layoutName}}</b><span class="dots"><sc-for list="{{dots}}" as="d"><i class="{{d.c}}"></i></sc-for></span></div><button onClick="{{nextLayout}}" aria-label="Próximo layout"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></button></div>
+<div class="tm"><button onClick="{{tempDown}}" aria-label="Diminuir temperatura"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg></button><span class="n">{{tempText}}</span><button onClick="{{tempUp}}" aria-label="Aumentar temperatura"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button></div><div class="tm"><button onClick="{{fanDown}}" aria-label="Diminuir vento"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg></button><span class="n"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"></path></svg>{{fan}}</span><button onClick="{{fanUp}}" aria-label="Aumentar vento"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button></div><div class="tm v"><button onClick="{{volDown}}" aria-label="Diminuir volume"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg></button><span class="n"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6"></path></svg></span><button onClick="{{volUp}}" aria-label="Aumentar volume"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button></div>
+</nav></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"skin":{"editor":"enum","options":["aurora","crono","horizonte","trilha","matriz","blocos"],"default":"aurora"},"layout":{"editor":"enum","options":["duo","mini","navegar","coluna","painel","cinema"],"default":"duo"},"mode":{"editor":"enum","options":["dark","light"],"default":"dark"},"orient":{"editor":null},"view":{"editor":null},"$preview":{"width":900,"height":1200}}'>
+const PLAY = 'M8 5v14l11-7z', PAUSE = 'M7 5h4v14H7zM13 5h4v14h-4z';
+// card -> [col, row, cols, rows]; p: 6 x 12 grid (portrait), l: 12 x 6 (landscape); app windows never overlap
+const LAYOUTS = {
+  // the driver sits on the left: cards with buttons take the left columns, map and video the right
+  duo: { name: 'Duo', p: { nav: [1,1,6,6], video: [1,7,6,5], audio: [1,12,6,1] }, l: { video: [1,1,7,5], audio: [1,6,7,1], nav: [8,1,5,6] } },
+  mini: { name: 'Mini', p: { nav: [1,1,6,8], audio: [1,9,2,4], video: [3,9,4,4] }, l: { video: [1,1,4,3], audio: [1,4,4,1], climate: [1,5,2,2], energy: [3,5,2,2], nav: [5,1,8,6] } },
+  navegar: { name: 'Navegar', p: { nav: [1,1,6,7], audio: [1,8,6,2], climate: [1,10,2,3], energy: [3,10,2,3], clock: [5,10,2,3] }, l: { audio: [1,1,4,2], climate: [1,3,2,2], energy: [3,3,2,2], clock: [1,5,4,2], nav: [5,1,8,6] } },
+  coluna: { name: 'Coluna', p: { audio: [1,1,2,3], climate: [1,4,2,3], energy: [1,7,2,3], clock: [1,10,2,3], nav: [3,1,4,12] }, l: { audio: [1,1,2,2], climate: [1,3,2,2], energy: [1,5,2,2], nav: [3,1,10,6] } },
+  painel: { name: 'Painel', p: { climate: [1,1,3,4], nav: [4,1,3,4], audio: [1,5,6,2], assist: [1,7,3,3], energy: [4,7,3,3], trip: [1,10,3,3], clock: [4,10,3,3] }, l: { audio: [1,1,6,2], climate: [1,3,2,2], assist: [3,3,4,2], apps: [1,5,3,2], trip: [4,5,3,2], nav: [7,1,6,4], clock: [7,5,3,2], energy: [10,5,3,2] } },
+  cinema: { name: 'Cinema', p: { video: [1,1,6,6], audio: [1,7,6,1], climate: [1,8,3,3], energy: [4,8,3,3], apps: [1,11,6,2] }, l: { climate: [1,1,4,2], apps: [1,3,4,2], energy: [1,5,4,2], video: [5,1,8,5], audio: [5,6,8,1] } }
+};
+// built-in cards: [name, icon, preferred sizes, largest first]
+const CARDS = {
+  clock: ['Relógio', 'M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0M12 7v5l3 2', [[3,3],[2,3]]],
+  energy: ['Autonomia', 'M4 7h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM21 10v4', [[3,3],[2,3]]],
+  climate: ['Ar', 'M14 14.760V3.500a2 2 0 0 0-4 0v11.260a4 4 0 1 0 4 0z', [[3,4],[3,3],[2,3]]],
+  audio: ['Mídia', 'M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0M19 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0', [[6,2],[6,1],[4,1],[2,3]]],
+  assist: ['Assistência', 'M7 20L10 4M17 20L14 4M12 13v3', [[3,3]]],
+  trip: ['Viagem', 'M6 19a2 2 0 1 1-4 0a2 2 0 1 1 4 0M22 5a2 2 0 1 1-4 0a2 2 0 1 1 4 0M6 19h9a3.500 3.500 0 0 0 0-7H9a3.500 3.500 0 0 1 0-7h9', [[3,3]]],
+  apps: ['Favoritos', 'M5 5h4v4H5zM15 5h4v4h-4zM5 15h4v4H5zM15 15h4v4h-4z', [[6,2]]]
+};
+const APP_SIZES = { p: [[6,6],[6,4],[4,4],[3,4],[3,3],[2,3]], l: [[6,6],[6,4],[4,4],[4,3],[3,3],[3,2],[2,2]] };
+const LAND = { clock: [[4,2],[3,2],[2,2]], energy: [[3,2],[2,2]], climate: [[3,2],[2,2]], audio: [[4,2],[6,1],[4,1],[2,2]], assist: [[3,2]], trip: [[3,2]], apps: [[4,2],[3,2]] };
+const sizesOf = (id, o) => !CARDS[id] ? APP_SIZES[o] : o === 'l' ? LAND[id] : CARDS[id][2];
+const fits = (id, r, o) => (CARDS[id] ? sizesOf(id, o) : [o === 'l' ? [2,2] : [2,3]]).some((s) => r[2] >= s[0] && r[3] >= s[1]);
+const hit = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+const blockers = (L, id, r) => Object.keys(L.cards).filter((k) => k !== id && hit(L.cards[k], r));
+function freeSpot(L, sizes, G) {
+  for (const s of sizes) for (let r = 1; r + s[1] <= G[1] + 1; r++) for (let c = 1; c + s[0] <= G[0] + 1; c++) if (!blockers(L, null, [c, r, s[0], s[1]]).length) return [c, r, s[0], s[1]];
+  return null;
+}
+const SKINS = [
+  ['aurora','Aurora','28px',['#04140f','#5ff0b4','#a78bfa','#16242c'],['#dcebee','#0c7d5b','#6b4fd0','#fff']],
+  ['crono','Cronógrafo','6px',['#111211','#ff6a2b','#e9c46a','#2b2c2a'],['#c9ccce','#c23a0a','#1d4f8c','#f3f3f0']],
+  ['horizonte','Horizonte','22px',['#5b3565','#ffb067','#ff7f8e','#1d1c38'],['#a9d2e0','#e98a4b','#1f6f86','#fffffc']],
+  ['trilha','Trilha','2px',['#161a12','#e8b321','#8fbf5a','#2f3825'],['#e2dcc5','#b5400f','#4a6b1e','#f8f5ea']],
+  ['matriz','Matriz','18px',['#000','#fff','#ff3b30','#262626'],['#dcdcd9','#0b0b0b','#d3180d','#fff']],
+  ['blocos','Blocos','24px',['#17131f','#1b5f9c','#c0492a','#26794f'],['#f6efe9','#9fd6ff','#ffb58a','#b8e986']]
+];
+const APPS = {
+  waze: ['Waze', 'M12 2l7 19-7-4-7 4z', 'mapA', 220],
+  gmaps: ['Google Maps', 'M12 21s-7-6.500-7-11a7 7 0 0 1 14 0c0 4.500-7 11-7 11zM14.500 10a2.500 2.500 0 1 1-5 0a2.500 2.500 0 1 1 5 0', 'mapB', 155],
+  youtube: ['YouTube', 'M4 6h16v12H4zM10 9l5 3-5 3z', 'v1', 25],
+  netflix: ['Netflix', 'M5 4h14v12H5zM8 20h8M10 8l4 2-4 2z', 'v2', 15],
+  spotify: ['Spotify', 'M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0M19 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0', '', 150],
+  whatsapp: ['WhatsApp', 'M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3v-3H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z', '', 160],
+  browser: ['Navegador', 'M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0M3 12h18M12 3c5 5 5 13 0 18c-5-5-5-13 0-18', '', 250],
+  aa: ['Android Auto', 'M12 4L21 20H3ZM12 11l4 7H8z', '', 145],
+  carplay: ['CarPlay', 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M10 8.500v7l6-3.500z', '', 210],
+  files: ['Arquivos', 'M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z', '', 80],
+  phone: ['Telefone', 'M6 3h4l2 5-3 2c1 2.500 2.500 4 5 5l2-3 5 2v4a2 2 0 0 1-2 2C11 20 4 13 4 5a2 2 0 0 1 2-2z', '', 145],
+  radio: ['Rádio', 'M4 9h16v11H4zM7 9l9-5M8 14.500h.01M12 13h5M12 16.500h5', '', 50],
+  cams: ['Câmeras', 'M4 8h3l2-3h6l2 3h3v11H4zM16 13a4 4 0 1 1-8 0a4 4 0 1 1 8 0', '', 285],
+  weather: ['Clima', 'M7 18a4 4 0 0 1 0-8 5.500 5.500 0 0 1 10.500 1A3.500 3.500 0 0 1 17.500 18z', '', 235],
+  calendar: ['Agenda', 'M4 6h16v14H4zM4 10.500h16M8 3.500v4M16 3.500v4', '', 265],
+  deezer: ['Deezer', 'M5 15v4M9 11v8M13 7v12M17 12v7M21 9v10', '', 310],
+  podcasts: ['Podcasts', 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3', '', 300],
+  telegram: ['Telegram', 'M4 12L20 4l-5 16-4-6zM11 14L20 4', '', 230],
+  charge: ['Recarga', 'M13 3L5 14h6l-1 7 8-11h-6z', '', 130],
+  gallery: ['Galeria', 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9h.01', '', 340],
+  store: ['Loja', 'M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0', '', 200],
+  qs: ['QuickSettings', 'M4 7h9M17 7h3M4 17h3M11 17h9M17 7a2 2 0 1 1-4 0a2 2 0 1 1 4 0M11 17a2 2 0 1 1-4 0a2 2 0 1 1 4 0', '', 100]
+};
+const TRACKS = [{ t: 'Maré alta', a: 'Os Faróis' }, { t: 'Serra do meio', a: 'Lua Nova Trio' }, { t: 'Quilômetro zero', a: 'Os Faróis' }];
+const ASSIST = [['Frenagem','M17 12a5 5 0 1 1-10 0a5 5 0 1 1 10 0M5 7a8 8 0 0 0 0 10M19 7a8 8 0 0 1 0 10M12 10v2M12 14h.01'],['Colisão','M12 4L21 19H3ZM12 10v4M12 16.500h.01'],['Auto Hold','M19 12a7 7 0 1 1-14 0a7 7 0 1 1 14 0M9.500 15l2.500-6 2.500 6M10.300 13h3.400'],['Faixa','M7 20L10 4M17 20L14 4M12 13v3']];
+const rad = (a) => (a - 90) * Math.PI / 180;
+const pt = (r, a, cx = 100, cy = 100) => (cx + r * Math.cos(rad(a))).toFixed(1) + ' ' + (cy + r * Math.sin(rad(a))).toFixed(1);
+const arc = (r, a, b, cx = 100, cy = 100) => 'M' + pt(r, a, cx, cy) + 'A' + r + ' ' + r + ' 0 ' + (b - a > 180 ? 1 : 0) + ' 1 ' + pt(r, b, cx, cy);
+const dot = (x, y, r) => 'M' + (x + r) + ' ' + y + 'a' + r + ' ' + r + ' 0 1 1 ' + (-2 * r) + ' 0a' + r + ' ' + r + ' 0 1 1 ' + (2 * r) + ' 0';
+// p, q: 0..1; q null = no second scale
+function gauge(skin, p, q) {
+  const s = [], add = (d, c) => s.push({ d, c }), two = q != null;
+  if (skin === 'aurora') {
+    add(arc(90, -135, 135), 'tk'); add(arc(90, -135, -135 + 270 * p), 'a1');
+    if (two) { add(arc(75, -135, 135), 'thin'); add(arc(75, -135, -135 + 270 * q), 'a2'); }
+  } else if (skin === 'crono') {
+    const bar = (y, h, v) => 'M12 ' + y + 'H' + (12 + 176 * v).toFixed(1) + 'V' + (y + h) + 'H12Z';
+    add(bar(170, 18, 1), 'off'); add(bar(170, 18, p), 'fill');
+    if (two) { add(bar(192, 8, 1), 'off'); add(bar(192, 8, q), 'fill2'); }
+  } else if (skin === 'horizonte') {
+    add(arc(92, -90, 90, 100, 128), 'tk'); add(arc(92, -90, -90 + 180 * p, 100, 128), 'a1');
+    if (two) { add(arc(75, -90, 90, 100, 128), 'thin'); add(arc(75, -90, -90 + 180 * q, 100, 128), 'a2'); }
+    const c = pt(92, -90 + 180 * p, 100, 128).split(' ').map(Number);
+    add(dot(c[0], c[1], 22), 'halo'); add(dot(c[0], c[1], 13), 'fill');
+  } else if (skin === 'trilha') {
+    let on = '', off = '', n = 30;
+    for (let i = 0; i < n; i++) { const a = -135 + i * 9, d = arc(88, a + 1, a + 7.5); (i + .5) / n <= p ? on += d : off += d; }
+    add(off, 'tk'); add(on, 'a1');
+    if (two) { add(arc(72, -135, 135), 'thin'); add(arc(72, -135, -135 + 270 * q), 'a2'); }
+    const a = -135 + 270 * p; add('M' + pt(78, a) + 'L' + pt(64, a - 7) + 'L' + pt(64, a + 7) + 'Z', 'hub');
+  } else if (skin === 'matriz') {
+    let on = '', off = '';
+    // 100 lights, one per percent
+    for (let i = 0; i < 100; i++) { const d = dot(+(7.8 + Math.floor(i / 5) * 9.7).toFixed(1), 190 - (i % 5) * 9.7, 3.6); i < Math.round(p * 100) ? on += d : off += d; }
+    add(off, 'off'); add(on, 'fill');
+    if (two) add(dot(+(7.8 + Math.floor(q * 20) * 9.7).toFixed(1), 137, 3.6), 'fill2');
+  } else {
+    let on = '', off = '';
+    for (let i = 0; i < 12; i++) { const c = pt(82, i * 30 + 15).split(' ').map(Number), d = dot(c[0], c[1], 17); (i + .5) / 12 <= p ? on += d : off += d; }
+    add(off, 'off'); add(on, 'fill');
+  }
+  return s;
+}
+const wallCache = {};
+function wall(skin) {
+  if (wallCache[skin]) return wallCache[skin];
+  const s = [];
+  if (skin === 'aurora') {
+    s.push({ c: 'r3', d: 'M-60 420C120 300 260 520 430 380S720 220 880 330V560C720 430 600 600 430 580S140 520-60 640Z' });
+    s.push({ c: 'r1', d: 'M-60 90C110 10 230 230 400 120S690 10 880 130V330C740 210 610 330 420 330S150 210-60 340Z' });
+    s.push({ c: 'r2', d: 'M-60 820C160 690 300 930 480 800S740 720 880 790V1010C700 930 560 1050 420 990S120 930-60 1040Z' });
+    let d = ''; for (let i = 0; i < 70; i++) d += dot((i * 197) % 800, (i * 331) % 1174, i % 3 ? 1 : 1.8); s.push({ c: 'star', d });
+  } else if (skin === 'crono') {
+    let d = ''; for (let i = 0; i < 60; i++) { const a = i * 3 * Math.PI / 180, x = 620 * Math.cos(a), y = 620 * Math.sin(a); d += 'M' + (400 - x).toFixed(1) + ' ' + (587 - y).toFixed(1) + 'A620 230 ' + i * 3 + ' 1 1 ' + (400 + x).toFixed(1) + ' ' + (587 + y).toFixed(1) + 'A620 230 ' + i * 3 + ' 1 1 ' + (400 - x).toFixed(1) + ' ' + (587 - y).toFixed(1); } s.push({ c: '', d });
+  } else if (skin === 'horizonte') {
+    s.push({ c: 'sun', d: dot(560, 600, 66) });
+    [[610, 95, 1.1], [690, 90, 2.3], [775, 85, 3.7], [880, 70, 5.2], [990, 55, 7.9]].forEach((r, k) => {
+      let d = 'M0 1174'; for (let x = 0; x <= 800; x += 10) { const u = x / 800 * 6.28; d += 'L' + x + ' ' + (r[0] - r[1] * (.55 * Math.sin(u * .9 + r[2]) + .3 * Math.abs(Math.sin(u * 2.3 + r[2] * 2)) + .14 * Math.abs(Math.sin(u * 6.1 + r[2]))) - 20).toFixed(1); }
+      s.push({ c: 'r' + k, d: d + 'L800 1174Z' });
+    });
+  } else if (skin === 'trilha') {
+    const P = [[190, 260, 210, 1], [640, 480, 240, .9], [250, 860, 260, 1.1], [700, 1050, 190, .8]], S = 22;
+    const h = (x, y) => P.reduce((t, p) => t + p[3] * Math.exp(-((x - p[0]) ** 2 + (y - p[1]) ** 2) / (p[2] * p[2])), 0) + .07 * Math.sin(x / 47 + y / 90) + .06 * Math.sin(y / 38 - x / 120);
+    for (let l = 1; l < 15; l++) {
+      const L = l * .08; let d = '';
+      for (let y = 0; y < 1174; y += S) for (let x = 0; x < 800; x += S) {
+        const v = [[x, y], [x + S, y], [x + S, y + S], [x, y + S]].map((c) => [c[0], c[1], h(c[0], c[1])]), e = [];
+        for (let i = 0; i < 4; i++) { const a = v[i], b = v[(i + 1) % 4]; if ((a[2] > L) !== (b[2] > L)) { const t = (L - a[2]) / (b[2] - a[2]); e.push((a[0] + t * (b[0] - a[0])).toFixed(1) + ' ' + (a[1] + t * (b[1] - a[1])).toFixed(1)); } }
+        for (let i = 0; i + 1 < e.length; i += 2) d += 'M' + e[i] + 'L' + e[i + 1];
+      }
+      s.push({ c: l % 5 ? '' : 'mj', d });
+    }
+  } else if (skin === 'blocos') {
+    [[120, 180, 210], [720, 640, 250], [160, 1050, 200]].forEach((b) => { let d = ''; for (let i = 0; i < 12; i++) { const c = pt(b[2] * .74, i * 30, b[0], b[1]).split(' ').map(Number); d += dot(c[0], c[1], b[2] * .27); } s.push({ c: '', d: d + dot(b[0], b[1], b[2] * .76) }); });
+  }
+  return (wallCache[skin] = s);
+}
+const FIXED = [['Início', 'M4 11l8-7 8 7v9h-5v-6H9v6H4z'], ['Voltar', 'M10 6l-6 6 6 6M4 12h16'], ['Apps', 'M5 5h4v4H5zM15 5h4v4h-4zM5 15h4v4H5zM15 15h4v4h-4z'], ['Abertos', 'M8 8h12v12H8zM4 16V4h12'], ['Ajustes', 'M4 7h9M17 7h3M4 17h3M11 17h9M17 7a2 2 0 1 1-4 0a2 2 0 1 1 4 0M11 17a2 2 0 1 1-4 0a2 2 0 1 1 4 0']];
+// quick buttons the user can place on the rail; toggles carry the state key they flip
+const ACTIONS = {
+  drive: ['Condução', 'M3.500 17a8.500 8.500 0 0 1 17 0M12 17l3.600-5.600M2.500 20h19'], regen: ['Regeneração', 'M20 12a8 8 0 1 1-2.340-5.660M20 4v4.500h-4.500M12.500 8l-2 4h3l-2 4'], batt: ['Modo da bateria', 'M4 7h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM21 10v4M11 9l-2 3h3l-2 3'],
+  hold: ['Auto Hold', 'M19 12a7 7 0 1 1-14 0a7 7 0 1 1 14 0M9.500 15l2.500-6 2.500 6M10.300 13h3.400', 1], recirc: ['Recircular', 'M18.500 9A7 7 0 1 0 19 13.500M19 4.500V9h-4.500', 1], ac: ['A/C', 'M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9', 1],
+  cluster: ['Cluster', 'M3 6h18v11H3zM8 21h8M12 9l3 5-3-1.500L9 14z'], voice: ['Voz', 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3'], bell: ['Avisos', 'M6 10a6 6 0 0 1 12 0c0 5 2 6.500 2 6.500H4S6 15 6 10zM10 20a2.200 2.200 0 0 0 4 0']
+};
+const SHORTCUTS = ['files', 'aa', 'carplay', 'whatsapp', 'waze', 'gmaps', 'spotify', 'phone', 'cams'];
+class Component extends DCLogic {
+  state = { temp: 22, fan: 3, drive: 0, regen: 2, batt: 1, hold: true, recirc: false, ac: true, play: true, track: 0, assist: [true, true, true, false],
+    active: null, ai: 0, slot: 0, app: null, running: ['waze', 'youtube', 'spotify'], page: null, tab: 'layouts', query: '', quick: ['cluster', 'app:files', 'app:aa', 'app:carplay', 'app:whatsapp'], shows: 'car', widgets: true, qslot: 0,
+    moving: false, choice: null, warn: true, noAsk: false,
+    custom: {}, cfg: { nav: { name: 'Navegação', apps: ['waze', 'gmaps'] }, video: { name: 'Vídeo', apps: ['youtube', 'netflix'] } }, cur: {}, open: null, zoom: null, edit: null, sheet: null, drag: null, draft: null, hint: 'Arraste para mover. Solte sobre outro card para trocar.' };
+  componentDidMount() {
+    const v = this.props.view, o = this.props.orient === 'l' ? 'l' : 'p', T = LAYOUTS[this.props.layout ?? 'duo'], L = { id: null, name: T.name, cards: T[o] };
+    const start = { editor: { edit: L }, card: { edit: L, sheet: 'card', draft: { id: null, name: 'Conversas', apps: ['whatsapp', 'telegram'] } }, troca: { open: 'nav' }, apps: { page: 'apps' }, abertos: { page: 'open' }, ajustes: { page: 'set' }, tema: { page: 'set', tab: 'tema' }, barra: { page: 'set', tab: 'barra' }, app: { app: 'gmaps', running: ['waze', 'youtube', 'spotify', 'gmaps'] }, cluster: { page: 'cluster', shows: 'waze' }, aviso: { moving: true } }[v];
+    if (start) this.setState(start);
+  }
+  renderVals() {
+    const st = this.state, set = (x) => () => this.setState(x), upd = (f) => () => this.setState(f);
+    const skin = st.skin ?? this.props.skin ?? 'aurora', mode = st.mode ?? this.props.mode ?? 'dark', o = this.props.orient === 'l' ? 'l' : 'p', G = o === 'l' ? [12, 6] : [6, 12];
+    const all = {}; Object.keys(LAYOUTS).forEach((k) => { const t = LAYOUTS[k]; all[k] = { name: t.name, cards: t[o] }; }); Object.assign(all, st.custom);
+    const first = this.props.layout ?? 'duo', active = st.active ?? [first, ...['duo', 'navegar', 'painel'].filter((x) => x !== first)].slice(0, 3);
+    const lid = active[st.ai], L = st.edit ?? all[lid];
+    const zoomed = !st.edit && st.zoom && L.cards[st.zoom] ? st.zoom : null, whole = [1, 1, G[0], G[1]];
+    const cards = st.app && !st.edit ? {} : zoomed ? { [zoomed]: whole } : L.cards;
+    const area = (a) => a[1] + ' / ' + a[0] + ' / span ' + a[3] + ' / span ' + a[2];
+    const has = {}, pos = {};
+    Object.keys(CARDS).forEach((k) => { has[k] = !!cards[k]; pos[k] = cards[k] ? area(cards[k]) : 'auto'; });
+    const step = (key, d, lo, hi) => upd((s) => ({ [key]: Math.min(hi, Math.max(lo, s[key] + d)) }));
+    const skip = (d) => upd((s) => ({ track: (s.track + d + TRACKS.length) % TRACKS.length, play: true }));
+    const wm = mode === 'dark' ? ' w-d' : ' w-l', on = (c, n) => c + (n ? ' on' : ''), isApp = (id) => !CARDS[id], nameOf = (id) => isApp(id) ? st.cfg[id].name : CARDS[id][0];
+    const appOf = (id) => st.cfg[id].apps[st.cur[id] ?? 0] ?? st.cfg[id].apps[0], isVid = (x) => /^v/.test(APPS[x][2]), hue = (x) => 'oklch(0.5 0.12 ' + APPS[x][3] + ')';
+    const shown = [...Object.keys(cards).filter(isApp).map((id) => [id, appOf(id)]), ...(st.app && !st.edit ? [['*', st.app]] : [])];
+    const vid = shown.find((x) => isVid(x[1])), quiet = st.moving && st.choice === 'audio';
+    const appCards = shown.map(([id, aid]) => {
+      const A = APPS[aid], full = id === '*', list = full ? [aid] : st.cfg[id].apps, many = list.length > 1, title = full ? A[0] : st.cfg[id].name, hush = quiet && isVid(aid);
+      return { c: 'c win' + wm + (A[2] === 'mapB' ? ' alt' : ''), pos: area(full ? whole : cards[id]), title, app: A[0], d: A[1], map: /^map/.test(A[2]), v1: !hush && A[2] === 'v1', v2: !hush && A[2] === 'v2', quiet: hush, other: !A[2], many,
+        tabLabel: many ? 'Trocar app de ' + title : 'Opções de ' + title, open: st.open === id, toggle: upd((s) => ({ open: s.open === id ? null : id })),
+        zoom: full ? set({ app: null, open: null }) : upd((s) => ({ zoom: s.zoom === id ? null : id, open: null })), zoomText: full ? 'Voltar ao layout' : zoomed ? 'Reduzir' : 'Tela cheia',
+        apps: list.map((x, i) => ({ name: APPS[x][0], d: APPS[x][1], c: on('s', x === aid), pick: full ? set({ open: null }) : upd((s) => ({ cur: { ...s.cur, [id]: i }, open: null, running: s.running.includes(x) ? s.running : [...s.running, x] })) })) };
+    });
+    const launch = (x) => upd((s) => ({ app: x, page: null, open: null, zoom: null, query: '', running: s.running.includes(x) ? s.running : [...s.running, x] }));
+    // editor: drag moves or resizes in whole cells; a drop on another card swaps the two
+    const down = (id, kind) => (e) => { e.currentTarget.setPointerCapture?.(e.pointerId); const b = e.currentTarget.closest('.edl').getBoundingClientRect(); this.setState({ drag: { id, kind, x: e.clientX, y: e.clientY, cw: b.width / G[0], ch: b.height / G[1], gx: b.left, gy: b.top, from: L.cards[id], over: null } }); };
+    const move = (e) => {
+      const px = e.clientX, py = e.clientY;
+      this.setState((s) => {
+        const g = s.drag; if (!g || !s.edit) return null;
+        const dx = Math.round((px - g.x) / g.cw), dy = Math.round((py - g.y) / g.ch), f = g.from, lim = (v, a, b) => Math.min(b, Math.max(a, v));
+        const r = g.kind === 'move' ? [lim(f[0] + dx, 1, G[0] + 1 - f[2]), lim(f[1] + dy, 1, G[1] + 1 - f[3]), f[2], f[3]] : [f[0], f[1], lim(f[2] + dx, 1, G[0] + 1 - f[0]), lim(f[3] + dy, 1, G[1] + 1 - f[1])];
+        const free = fits(g.id, r, o) && !blockers(s.edit, g.id, r).length;
+        const cx = Math.floor((px - g.gx) / g.cw) + 1, cy = Math.floor((py - g.gy) / g.ch) + 1;
+        const over = g.kind === 'move' && !free ? Object.keys(s.edit.cards).find((id) => id !== g.id && hit(s.edit.cards[id], [cx, cy, 1, 1])) ?? null : null;
+        return { drag: { ...g, over }, edit: free ? { ...s.edit, cards: { ...s.edit.cards, [g.id]: r } } : s.edit };
+      });
+    };
+    const up = upd((s) => {
+      const g = s.drag; if (!g || !g.over) return { drag: null };
+      const c = s.edit.cards, a = c[g.over];
+      if (!fits(g.id, a, o) || !fits(g.over, g.from, o)) return { drag: null, edit: { ...s.edit, cards: { ...c, [g.id]: g.from } }, hint: 'Um dos cards não cabe no espaço do outro.' };
+      return { drag: null, edit: { ...s.edit, cards: { ...c, [g.id]: a, [g.over]: g.from } } };
+    });
+    const put = (s, id, extra) => {
+      const spot = freeSpot(s.edit, sizesOf(id, o), G), name = isApp(id) ? (extra?.cfg ?? s.cfg)[id].name : CARDS[id][0];
+      return spot ? { ...extra, sheet: null, edit: { ...s.edit, cards: { ...s.edit.cards, [id]: spot } }, hint: name + ' adicionado.' } : { sheet: null, hint: 'Sem espaço livre. Reduza ou remova um card.' };
+    };
+    const handles = st.edit ? Object.keys(L.cards).map((id) => ({
+      name: nameOf(id), pos: area(L.cards[id]), isApp: isApp(id), c: 'h' + (st.drag?.id === id ? ' act' : '') + (st.drag?.over === id ? ' over' : ''),
+      mvLabel: 'Mover ' + nameOf(id), rmLabel: 'Remover ' + nameOf(id), rsLabel: 'Redimensionar ' + nameOf(id),
+      down: down(id, 'move'), rdown: down(id, 'size'), move, rmove: move, up,
+      remove: upd((s) => { const c = { ...s.edit.cards }; delete c[id]; return { edit: { ...s.edit, cards: c } }; }),
+      config: set({ sheet: 'card', draft: { id, name: nameOf(id), apps: st.cfg[id]?.apps } }) })) : [];
+    const D = st.draft ?? { id: null, name: '', apps: [] }, vals = Object.keys(APPS), M = ['Eco', 'Normal', 'Sport'];
+    const cells = (id) => Object.keys(all[id].cards).map((c) => ({ p: area(all[id].cards[c]), c: isApp(c) ? 'w' : '' }));
+    const quiz = { edit: null, sheet: null, drag: null, open: null, zoom: null }, page = (n) => upd((s) => ({ ...quiz, page: s.page === n ? null : n, query: '' }));
+    const fixed = [set({ ...quiz, page: null, app: null }), upd((s) => s.sheet ? { sheet: null } : s.edit ? { edit: null, drag: null } : s.page ? { page: null } : s.open ? { open: null } : s.app ? { app: null } : { zoom: null }), page('apps'), page('open'), page('set')];
+    const act = (k) => {
+      if (k.startsWith('app:')) { const x = k.slice(4); return { name: x === 'whatsapp' ? 'Mensagens' : APPS[x][0], d: APPS[x][1], go: launch(x), on: st.app === x }; }
+      const a = ACTIONS[k];
+      const live = { drive: 'Modo ' + M[st.drive], regen: 'Regen ' + ['', 'baixa', 'média', 'alta'][st.regen], batt: 'Bat. ' + ['inicial', 'smart', 'forçada'][st.batt] };
+      const go = { drive: upd((s) => ({ drive: (s.drive + 1) % 3 })), regen: upd((s) => ({ regen: s.regen % 3 + 1 })), batt: upd((s) => ({ batt: (s.batt + 1) % 3 })), cluster: page('cluster') };
+      return { name: live[k] ?? a[0], d: a[1], go: a[2] ? upd((s) => ({ [k]: !s[k] })) : go[k] ?? (() => {}), on: k === 'cluster' ? st.page === 'cluster' : !!a[2] && st[k] };
+    };
+    const turn = (d) => upd((s) => ({ ai: (s.ai + d + 3) % 3, app: null, page: null, zoom: null, open: null }));
+    const decide = (choice) => upd((s) => ({ choice, warn: s.noAsk ? false : s.warn }));
+    const match = vals.filter((x) => APPS[x][0].toLowerCase().includes(st.query.trim().toLowerCase())), appItem = (x) => ({ name: APPS[x][0], d: APPS[x][1], bg: hue(x), open: launch(x) });
+    const sl = active[st.slot], vApp = vid ? APPS[vid[1]] : null, pg = !st.edit && st.page;
+    const pickQuick = (k) => upd((s) => ({ quick: s.quick.map((q, i) => i === s.qslot ? k : q === k ? s.quick[s.qslot] : q) }));
+    return {
+      rootClass: 'L ' + skin + ' ' + mode + (o === 'l' ? ' land' : ''), wall: wall(skin), has, pos, appCards, editing: !!st.edit, showDock: !st.edit, handles, hint: st.hint,
+      speed: st.moving ? '48 km/h' : '0 km/h', toggleMoving: upd((s) => ({ moving: !s.moving, choice: null, noAsk: false })),
+      dialog: st.moving && !!vid && !pg && !st.edit && st.warn && !st.choice, noAskText: String(st.noAsk), noAskC: st.noAsk ? 'on' : '', toggleNoAsk: upd((s) => ({ noAsk: !s.noAsk })), audioOnly: decide('audio'), keepVideo: decide('video'),
+      railItems: [...FIXED.map((f, i) => ({ name: f[0], d: f[1], go: fixed[i], c: on('k fx', [!st.page && !st.app && !st.edit, false, st.page === 'apps', st.page === 'open', st.page === 'set'][i]) })), ...st.quick.map((q) => { const a = act(q); return { name: a.name, d: a.d, go: a.go, c: on('k', a.on) }; })],
+      gEnergy: gauge(skin, .72, .45), gClimate: gauge(skin, (st.temp - 16) / 14, null),
+      tempText: st.temp + '°', tempUp: step('temp', 1, 16, 30), tempDown: step('temp', -1, 16, 30),
+      fan: st.fan, fanText: 'Vento ' + st.fan, fanUp: step('fan', 1, 1, 10), fanDown: step('fan', -1, 1, 10), volUp: () => {}, volDown: () => {},
+      fanBars: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => ({ c: i <= st.fan ? 'on' : '', h: (20 + i * 8) + '%', label: 'Vento ' + i, pick: set({ fan: i }) })),
+      media: vApp ? { t: vApp[2] === 'v1' ? 'Travessia' : 'Acampamento', a: vApp[2] === 'v1' ? 'Episódio 3' : 'Temporada 1', s: vApp[0] } : { ...TRACKS[st.track], s: 'Bluetooth' },
+      playIcon: st.play ? PAUSE : PLAY, togglePlay: upd((s) => ({ play: !s.play })), next: skip(1), prev: skip(-1),
+      assist: ASSIST.map((a, i) => ({ name: a[0], d: a[1], c: st.assist[i] ? 'on' : '', v: st.assist[i] ? 'Ativo' : 'Inativo', pick: upd((s) => ({ assist: s.assist.map((v, j) => j === i ? !v : v) })) })),
+      favs: vals.slice(0, 6).map(appItem), query: st.query, setQuery: (e) => { const query = e.target.value; this.setState({ query }); }, installed: match.map(appItem), noMatch: !match.length,
+      pApps: pg === 'apps', pOpen: pg === 'open', pSet: pg === 'set', pCluster: pg === 'cluster',
+      shows: [['car', 'Painel do carro', 'M3.500 17a8.500 8.500 0 0 1 17 0M12 17l3.600-5.600M2.500 20h19'], ['waze', 'Waze', APPS.waze[1]], ['gmaps', 'Google Maps', APPS.gmaps[1]], ['widgets', 'Só widgets', 'M5 5h6v6H5zM13 5h6v6h-6zM5 13h6v6H5zM13 13h6v6h-6z']].map((x) => ({ name: x[1], d: x[2], c: on('t', st.shows === x[0]), pick: set({ shows: x[0] }) })),
+      cluMap: st.shows === 'waze' || st.shows === 'gmaps', cluCar: st.shows === 'car', cluW: st.shows === 'widgets' || (st.shows !== 'car' && st.widgets), cluToggle: st.shows === 'waze' || st.shows === 'gmaps', wC: st.widgets ? 'on' : '', wText: st.widgets ? 'Ativo' : 'Inativo', toggleW: upd((s) => ({ widgets: !s.widgets })),
+      actives: active.map((id, i) => ({ name: all[id].name, cells: cells(id), c: on('t', i === st.ai && !st.app), go: set({ ai: i, app: null, page: null }) })),
+      opened: st.running.map((x) => ({ ...appItem(x), c: on('oa', st.app === x), where: shown.some((y) => y[1] === x) ? 'Na tela' : 'Em segundo plano', closeLabel: 'Fechar ' + APPS[x][0], close: upd((s) => ({ running: s.running.filter((y) => y !== x), app: s.app === x ? null : s.app })) })),
+      noneOpen: !st.running.length, closeAll: set({ running: [], app: null }),
+      layoutName: st.app ? APPS[st.app][0] : all[lid].name, dots: active.map((_, i) => ({ c: i === st.ai && !st.app ? 'on' : '' })), prevLayout: turn(-1), nextLayout: turn(1),
+      tab: Object.fromEntries(['layouts', 'tema', 'barra', 'video'].map((t) => [t, on('b wide', st.tab === t)])), goTab: Object.fromEntries(['layouts', 'tema', 'barra', 'video'].map((t) => [t, set({ tab: t })])),
+      tLayouts: st.tab === 'layouts', tTema: st.tab === 'tema', tBarra: st.tab === 'barra', tVideo: st.tab === 'video',
+      slots: active.map((id, i) => ({ n: i + 1, name: all[id].name, cells: cells(id), c: on('t', i === st.slot), pick: set({ slot: i }) })), slotName: all[sl].name,
+      layouts: Object.keys(all).map((id) => ({ name: all[id].name, cells: cells(id), c: on('', id === sl), pick: upd((s) => ({ active: active.map((x, i) => i === s.slot ? id : x === id ? active[s.slot] : x) })) })),
+      quickSlots: st.quick.map((q, i) => { const a = act(q); return { name: a.name, d: a.d, c: on('t', i === st.qslot), pick: set({ qslot: i }) }; }),
+      actions: [...Object.keys(ACTIONS), ...SHORTCUTS.map((x) => 'app:' + x)].map((k) => ({ name: ACTIONS[k]?.[0] ?? act(k).name, d: act(k).d, c: on('b', st.quick[st.qslot] === k) + (st.quick.includes(k) ? ' used' : ''), pick: pickQuick(k) })),
+      warnC: st.warn ? 'on' : '', warnText: st.warn ? 'Ativo' : 'Inativo', toggleWarn: upd((s) => ({ warn: !s.warn })),
+      setDark: set({ mode: 'dark' }), setLight: set({ mode: 'light' }), darkC: on('b wide', mode === 'dark'), lightC: on('b wide', mode === 'light'),
+      skins: SKINS.map((s) => { const v = s[mode === 'dark' ? 3 : 4]; return { name: s[1], r: s[2], bg: v[0], a: v[1], b: v[2], k: v[3], c: on('', s[0] === skin), pick: set({ skin: s[0] }) }; }),
+      sheetAdd: st.sheet === 'add', sheetCard: st.sheet === 'card', openAdd: set({ sheet: 'add' }), closeSheet: set({ sheet: null }),
+      editThis: upd((s) => ({ ...quiz, edit: { ...all[sl], id: s.custom[sl] ? sl : null }, page: null, app: null })), editNew: set({ ...quiz, edit: { id: null, cards: {} }, sheet: 'add', page: null, app: null }), cancelEdit: set(quiz),
+      saveEdit: upd((s) => { if (!Object.keys(s.edit.cards).length) return { hint: 'Adicione pelo menos um card.' }; const n = Object.keys(s.custom).length + 1, id = s.edit.id ?? 'u' + n; return { ...quiz, custom: { ...s.custom, [id]: { name: s.edit.id ? s.edit.name : 'Meu layout ' + n, cards: s.edit.cards } }, active: active.map((x, i) => i === s.slot ? id : x), ai: s.slot }; }),
+      addable: st.edit ? [...Object.keys(CARDS), ...Object.keys(st.cfg)].filter((id) => !L.cards[id]).map((id) => ({ name: nameOf(id), d: isApp(id) ? APPS[st.cfg[id].apps[0]][1] : CARDS[id][1], add: upd((s) => put(s, id)) })) : [],
+      newCard: set({ sheet: 'card', draft: { id: null, name: 'Meu card', apps: [] } }), draftName: D.name, setName: (e) => { const name = e.target.value; this.setState((s) => ({ draft: { ...s.draft, name } })); },
+      pickApps: vals.map((x) => ({ name: APPS[x][0], d: APPS[x][1], n: D.apps.includes(x) ? D.apps.indexOf(x) + 1 : '', c: 'b' + (D.apps.includes(x) ? ' sel' : ''), pick: upd((s) => ({ draft: { ...s.draft, apps: s.draft.apps.includes(x) ? s.draft.apps.filter((y) => y !== x) : [...s.draft.apps, x] } })) })),
+      okC: on('b wide', D.apps.length), okText: !D.apps.length ? 'Escolha um app' : D.id ? 'Salvar card' : 'Criar card',
+      saveCard: upd((s) => {
+        const d = s.draft; if (!d.apps.length) return null;
+        const id = d.id ?? 'c' + (Object.keys(s.cfg).length + 1), cfg = { ...s.cfg, [id]: { name: d.name.trim() || 'Meu card', apps: d.apps } }, cur = { ...s.cur, [id]: 0 };
+        return d.id ? { cfg, cur, sheet: null } : put(s, id, { cfg, cur });
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

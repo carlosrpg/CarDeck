@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.CarDeck" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">#FF04090F</item>
+        <item name="android:statusBarColor">#FF04090F</item>
+        <item name="android:navigationBarColor">#FF04090F</item>
+    </style>
+</resources>

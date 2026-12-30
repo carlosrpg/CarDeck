@@ -1,0 +1,14 @@
+<!doctype html><meta charset=utf-8><link rel=stylesheet href="project/launcher.css"><style>body{margin:0;display:flex;flex-wrap:wrap;gap:20px;background:#777}</style><body><script>
+class DCLogic{setState(o){Object.assign(this.state,typeof o=='function'?o(this.state):o)}}
+(async()=>{const h=await(await fetch('project/Main.dc.html')).text();const doc=new DOMParser().parseFromString(h.replace(/<\/?x-dc>/g,m=>m.replace('x-dc','div')).replace('<helmet>','<div id=hm>').replace('</helmet>','</div>'),'text/html');
+document.head.append(...[...doc.querySelectorAll('link[href*=fonts]')].map(l=>document.importNode(l)));
+const root=doc.querySelector('.\\{\\{rootClass\\}\\}')||[...doc.querySelectorAll('div')].find(d=>d.getAttribute('class')=='{{rootClass}}');
+const [C,LAY]=new Function(doc.querySelector('[data-dc-script]').textContent+';return [Component,0]')();
+const get=(s,p)=>p.trim().split('.').reduce((o,k)=>o==null?o:o[k],s);
+const ex=(t,s)=>t.replace(/\{\{(.*?)\}\}/g,(m,p)=>{const v=get(s,p);if(v===undefined&&!p.includes('true')&&!p.includes('false'))console.log('MISSING',p);return v});
+function r(n,s,out){if(n.nodeType==3){out.append(ex(n.data,s));return}if(n.nodeType!=1)return;const t=n.localName;
+if(t=='sc-if'){if(get(s,n.getAttribute('value').replace(/[{}]/g,'')))n.childNodes.forEach(c=>r(c,s,out));return}
+if(t=='sc-for'){get(s,n.getAttribute('list').replace(/[{}]/g,'')).forEach((it,i)=>n.childNodes.forEach(c=>r(c,{...s,[n.getAttribute('as')]:it,$index:i},out)));return}
+const e=n.cloneNode(false);for(const a of [...e.attributes])if(a.name=='checked')0;else if(!/^on/i.test(a.name))e.setAttribute(a.name,ex(a.value,s));else e.removeAttribute(a.name);n.childNodes.forEach(c=>r(c,s,e));out.append(e)}
+await document.fonts.ready;for(const spec of location.search.slice(1).split(',')){const [skin,layout,mode,orient,view]=spec.split('.');const c=new C();c.props={skin,layout,mode,orient,view};c.componentDidMount();if(view=='add'){c.renderVals().editThis();c.renderVals().openAdd()}r(root,c.renderVals(),document.body)}
+})()</script>
