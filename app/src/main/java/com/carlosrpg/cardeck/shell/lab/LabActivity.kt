@@ -21,23 +21,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.carlosrpg.cardeck.R
-import com.carlosrpg.cardeck.shell.Accent
-import com.carlosrpg.cardeck.shell.Back
 import com.carlosrpg.cardeck.shell.BackdropActivity
-import com.carlosrpg.cardeck.shell.BigButton
 import com.carlosrpg.cardeck.shell.Commands
 import com.carlosrpg.cardeck.shell.DeckService
-import com.carlosrpg.cardeck.shell.DeckUnits
 import com.carlosrpg.cardeck.shell.MockButtons
+import com.carlosrpg.cardeck.shell.PageLook
 import com.carlosrpg.cardeck.shell.Permissions
-import com.carlosrpg.cardeck.shell.Words
 import com.carlosrpg.cardeck.shell.deck
 import com.carlosrpg.cardeck.shell.text
+import com.carlosrpg.cardeck.theme.BigButton
+import com.carlosrpg.cardeck.theme.DeckTheme
+import com.carlosrpg.cardeck.theme.Heading
+import com.carlosrpg.cardeck.theme.Words
 import com.carlosrpg.cardeck.window.Camera
 import com.carlosrpg.cardeck.window.DeckAccessibilityService
 import com.carlosrpg.cardeck.window.HideReason
@@ -52,7 +51,7 @@ class LabActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         DeckService.start(this, DeckService.ACTION_IDLE)
         lab.watch()
-        setContent { DeckUnits { Page() } }
+        setContent { PageLook { Page() } }
     }
 
     override fun onStart() {
@@ -74,9 +73,14 @@ class LabActivity : ComponentActivity() {
         val hidden by DeckService.state.collectAsStateWithLifecycle()
         val access by DeckAccessibilityService.running.collectAsStateWithLifecycle()
         var picking by rememberSaveable { mutableStateOf<Int?>(null) }
+        var gallery by rememberSaveable { mutableStateOf(false) }
         val installed = remember { lab.installed() }
-        LazyColumn(Modifier.fillMaxSize().background(Back).padding(horizontal = 40.dp), verticalArrangement = spacedBy(14.dp)) {
-            item { Words(stringResource(R.string.lab_title), Modifier.padding(top = 40.dp), size = 36, bold = true) }
+        if (gallery) return Gallery { gallery = false }
+        val warn = DeckTheme.colors.accent2Text
+        val good = DeckTheme.colors.accentText
+        val page = Modifier.fillMaxSize().background(DeckTheme.colors.solid).padding(horizontal = 40.dp)
+        LazyColumn(page, verticalArrangement = spacedBy(14.dp)) {
+            item { Heading(stringResource(R.string.lab_title), Modifier.padding(top = 40.dp), size = 36) }
             picking?.let { place ->
                 item { Words(stringResource(R.string.lab_pick, place + 1), size = 26, bold = true) }
                 items(installed) { (pkg, label) ->
@@ -99,7 +103,8 @@ class LabActivity : ComponentActivity() {
                     }
                 }
             }
-            if (access == null) item { Words(stringResource(R.string.lab_not_ready), size = 24, color = Warn) }
+            item { BigButton(stringResource(R.string.gallery_open), Modifier.fillMaxWidth(), size = 24) { gallery = true } }
+            if (access == null) item { Words(stringResource(R.string.lab_not_ready), size = 24, color = warn) }
             if (!Tasks.readable(this@LabActivity)) item { Commands(Permissions.TASKS) }
             item { Words(stringResource(R.string.lab_apps), size = 22) }
             itemsIndexed(state.apps) { i, pkg ->
@@ -111,10 +116,10 @@ class LabActivity : ComponentActivity() {
                 val camera = deck.signals.camera()
                 Words("VIDEO_SIGNAL=${raw.rvc.video.last}   RVC_STATUS=${raw.rvc.reversing.last}   ($camera)", size = 24)
                 Words("read in ${raw.videoMs} ms, ${raw.reversingMs} ms   hidden=${hidden.hidden}", size = 24)
-                hidden.hidden?.takeIf { it != HideReason.OWN_PAGE }?.let { Words(stringResource(it.text), size = 26, bold = true, color = Warn) }
+                hidden.hidden?.takeIf { it != HideReason.OWN_PAGE }?.let { Words(stringResource(it.text), size = 26, bold = true, color = warn) }
                 when (camera) {
-                    Camera.NOT_CONNECTED -> Words(stringResource(R.string.lab_no_camera), size = 22, color = Warn)
-                    Camera.NOT_REPORTED -> Words(stringResource(R.string.lab_camera_not_reported), size = 22, color = Warn)
+                    Camera.NOT_CONNECTED -> Words(stringResource(R.string.lab_no_camera), size = 22, color = warn)
+                    Camera.NOT_REPORTED -> Words(stringResource(R.string.lab_camera_not_reported), size = 22, color = warn)
                     else -> Unit
                 }
                 Words(stringResource(R.string.lab_try_camera), size = 22)
@@ -125,7 +130,10 @@ class LabActivity : ComponentActivity() {
                 Row(horizontalArrangement = spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     BigButton(stringResource(R.string.lab_run), size = 24) { run(listOf(check)) }
                     Words("${check.ordinal + 1}. ${stringResource(check.title)}", Modifier.weight(1f), size = 24, bold = true)
-                    Words(result?.let { it.answer?.name ?: "-" }.orEmpty(), size = 24, bold = true, color = if (result?.answer == Answer.NO) Warn else Accent)
+                    Words(
+                        result?.let { it.answer?.name ?: "-" }.orEmpty(), size = 24, bold = true,
+                        color = if (result?.answer == Answer.NO) warn else good,
+                    )
                 }
                 result?.lines?.forEach { Words(it, size = 20) }
             }
@@ -137,9 +145,5 @@ class LabActivity : ComponentActivity() {
 
     private fun run(checks: List<Check>) {
         if (Permissions.missing(this).isEmpty()) lab.run(checks) else startActivity(Intent(this, BackdropActivity::class.java))
-    }
-
-    private companion object {
-        val Warn = Color(0xFFFFB86B)
     }
 }

@@ -15,6 +15,7 @@ import android.util.Log
 import android.view.WindowInsets
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import androidx.savedstate.SavedStateRegistry
@@ -25,6 +26,8 @@ import com.carlosrpg.cardeck.model.CellRect
 import com.carlosrpg.cardeck.model.DeckConfig
 import com.carlosrpg.cardeck.model.Grid
 import com.carlosrpg.cardeck.model.PxRect
+import com.carlosrpg.cardeck.theme.DeckTheme
+import com.carlosrpg.cardeck.theme.isDark
 import com.carlosrpg.cardeck.window.AppReport
 import com.carlosrpg.cardeck.window.Bars
 import com.carlosrpg.cardeck.window.DeckAccessibilityService
@@ -320,7 +323,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             // A window was refused, and the deck has closed.
             if (scene == null) return
             bodies[id] = bounds
-            panes.show(id, bounds, unit, bar, focusable = id == now.focus, off = off, content = content)
+            panes.show(id, bounds, unit, bar, focusable = id == now.focus, off = off, content = dressed(bounds, content))
         }
         add("strip", frame.strip, frame.cover, content = now.strip)
         add("rail", frame.rail, content = now.rail)
@@ -333,7 +336,15 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         if (scene == null) return
         val names = bodies.keys + gaps.indices.map { "gap $it" }
         panes.retain(if (now.sheet == null) names else names + Scene.SHEET)
-        now.sheet?.let { panes.showOnTop(Scene.SHEET, frame.centre, unit, focusable = now.focus == Scene.SHEET, content = it) }
+        now.sheet?.let {
+            panes.showOnTop(Scene.SHEET, frame.centre, unit, focusable = now.focus == Scene.SHEET, content = dressed(frame.centre, it))
+        }
+    }
+
+    /** In the user's theme, and knowing its place on the screen. */
+    private fun dressed(bounds: PxRect, content: @Composable () -> Unit): @Composable () -> Unit {
+        val (config, place) = config to PanePlace(bounds, frame.screen)
+        return { DeckTheme(config.skin, config.mode.isDark()) { CompositionLocalProvider(LocalPlace provides place, content = content) } }
     }
 
     private fun measure() {

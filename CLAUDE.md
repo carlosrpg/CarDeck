@@ -30,6 +30,8 @@ JSON is `org.json`. Compose is pinned in the version catalog; keep it.
 Use the SDK's adb first on PATH (`$LOCALAPPDATA/Android/Sdk/platform-tools`). `Jaecoo_J7_Portrait_API_30` is the default; apps run as
 user 10 (`--user 10`). If an emulator is already running it is the owner's: do not close it. Keep checks to a scripted pass of about a minute.
 Never run anything against a real car or send a real message.
+A real device may be connected to this PC over wireless adb: always export `ANDROID_SERIAL=emulator-5554` (or the emulator's own serial)
+and never run a bare adb command.
 
 ## Style
 

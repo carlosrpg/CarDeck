@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -21,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
@@ -33,17 +33,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.model.CellRect
 import com.carlosrpg.cardeck.model.Grid
-import com.carlosrpg.cardeck.shell.Accent
-import com.carlosrpg.cardeck.shell.Back
-import com.carlosrpg.cardeck.shell.BigButton
-import com.carlosrpg.cardeck.shell.Card
 import com.carlosrpg.cardeck.shell.DeckService
-import com.carlosrpg.cardeck.shell.Ink
 import com.carlosrpg.cardeck.shell.MockButtons
-import com.carlosrpg.cardeck.shell.Raised
+import com.carlosrpg.cardeck.shell.OnWallpaper
 import com.carlosrpg.cardeck.shell.Scene
-import com.carlosrpg.cardeck.shell.Words
 import com.carlosrpg.cardeck.shell.deck
+import com.carlosrpg.cardeck.theme.BigButton
+import com.carlosrpg.cardeck.theme.DeckBar
+import com.carlosrpg.cardeck.theme.DeckCard
+import com.carlosrpg.cardeck.theme.DeckIcon
+import com.carlosrpg.cardeck.theme.DeckTheme
+import com.carlosrpg.cardeck.theme.RailButton
+import com.carlosrpg.cardeck.theme.Space
+import com.carlosrpg.cardeck.theme.Words
 import kotlinx.coroutines.delay
 
 private const val INFO = "info"
@@ -70,7 +72,7 @@ fun labScene(service: DeckService, lab: Lab, apps: Map<String, Place>, info: Pla
     dock = { LabDock(lab) },
     pane = { LabInfo(service, lab) },
     missing = {
-        Column(Modifier.fillMaxSize().background(Card).padding(16.dp), verticalArrangement = spacedBy(8.dp)) {
+        DeckCard(Modifier.fillMaxSize()) {
             Words(stringResource(R.string.app_not_here, it.app), bold = true)
             Words("${it.outcome} ${it.steps.joinToString("; ")}", size = 16)
         }
@@ -81,16 +83,19 @@ fun labScene(service: DeckService, lab: Lab, apps: Map<String, Place>, info: Pla
 @Composable
 private fun LabStrip(lab: Lab) {
     val state by lab.state.collectAsStateWithLifecycle()
-    Row(Modifier.fillMaxSize().background(Raised).padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically) {
-        Words(state.running?.let { "${it.ordinal + 1}/${Check.entries.size}  ${stringResource(it.title)}" }.orEmpty(), bold = true, size = 22)
+    OnWallpaper {
+        Row(Modifier.fillMaxSize().padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+            val running = state.running?.let { "${it.ordinal + 1}/${Check.entries.size}  ${stringResource(it.title)}" }
+            Words(running.orEmpty(), bold = true, size = 22)
+        }
     }
 }
 
 @Composable
 private fun LabRail(service: DeckService, lab: Lab) =
-    Column(Modifier.fillMaxSize().background(Back).padding(horizontal = 10.dp), verticalArrangement = spacedBy(12.dp)) {
-        BigButton(stringResource(R.string.lab_stop), Modifier.weight(1f).fillMaxWidth(), size = 18) { lab.stop() }
-        BigButton(stringResource(R.string.leave), Modifier.weight(1f).fillMaxWidth(), size = 18) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 13.dp), verticalArrangement = spacedBy(7.dp)) {
+        RailButton(DeckIcon.BACK, stringResource(R.string.lab_stop), Modifier.weight(1f).fillMaxWidth(), fixed = true) { lab.stop() }
+        RailButton(DeckIcon.CLOSE, stringResource(R.string.leave), Modifier.weight(1f).fillMaxWidth(), fixed = true) {
             lab.stop(open = false)
             service.leave()
         }
@@ -99,14 +104,18 @@ private fun LabRail(service: DeckService, lab: Lab) =
 @Composable
 private fun LabDock(lab: Lab) {
     val state by lab.state.collectAsStateWithLifecycle()
-    Row(Modifier.fillMaxSize().background(Back).padding(14.dp), horizontalArrangement = spacedBy(14.dp)) {
-        if (state.question == null) {
-            Words(stringResource(R.string.lab_working), Modifier.align(Alignment.CenterVertically), size = 26)
-        } else {
-            val button = Modifier.weight(1f).fillMaxHeight()
-            BigButton(stringResource(R.string.answer_yes), button, main = true, size = 28) { lab.answer(Answer.YES) }
-            BigButton(stringResource(R.string.answer_no), button, size = 28) { lab.answer(Answer.NO) }
-            BigButton(stringResource(R.string.answer_skip), button, size = 28) { lab.answer(Answer.SKIP) }
+    OnWallpaper {
+        DeckBar(Modifier.fillMaxSize().padding(start = 14.dp, top = 12.dp, end = 14.dp, bottom = 14.dp)) {
+            if (state.question == null) {
+                Words(stringResource(R.string.lab_working), size = 26)
+            } else {
+                Row(Modifier.padding(vertical = 11.dp), spacedBy(Space.gap)) {
+                    val button = Modifier.weight(1f).fillMaxHeight()
+                    BigButton(stringResource(R.string.answer_yes), button, main = true, size = 28) { lab.answer(Answer.YES) }
+                    BigButton(stringResource(R.string.answer_no), button, size = 28) { lab.answer(Answer.NO) }
+                    BigButton(stringResource(R.string.answer_skip), button, size = 28) { lab.answer(Answer.SKIP) }
+                }
+            }
         }
     }
 }
@@ -115,12 +124,13 @@ private fun LabDock(lab: Lab) {
 private fun LabInfo(service: DeckService, lab: Lab) {
     val state by lab.state.collectAsStateWithLifecycle()
     Column(
-        Modifier.fillMaxSize().background(Card, RoundedCornerShape(24.dp)).clickable { lab.tapPane() }.verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().clip(DeckTheme.style.card).background(DeckTheme.colors.solid).clickable { lab.tapPane() }
+            .verticalScroll(rememberScrollState()).padding(Space.card),
         verticalArrangement = spacedBy(10.dp),
     ) {
         Words(stringResource(state.question ?: R.string.lab_working), size = 24, bold = true)
         when (state.running) {
-            Check.TAP_PANE -> Words(stringResource(R.string.pane_taps, state.paneTaps), size = 24, color = Accent)
+            Check.TAP_PANE -> Words(stringResource(R.string.pane_taps, state.paneTaps), size = 24, color = DeckTheme.colors.accentText)
             Check.KEYBOARD -> Field(state.typing, lab::type)
             Check.REVERSE -> {
                 state.log.takeLast(2).forEach { Words(it, size = 16) }
@@ -144,8 +154,10 @@ private fun Field(typing: Boolean, type: (Boolean) -> Unit) {
         keyboard?.show()
     }
     BasicTextField(
-        text, { text = it }, Modifier.fillMaxWidth().background(Back).padding(18.dp).focusRequester(focus),
-        textStyle = TextStyle(Ink, fontSize = 26.sp), cursorBrush = SolidColor(Accent), singleLine = true,
+        text, { text = it },
+        Modifier.fillMaxWidth().background(DeckTheme.colors.button, DeckTheme.style.tile).padding(18.dp).focusRequester(focus),
+        textStyle = TextStyle(DeckTheme.colors.text, fontSize = 26.sp), singleLine = true,
+        cursorBrush = SolidColor(DeckTheme.colors.accent),
     )
     BigButton(stringResource(R.string.close_keyboard), size = 24) {
         keyboard?.hide()

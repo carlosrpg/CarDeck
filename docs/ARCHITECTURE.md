@@ -221,6 +221,16 @@ the car's quirks. Both apps can be installed together: never clear Trip B, never
 
 ## Look and size
 
+Everything on screen is made of the controls in `theme` (`DeckTheme.colors`, `.style`, `Controls.kt`, `Gauge.kt`, `Text.kt`, `DeckIcon`),
+in the prototype's units: 1 dp is one unit, 900 across the short side. The diagnostics page has a gallery of all of them in any skin.
+- A window has a transparent background, and a card may be translucent: the wallpaper behind is the backdrop's. The strip and the dock
+  draw their own part of it (`OnWallpaper`), because the car's bars are behind them. The wallpaper is one picture, drawn once.
+- No blur (Android 11 has none for us) and no shadows. The dark Aurora and Horizon cards are therefore denser than in the prototype.
+- `ContrastTest` keeps every text at 4.5:1 or better on what can be behind it. A new colour or surface goes in it.
+- Disabled is faded; a value the car does not give is null, shown as a dash, and takes no touch. A slider reports only its release,
+  and not a vertical swipe; the caller then shows the asked value until the car answers.
+- A rail button makes a long name narrower or smaller, never cut. At ten buttons on a landscape screen there is room for two short lines.
+
 Touch targets at least 76 px at 1440x1920; when in doubt, larger. English and Brazilian Portuguese (`values`, `values-pt-rBR`);
 no hard-coded text. No binary fonts for now: system families only.
 

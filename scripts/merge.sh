@@ -12,4 +12,5 @@ for context in review/a review/b; do
 done
 ci=$(gh api "repos/$repo/commits/$sha/check-runs" --jq '[.check_runs[] | select(.name=="build")][0].conclusion')
 test "$ci" = success || { echo "CI is '$ci' on $sha" >&2; exit 1; }
-gh pr merge "$pr" --squash --delete-branch --match-head-commit "$sha"
+# Without the author, GitHub signs the squash commit with the account's personal address.
+gh pr merge "$pr" --squash --delete-branch --match-head-commit "$sha" --author-email "$(git config user.email)"
