@@ -80,9 +80,12 @@ fun AppCard.title() = name ?: when (id) {
 
 /**
  * On an app's window: the picture's cover while only the sound may go on, then the header, which names it and opens its options, and the
- * corners of a card. The header also keeps touches from the title bar that Android may draw there, which would enlarge, drag or close it.
+ * corners of a card. [hold]: what a finger that stays on the header does. The header also
+ * keeps touches from the title bar that Android may draw there, which would enlarge, drag or close it.
  */
-internal fun overApp(service: DeckService, state: DeckState, app: String, bounds: PxRect, report: AppReport?): List<Over> {
+internal fun overApp(
+    service: DeckService, state: DeckState, app: String, bounds: PxRect, report: AppReport?, hold: Modifier,
+): List<Over> {
     val card = state.spots.find { it.app == app }?.card as AppCardId?
     val absent = report != null && report.bounds == null
     val quiet = state.isQuiet(app) && !absent
@@ -94,7 +97,7 @@ internal fun overApp(service: DeckService, state: DeckState, app: String, bounds
     // Above whatever has come over the app since: a new name puts them there.
     val name = app + (if (quiet) " quiet" else "") + (if (absent) " absent" else "")
     return listOfNotNull(Over("cover $app", bounds.butOneLine()) { Quiet() }.takeIf { quiet }) +
-        Over("header $name", header) { OnWallpaper { Header(service, state, app, card) } } +
+        Over("header $name", header) { OnWallpaper { Header(service, state, app, card, hold) } } +
         corners.mapIndexed { i, r -> Over("corner $i $name", r, touchable = false) { Corner(whole) } }
 }
 
@@ -102,11 +105,11 @@ internal fun overApp(service: DeckService, state: DeckState, app: String, bounds
 private const val CORNER = 38
 
 @Composable
-internal fun Header(service: DeckService, state: DeckState, app: String, card: AppCardId?) {
+internal fun Header(service: DeckService, state: DeckState, app: String, card: AppCardId?, hold: Modifier) {
     val label = card?.let(state.config::appCard)?.let { stringResource(R.string.app_change, it.title()) }
     AppHeader(
         { AppIcon(app, 28) }, appName(app), label ?: stringResource(R.string.app_options, appName(app)),
-        Modifier.fillMaxWidth().height((service.frame.headerHeight / service.frame.unit).dp),
+        (if (card == null) Modifier else hold).fillMaxWidth().height((service.frame.headerHeight / service.frame.unit).dp),
         mirrored = state.config.driverSide == DriverSide.RIGHT,
     ) { service.controller.send(DeckEvent.ToggleSheet(Sheet.Switcher(card))) }
 }

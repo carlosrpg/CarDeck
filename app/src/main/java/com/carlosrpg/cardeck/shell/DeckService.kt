@@ -115,6 +115,12 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
     private val config get() = controller.state.value?.config ?: DeckConfig()
     private var scene: Scene? = null
 
+    /**
+     * What a sheet or a page lies on, as it was when that opened: the user's changes there show when it closes. Another pane below would be
+     * a new window above the sheet, which would then be made again, without its text and its place in a list.
+     */
+    private var beneath: Scene? = null
+
     /** The scene is the user's deck and follows its state; false: the diagnostics' own. */
     private var following = false
     private var arranging: Job? = null
@@ -213,7 +219,11 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         }
         registerReceiver(home, IntentFilter(ACTION_HOME))
         deck.signals.start(lifecycleScope)
-        lifecycleScope.launch { controller.state.collect { if (following && !changing && it !== drawn) open() } }
+        lifecycleScope.launch { controller.state.collect {
+                if (!following || changing || it === drawn) return@collect
+                // A finger in the editor changes it many times in a second.
+                if (drawn?.let { old -> it?.differsInEditor(old) } != true) open()
+            } }
         lifecycleScope.launch {
             // Only while the deck can be seen. What is not known yet right after it comes back must not flash a warning.
             _state.map { it.wanted && it.hidden == null }.distinctUntilChanged().collectLatest { visible ->
@@ -250,7 +260,12 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             _state.first { it.wanted && it.hidden == null }
             standing = getString(R.string.config_lost)
             if (talking?.isActive != true) _message.value = standing
-            delay(LOST_CONFIG_MS)
+            // Only the time that it can be seen.
+            var left = LOST_CONFIG_MS
+            while (left > 0) {
+                delay(CHECK_MS)
+                if (_state.value.run { wanted && hidden == null }) left -= CHECK_MS
+            }
             if (_message.value == standing) _message.value = null
             standing = null
             store.edit().remove("lost").apply()
@@ -323,6 +338,8 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
 
     /** The user's deck, as [controller] has it after [event]. [front]: other apps may be in front of it now, so it has to come up. */
     fun open(front: Boolean = false, event: DeckEvent? = null) {
+        // What the diagnostics had there is not what the user's pages lie on.
+        if (!following) scene = null
         following = true
         event?.let(::change)
         measure()
@@ -345,7 +362,15 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
     }
 
     private fun display(new: Scene, front: Boolean) {
+        val under = beneath ?: scene?.takeIf { it.sheet == null }
         scene = new
+        beneath = if (new.sheet == null || !following) null else under?.takeIf { it.grid == new.grid } ?: new.also {
+            // Its cells are others, and nothing has been put in them.
+            interrupt()
+            asked = null
+            _arranged.value = null
+            lost.clear()
+        }
         measure()
         _state.value = _state.value.copy(wanted = true)
         DeckAccessibilityService.wanted = true
@@ -499,6 +524,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         lost.clear()
         strays.forget()
         scene = null
+        beneath = null
         following = false
         raise = false
         unasked = false
@@ -536,7 +562,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         val apps = screen?.apps.orEmpty()
         val now = SystemClock.elapsedRealtime()
         // Also those of steps that were cut short, which the engine does not know in their places.
-        val cells = scene?.apps.orEmpty().entries.associate { (app, cell) -> app.substringBefore('/') to frame.window(cell) }
+        val cells = (beneath ?: scene)?.apps.orEmpty().entries.associate { (app, cell) -> app.substringBefore('/') to frame.window(cell) }
         // The camera or a phone projection stays in front; the deck comes up when it is over.
         if (raise && !missing && reason !in STAY_AWAY) {
             val may = when {
@@ -600,6 +626,11 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
     /** Asks the apps to come to their cells, unless they were already asked just that. */
     private fun arrangeIfNeeded() {
         val now = scene ?: return
+        // Until it closes nothing moves, and what is known of the apps stays as true as it was.
+        if (beneath != null) {
+            if (arranging?.isActive == true) interrupt()
+            return
+        }
         val wanted = now.apps.mapValues { frame.window(it.value) }
         if (wanted == asked && (now.sheet == null || arranging?.isActive != true)) return
         interrupt()
@@ -634,8 +665,9 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
     private fun draw() {
         val now = scene ?: return
         if (Permissions.missing(this).isNotEmpty()) return
+        val base = beneath ?: now
         val done = _arranged.value
-        val holes = done?.mapNotNull { it.bounds } ?: now.apps.values.map(frame::window)
+        val holes = done?.mapNotNull { it.bounds } ?: base.apps.values.map(frame::window)
         val absent = done.orEmpty().filter { it.outcome != Outcome.PLACED && it.outcome != Outcome.ELSEWHERE }
         val unit = frame.unit
         val bodies = LinkedHashMap<String, PxRect>()
@@ -649,15 +681,15 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         add("rail", frame.rail, content = now.rail)
         // Over the car's bars it would also lie over the keyboard. Kept, or the panes would change and a sheet lose its text field.
         add("dock", frame.dock, frame.cover, off = keyboard, content = now.dock)
-        now.panes.forEach { (id, cell) -> add(id, frame.cell(cell)) { OnWallpaper { now.pane(id) } } }
-        absent.forEach { add("missing ${it.app}", frame.cell(now.apps.getValue(it.app))) { now.missing(it) } }
-        _cells.value = now.apps.filterKeys { app -> done?.none { it.app == app } != false }.mapValues { frame.cell(it.value) }
-        val over = now.apps.flatMap { (app, cell) ->
+        base.panes.forEach { (id, cell) -> add(id, frame.cell(cell)) { OnWallpaper { base.pane(id) } } }
+        absent.forEach { add("missing ${it.app}", frame.cell(base.apps.getValue(it.app))) { base.missing(it) } }
+        _cells.value = base.apps.filterKeys { app -> done?.none { it.app == app } != false }.mapValues { frame.cell(it.value) }
+        val over = base.apps.flatMap { (app, cell) ->
             val report = done?.find { it.app == app }
             val bounds = report?.bounds ?: frame.window(cell)
-            val closed = if (app in lost.apps) listOf(Over("gone $app", bounds.butOneLine()) { now.gone(app) }) else emptyList()
+            val closed = if (app in lost.apps) listOf(Over("gone $app", bounds.butOneLine()) { base.gone(app) }) else emptyList()
             // A new name, to be above what has just come.
-            val others = now.over(app, bounds, report)
+            val others = base.over(app, bounds, report)
             closed + if (closed.isEmpty()) others else others.map { Over("${it.id} gone", it.bounds, it.touchable, it.content) }
         }
         // A header is partly above its window. As a gap that place would get a pane of its own, which could lie over the header.

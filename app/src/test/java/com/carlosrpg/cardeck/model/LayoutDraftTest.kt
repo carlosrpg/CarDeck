@@ -60,6 +60,24 @@ class LayoutDraftTest {
     }
 
     @Test
+    fun `what a drop would do is what it does`() {
+        val r = Random(7)
+        repeat(300) {
+            val grid = Grid.entries.random(r)
+            val cards = Preset.entries.random(r).layout[grid]
+            val (id, from) = cards.entries.random(r)
+            val x = from.col - .5f
+            val y = from.row - .5f
+            val held = LayoutDraft(null, grid, cards).down(id, DragKind.entries.random(r), x, y)
+                .move(r.nextFloat() * grid.cols, r.nextFloat() * grid.rows)
+            val end = held.up()
+            assertThat(held.drop == Drop.SWAP).isEqualTo(held.drag!!.over != null && end.refusal == null)
+            if (held.drop == Drop.FREE) assertThat(end.value.cards[id]).isEqualTo(held.drag.at)
+            if (held.drop == Drop.BLOCKED && held.drag.over != null) assertThat(end.value.cards).isEqualTo(cards)
+        }
+    }
+
+    @Test
     fun `leaving the other card before letting go is not a swap`() {
         val d = draft(CLIMATE to CellRect(1, 1, 3, 4), CLOCK to CellRect(1, 9, 3, 3)).down(CLIMATE, DragKind.MOVE, 1f, 1f)
         val end = d.move(1f, 9.5f).move(4f, 1f).up()

@@ -186,8 +186,11 @@ private fun Opening() {
 
 /** One missing permission, large enough to copy by hand. */
 @Composable
-internal fun Commands(what: Permissions) = Column(verticalArrangement = spacedBy(8.dp)) {
-    Words(stringResource(what.title), size = 24, bold = true)
+internal fun Commands(what: Permissions, title: Boolean = true) = Column(verticalArrangement = spacedBy(8.dp)) {
+    if (title) {
+        Words(stringResource(what.title), size = 24, bold = true)
+        Words(stringResource(what.gives), size = 20)
+    }
     val field = Modifier.background(DeckTheme.colors.button, DeckTheme.style.tile).padding(16.dp)
     remember { what.commands() }.forEach {
         // Smaller where a name would not fit in a line, never cut.

@@ -1,5 +1,7 @@
 package com.carlosrpg.cardeck.shell
 
+import com.carlosrpg.cardeck.editor.Editor
+import com.carlosrpg.cardeck.editor.Hint
 import com.carlosrpg.cardeck.model.AppCardId
 import com.carlosrpg.cardeck.model.BuiltinAction
 import com.carlosrpg.cardeck.model.CardId
@@ -8,7 +10,7 @@ import com.carlosrpg.cardeck.model.DeckConfig
 import com.carlosrpg.cardeck.model.Grid
 
 /** [FAVOURITES]: the page of the apps, where a tap puts one among the favourites or takes it out. */
-enum class Page { APPS, FAVOURITES, OPEN_APPS, SETTINGS, NOTIFICATIONS, MESSAGES, TRIPS, CLUSTER }
+enum class Page { APPS, FAVOURITES, OPEN_APPS, SETTINGS, NOTIFICATIONS, MESSAGES, TRIPS, CLUSTER, WELCOME }
 
 /** Over the cards or a page, closed by a tap outside it. */
 sealed interface Sheet {
@@ -41,7 +43,7 @@ data class DeckState(
     val installed: Set<String> = emptySet(),
     val grid: Grid = Grid.PORTRAIT,
     val page: Page? = null,
-    /** The conversation or the trip that is open on its [page]. */
+    /** The conversation or the trip that is open on its [page], the tab of the settings, the step of the first run. */
     val detail: String? = null,
     val sheet: Sheet? = null,
     val centre: String? = null,
@@ -52,6 +54,10 @@ data class DeckState(
     val video: VideoAnswer? = null,
     /** A video app that waits for the answer to open over the whole screen. */
     val fullScreen: String? = null,
+    /** The layout that is being changed, over the [page] it was asked for on. */
+    val editor: Editor? = null,
+    /** What the user asked for while the [editor] has changes, until they say what becomes of them. */
+    val leaving: DeckEvent? = null,
 ) {
     /** The active layout, in reading order. One window for each app: the first card that comes to it keeps it. */
     private val layout: List<Spot> by lazy {
@@ -80,35 +86,42 @@ data class DeckState(
     /** The question about video in motion is on the screen. */
     val warning
         get() = fullScreen != null ||
-            moving && page == null && video == null && config.videoWarning && windows.keys.any(config::isVideoApp)
+            moving && page == null && editor == null && video == null && config.videoWarning && windows.keys.any(config::isVideoApp)
 
     /** Before [app] opens over the whole screen, where its picture cannot be covered: "only audio" does not answer that. */
     fun mustAsk(app: String) = moving && video != VideoAnswer.KEEP && config.videoWarning && config.isVideoApp(app)
+
+    /** Only what the editor shows is different from [drawn]: it follows by itself, and no window has to be drawn again. */
+    fun differsInEditor(drawn: DeckState) =
+        editor != null && drawn.editor != null && copy(editor = drawn.editor, leaving = drawn.leaving) == drawn
 
     /** The picture of [app] is covered, and its sound goes on. */
     fun isQuiet(app: String) = moving && video == VideoAnswer.AUDIO && config.isVideoApp(app)
 }
 
 sealed interface DeckEvent {
-    data object Home : DeckEvent
+    /** What shows something else, and so ends the editor. */
+    sealed interface Leaves : DeckEvent
+
+    data object Home : Leaves
     data object Back : DeckEvent
 
     /** By the dock's arrows. */
-    data class Turn(val by: Int) : DeckEvent
-    data class ShowLayout(val slot: Int) : DeckEvent
+    data class Turn(val by: Int) : Leaves
+    data class ShowLayout(val slot: Int) : Leaves
 
     /** Opens it, or closes it when it is open. */
-    data class Toggle(val page: Page) : DeckEvent
+    data class Toggle(val page: Page) : Leaves
 
     /** The page, with one thing of its list open; null: the list. */
-    data class Open(val page: Page, val detail: String?) : DeckEvent
+    data class Open(val page: Page, val detail: String?) : Leaves
     data class ToggleSheet(val sheet: Sheet) : DeckEvent
 
     /** A tap outside the sheet, or its work is done. */
     data object CloseSheet : DeckEvent
 
     /** Any app, over the whole centre. */
-    data class OpenApp(val app: String) : DeckEvent
+    data class OpenApp(val app: String) : Leaves
 
     /** Asks about video in motion before [app] opens over the whole screen. */
     data class AskFullScreen(val app: String) : DeckEvent
@@ -132,6 +145,19 @@ sealed interface DeckEvent {
     data class Configure(val change: (DeckConfig) -> DeckConfig) : DeckEvent
     data class Installed(val apps: Set<String>) : DeckEvent
     data class Turned(val grid: Grid) : DeckEvent
+
+    /** Opens the editor on the layout in place [slot], or on a [blank] one for it. [newName]: of the layout that this makes. */
+    data class EditLayout(val slot: Int, val newName: String, val blank: Boolean = false) : DeckEvent
+    data class Edit(val change: (Editor) -> Editor) : DeckEvent
+
+    /** Saves, or lets the changes go, and then does what waits in [DeckState.leaving]. */
+    data class EndEdit(val save: Boolean) : DeckEvent
+
+    /** Goes on editing. */
+    data object StayInEditor : DeckEvent
+
+    /** Changes the app card [id], or creates one (null) and puts it in the layout being edited. */
+    data class SaveAppCard(val id: String?, val name: String, val apps: List<String>) : DeckEvent
 }
 
 /** [back]: nothing of the deck was open, so Back is for the app in use. */
@@ -139,15 +165,25 @@ data class Step(val state: DeckState, val back: Boolean = false)
 
 /** The whole behaviour of the shell. Pure. */
 fun DeckState.on(event: DeckEvent): Step {
-    val layout = copy(page = null, detail = null, sheet = null, centre = null, zoom = null, fullScreen = null)
+    if (editor != null && event is DeckEvent.Leaves) {
+        if (editor.isChanged) return Step(copy(leaving = event, sheet = null))
+        return copy(editor = null, page = null, detail = null).on(event)
+    }
+    val layout = copy(
+        page = null, detail = null, sheet = null, centre = null, zoom = null, fullScreen = null, editor = null, leaving = null,
+    )
     return when (event) {
         DeckEvent.Home -> layout
         DeckEvent.Back -> when {
             // The careful answer.
             warning -> return on(DeckEvent.Video(VideoAnswer.AUDIO, silent = false))
             sheet != null -> copy(sheet = null)
-            detail != null -> copy(detail = null)
-            page != null -> copy(page = null)
+            leaving != null -> copy(leaving = null)
+            editor?.panel != null -> copy(editor = editor.copy(panel = null))
+            editor != null -> if (editor.isChanged) copy(leaving = event) else copy(editor = null)
+            // The tabs of the settings are beside each other, not one in another.
+            detail != null && page != Page.SETTINGS -> copy(detail = null)
+            page != null -> copy(page = null, detail = null)
             else -> return Step(this, back = true)
         }
         is DeckEvent.Turn -> layout.copy(config = config.turn(event.by))
@@ -176,6 +212,32 @@ fun DeckState.on(event: DeckEvent): Step {
             copy(config = new, sheet = sheet.takeUnless { it == Sheet.Rail && new.showRail })
         }
         is DeckEvent.Installed -> copy(installed = event.apps)
-        is DeckEvent.Turned -> copy(grid = event.grid, sheet = null)
+        is DeckEvent.Turned -> copy(grid = event.grid, sheet = null, editor = editor?.turn(config, event.grid))
+        is DeckEvent.EditLayout -> {
+            val slot = event.slot.coerceIn(config.active.indices)
+            copy(
+                editor = Editor.of(config, slot, grid, event.newName, event.blank), leaving = null, sheet = null, centre = null,
+                zoom = null,
+            )
+        }
+        is DeckEvent.Edit -> copy(editor = editor?.let(event.change))
+        DeckEvent.StayInEditor -> copy(leaving = null)
+        is DeckEvent.EndEdit -> {
+            val open = editor ?: return Step(this)
+            val saved = if (event.save) open.save(config) else null
+            if (saved?.refusal != null) {
+                return Step(copy(leaving = null, editor = open.copy(panel = null, hint = Hint.Refused(saved.refusal))))
+            }
+            // Back only closes the editor: the page it was opened on is under it.
+            val next = leaving.takeIf { it != DeckEvent.Back }
+            val after = if (saved != null) layout.copy(config = saved.value) else copy(editor = null, leaving = null)
+            return if (next == null) Step(after) else after.copy(page = null, detail = null).on(next)
+        }
+        is DeckEvent.SaveAppCard -> {
+            val saved = config.saveAppCard(event.id, event.name, event.apps)
+            if (saved.refusal != null) return Step(this)
+            val made = AppCardId(saved.value.appCards.last().id).takeIf { event.id == null }
+            copy(config = saved.value, editor = editor?.let { e -> (made?.let(e::add) ?: e).copy(panel = null) })
+        }
     }.let(::Step)
 }

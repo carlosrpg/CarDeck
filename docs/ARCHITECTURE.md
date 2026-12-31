@@ -17,7 +17,7 @@ Nothing here is the system HOME app: the car does not allow replacing it. The de
 | Backdrop | `BackdropActivity`: full screen, draws the wallpaper | **Never receives a touch while the deck floats:** a tap on a full-screen task brings it in front of every freeform window. Otherwise it is an ordinary page: why the deck is hidden, what is missing, and the ways out |
 | App windows | Real apps (Waze, YouTube...) in freeform windows, placed exactly over their cell | **Two app windows of a layout never overlap.** Only an app opened in the centre area covers the others, on purpose |
 | Panes | Our overlays: status strip, left rail, bottom dock, one per built-in card, one frame per app card, full pages | **Every pixel that is not an app window belongs to a touchable pane**, gaps included |
-| Sheets | App switcher strip, editor, warning dialog | Above the panes, **between the strip and the dock**: in cover mode those two are on a higher layer, so a sheet never extends under them. A sheet or a page is `Scene.sheet`: one pane over the whole centre, kept above every other, and no app is moved while it is open. It may hold a text field: with the keyboard up the dock is not drawn, but its window stays, because a sheet whose neighbours change is made again and loses the focus |
+| Sheets | App switcher strip, editor, warning dialog | Above the panes, **between the strip and the dock**: in cover mode those two are on a higher layer, so a sheet never extends under them. A sheet or a page is `Scene.sheet`: one pane over the whole centre, kept above every other, and no app is moved while it is open. It may hold a text field: with the keyboard up the dock is not drawn, but its window stays, because a sheet whose neighbours change is made again and loses the focus. For the same reason the panes and cells under it stay as they were when it opened (`DeckService.beneath`); what the user changes there shows when it closes. Only a turned screen draws them again |
 
 An overlay swallows touches even where it is transparent, so an app's area is a real hole: no window of ours there except
 the app's header and untouchable decoration (rounded corners).
@@ -51,7 +51,7 @@ either missing the deck does not float: `BackdropActivity` shows what is missing
 | `pm grant --user 10 com.carlosrpg.cardeck android.permission.ACCESS_COARSE_LOCATION`, the same with `ACCESS_FINE_LOCATION` and `ACCESS_BACKGROUND_LOCATION` | The weather, and the GPS speed as one more reason to refuse. Without them: neither |
 
 The car runs apps as user 10; the app writes the number of the user it runs as. What is missing is listed on the page of the backdrop (while
-the deck cannot float), in the diagnostics and at the top of the settings page, where a card's "How to allow" leads. Only the first two keep
+the deck cannot float), in the diagnostics, in the first run and in the settings, tab Permissões, where a card's "How to allow" leads. Only the first two keep
 the deck from floating (`Permissions.missing`). The fine location is asked for because the car may have no source of a position but its GPS.
 
 ### When the deck must get out of the way
@@ -232,19 +232,42 @@ Wiring is by hand in `DeckApp` (no DI library). Feeds are started only while som
 - **The rail can be hidden** (`showRail`, on at first), for more space: the cards and the app windows take its width. A button at the
   driver's end of the status strip hides and shows it, as does a switch in the settings. While it is hidden a button in the dock opens
   it over the cards as a sheet for a moment, with all ten buttons. The eye stays where it is, and no hide rule depends on the rail.
+- **Restoring the presets** puts the three first layouts back in the dock and the two first app cards as they were; the user's own stay.
+  An app card can be deleted only when no layout has it, and the two first ones never.
 - Three active layouts, changed with the dock's arrows. Any number of saved layouts. The user can edit, create, duplicate,
   rename and delete their own; editing a preset saves a copy.
 - Rail: five fixed buttons (Início, Voltar, Apps, Abertos, Ajustes) and five the user picks. Defaults: Cluster, Arquivos,
   Android Auto, CarPlay, Mensagens. Others offered: drive/battery mode, regeneration, auto hold, recirculation, A/C, voice,
-  notifications, any installed app. There is no cameras button. The buttons of Mensagens and Avisos carry the number of what is new, as
+  notifications, trips, any installed app. There is no cameras button. The buttons of Mensagens and Avisos carry the number of what is new, as
   does the bell in the status strip.
 - A button for a mode of the car (drive, battery, regeneration) opens its values side by side in a sheet: none cycles.
 - Stored as versioned JSON; an unreadable or invalid file falls back to defaults and keeps the bad file beside it (`.bad`),
   after a second try to read it; the status strip says so. A file that only lacks newer fields leaves no `.bad`.
   Only what is broken falls back: one bad layout does not cost the others.
 
+## The layout editor
+
+- `editor/Editor.kt` is pure and is part of `DeckState`: the drafts of both orientations, what undo goes back to, the open panel. Nothing
+  of it is in the configuration, or in the file, until it is saved. So the camera, reverse gear and a hidden deck only pause it, and a kill
+  loses only the draft. A finger that the system takes away puts the card back; so does turning the screen.
+- It opens from the settings (any of the three places, or a new layout for one) or with a finger held for 0.8 s on a card or on the header
+  of an app's card; held while the car moves it only says why not. The rest of that touch presses nothing.
+- It is one opaque sheet with the real cards, dimmed and without touch; an app is an icon, and its window stays where it is until the
+  layout is saved. The bar of the editor takes the dock's place, with the main buttons at the driver's end.
+- Move by dragging, resize by the corner, change places by dropping on another card. The colour of the landing place says what letting go
+  will do: free, swap, does not fit (`LayoutDraft.drop`).
+- Each orientation is edited on its own, also the one that the screen does not have, drawn smaller. In a new layout the other one follows
+  the one being drawn until it is touched.
+- A layout with no card in an orientation cannot be saved. Whatever shows something else (Início, the arrows, a page, an app) asks first
+  when there are changes: save, discard or go on; and then does what was asked. The warning about video waits: no video is seen under it.
+- An app card is created and changed here and in the settings, and is saved at once: it is the same card in every layout.
+
 ## Behaviour
 
+- **First run**: look, layout and driver's side, permissions, the notice about video. Each choice is made at once. Skipping or finishing
+  sets `welcomed`; Início only puts it off until the next start. The settings open it again.
+- **Settings**: tabs in `DeckState.detail`, side by side, so Back closes the page. In portrait the tabs are over the page, in landscape at
+  the driver's side.
 - **Voltar**: closes the topmost of: warning or sheet, editor (asks when there are changes), page (first from a conversation or a trip to its list). With none open it sends Android's
   Back to the app in use (accessibility service); an app in the centre area that has nothing to go back to closes and the layout returns.
 - **Início**: closes everything and shows the active layout. **Apps**: every installed app with search, whose text
@@ -278,6 +301,7 @@ Wiring is by hand in `DeckApp` (no DI library). Feeds are started only while som
   An app that opens over the whole screen while the car moves asks the same first, with "do not open" for an answer: its picture cannot be
   covered there. **While the deck is hidden it cannot warn or cover anything**: a video that was put over the whole screen at a stop plays
   on when the car moves.
+- A page rises for a moment when it opens (160 ms) and goes at once. Nothing else moves by itself.
 - Theme: six skins; dark, light or automatic (the car's day/night).
 
 ## Cards

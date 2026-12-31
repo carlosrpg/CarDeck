@@ -1,5 +1,6 @@
 package com.carlosrpg.cardeck.shell
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement.spacedBy
@@ -11,14 +12,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -42,6 +47,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.carlosrpg.cardeck.R
+import com.carlosrpg.cardeck.apps.InstalledApp
 import com.carlosrpg.cardeck.apps.search
 import com.carlosrpg.cardeck.model.AppCardId
 import com.carlosrpg.cardeck.model.Cards
@@ -81,7 +87,6 @@ class AppsPlace {
 @Composable
 internal fun AppsPage(service: DeckService, state: DeckState) {
     val all by service.deck.apps.installed.collectAsStateWithLifecycle()
-    val screen by DeckAccessibilityService.screen.collectAsStateWithLifecycle()
     val place = service.appsPlace
     val query = place.query
     val starring = state.page == Page.FAVOURITES
@@ -90,8 +95,7 @@ internal fun AppsPage(service: DeckService, state: DeckState) {
     val first = if (starring) remember { favourites } else favourites
     val found = remember(all, query, first) { search(all, query, first, { it.name }, { it.packageName }) }
     // The keyboard is over the end of the list.
-    val covered = screen?.keyboard?.let { service.frame.centre.bottom - it.top } ?: 0
-    val hidden = with(LocalDensity.current) { covered.coerceAtLeast(0).toDp() }
+    val hidden = service.covered()
     SheetFrame(stringResource(R.string.apps_title), Modifier.fillMaxSize(), action = {
         IconButton(DeckIcon.STAR, stringResource(R.string.apps_choose_favourites), main = starring) {
             service.controller.send(DeckEvent.Toggle(if (starring) Page.APPS else Page.FAVOURITES))
@@ -108,36 +112,58 @@ internal fun AppsPage(service: DeckService, state: DeckState) {
         ) {
             items(found, { it.packageName }) { app ->
                 val starred = app.packageName in favourites
-                Column(
-                    Modifier.fillMaxWidth().height(if (state.grid == Grid.PORTRAIT) 154.dp else 170.dp)
-                        .press(DeckTheme.style.tile, Color.Transparent, selected = starred.takeIf { starring }) {
-                            if (starring) {
-                                service.controller.send(DeckEvent.Configure { c ->
-                                    c.copy(favourites = if (starred) c.favourites - app.packageName else c.favourites + app.packageName)
-                                })
-                            } else {
-                                service.openApp(app.packageName)
-                            }
-                        }
-                        .padding(top = 8.dp),
-                    spacedBy(8.dp), Alignment.CenterHorizontally,
+                val badge = @Composable {
+                    if (starring) Words("${favourites.indexOf(app.packageName) + 1}", bold = true) else Glyph(DeckIcon.STAR, size = 20)
+                }
+                AppTile(
+                    app, Modifier.height(if (state.grid == Grid.PORTRAIT) 154.dp else 170.dp), starred.takeIf { starring },
+                    badge.takeIf { starred },
                 ) {
-                    Box {
-                        AppIcon(app.packageName, 88)
-                        if (starred) Badge(Modifier.align(Alignment.TopEnd))
-                    }
-                    Words(app.name, size = 17, bold = true, align = TextAlign.Center, maxLines = 2)
+                    if (!starring) return@AppTile service.openApp(app.packageName)
+                    service.controller.send(DeckEvent.Configure { c -> c.copy(favourites = c.favourites.toggled(app.packageName)) })
                 }
             }
         }
     }
 }
 
+/** In it, or at its end. */
+internal fun <T> List<T>.toggled(item: T) = if (item in this) this - item else this + item
+
+/** An app to open or to choose. [selected]: whether it is chosen, where that is what a tap does. [badge]: on the corner of the icon. */
 @Composable
-private fun Badge(modifier: Modifier) =
-    Box(modifier.size(30.dp).background(DeckTheme.colors.accent, DeckTheme.style.tile), Alignment.Center) {
-        Glyph(DeckIcon.STAR, size = 20, color = DeckTheme.colors.onAccent)
+internal fun AppTile(
+    app: InstalledApp, modifier: Modifier = Modifier, selected: Boolean? = null, badge: (@Composable () -> Unit)? = null,
+    onClick: () -> Unit,
+) {
+    val colors = DeckTheme.colors
+    val shape = DeckTheme.style.tile
+    Column(
+        modifier.fillMaxWidth().press(shape, Color.Transparent, selected = selected, onClick = onClick)
+            .then(if (selected == true) Modifier.border(3.dp, colors.accent, shape) else Modifier).padding(8.dp),
+        spacedBy(8.dp), Alignment.CenterHorizontally,
+    ) {
+        Box {
+            if (app.icon == null) Glyph(DeckIcon.APPS, size = 88) else Image(app.icon, null, Modifier.size(88.dp))
+            badge?.let {
+                Box(
+                    Modifier.align(Alignment.TopEnd).offset(6.dp, (-4).dp).height(30.dp).widthIn(min = 30.dp)
+                        .background(colors.accent, shape).padding(horizontal = 5.dp),
+                    Alignment.Center,
+                ) { CompositionLocalProvider(LocalContentColor provides colors.onAccent, content = it) }
+            }
+        }
+        Words(app.name, size = 17, bold = true, align = TextAlign.Center, maxLines = 2)
     }
+}
+
+/** How much of the foot of the centre the keyboard covers. */
+@Composable
+internal fun DeckService.covered(): Dp {
+    val screen by DeckAccessibilityService.screen.collectAsStateWithLifecycle()
+    val pixels = screen?.keyboard?.let { frame.centre.bottom - it.top } ?: 0
+    return with(LocalDensity.current) { pixels.coerceAtLeast(0).toDp() }
+}
 
 /** The three layouts of the dock, and the apps that are open, to go to one or close it. */
 @Composable

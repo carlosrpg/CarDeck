@@ -70,7 +70,7 @@ class DeckFrame(
     /** Our header of an app's [window]. */
     fun header(window: PxRect) = (window.top + caption).let { window.copy(top = it - headerHeight, bottom = it) }
 
-    /** What no pane, their headers included, and no app covers, except [eye]: the gaps, for untitled touchable panes. */
+    /** What no pane, their headers included, and no app covers, except [eye]: the gaps, for panes of their own with the wallpaper. */
     fun fillers(apps: Collection<PxRect>, panes: Collection<PxRect>): List<PxRect> = usable.without(apps + panes + eye)
 
     private fun u(units: Int) = (units * unit).toInt()

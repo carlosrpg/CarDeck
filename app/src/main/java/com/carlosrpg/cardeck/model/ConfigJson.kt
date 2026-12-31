@@ -33,6 +33,7 @@ fun DeckConfig.toJson(): String = JSONObject()
     // An empty place is an empty text: a null would not be written.
     .put("clusterPlaces", JSONArray(clusterPlaces.map { it?.key.orEmpty() }))
     .put("messagesInMotion", messagesInMotion)
+    .put("welcomed", welcomed)
     .toString()
 
 /**
@@ -82,6 +83,7 @@ fun deckConfigFromJson(text: String): DeckConfig {
             read.mapIndexed { i, widget -> widget.takeIf { read.indexOf(it) == i } }
         } ?: default.clusterPlaces,
         messagesInMotion = json.optBoolean("messagesInMotion", default.messagesInMotion),
+        welcomed = json.optBoolean("welcomed", default.welcomed),
     )
 }
 

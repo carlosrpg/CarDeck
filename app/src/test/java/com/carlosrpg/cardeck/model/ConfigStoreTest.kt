@@ -5,6 +5,7 @@ import com.google.common.truth.Truth.assertWithMessage
 import java.io.File
 import java.io.IOException
 import kotlin.random.Random
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import org.junit.jupiter.api.Test
@@ -24,7 +25,7 @@ class ConfigStoreTest {
         .duplicate("painel", "Outro").chooseQuick(2, OpenApp("x.y")).chooseQuick(3, BuiltinAction.REGEN)
         .copy(
             skin = Skin.BLOCKS, mode = ThemeMode.AUTO, driverSide = DriverSide.RIGHT, videoWarning = false, answerHome = false,
-            startWithCar = false, coverBars = false, cluster = ClusterView.WAZE, clusterWidgets = false, messagesInMotion = true,
+            startWithCar = false, coverBars = false, cluster = ClusterView.WAZE, clusterWidgets = false, messagesInMotion = true, welcomed = true,
             clusterPlaces = listOf(ClusterWidget.REGEN, null, ClusterWidget.TYRES, null, null, ClusterWidget.SPEED),
             favourites = listOf("z.z", "a.b"), videoApps = setOf("disney", "a.b"),
         )
@@ -44,6 +45,18 @@ class ConfigStoreTest {
 
     private fun changed(change: JSONObject.() -> Unit) = deckConfigFromJson(JSONObject(full.toJson()).apply(change).toString())
     private fun JSONObject.layout(i: Int) = getJSONArray("layouts").getJSONObject(i)
+
+    @Test
+    fun `the buttons of a rail stored before stay as they were`() {
+        val old = listOf("ac", "files", "android_auto", "carplay", "recirculation")
+        val config = deckConfigFromJson(JSONObject(DeckConfig().toJson()).put("quick", JSONArray(old)).toString())
+        assertThat(config.quick.map { it.key }).isEqualTo(old)
+    }
+
+    @Test
+    fun `a file from before the first run existed asks for it`() {
+        assertThat(changed { remove("welcomed") }).isEqualTo(full.copy(welcomed = false))
+    }
 
     @Test
     fun `everything survives the round trip`() {

@@ -22,7 +22,8 @@ sealed interface QuickAction {
 
 /** The names are stored in the user's file. What each does is in the shell's `Quick.kt`. */
 enum class BuiltinAction : QuickAction {
-    CLUSTER, FILES, ANDROID_AUTO, CARPLAY, MESSAGES, DRIVE_MODE, BATTERY_MODE, REGEN, AUTO_HOLD, RECIRCULATION, AC, VOICE, NOTIFICATIONS;
+    CLUSTER, FILES, ANDROID_AUTO, CARPLAY, MESSAGES, DRIVE_MODE, BATTERY_MODE, REGEN, AUTO_HOLD, RECIRCULATION, AC, VOICE, NOTIFICATIONS,
+    TRIPS;
 
     override val key get() = name.lowercase()
 }

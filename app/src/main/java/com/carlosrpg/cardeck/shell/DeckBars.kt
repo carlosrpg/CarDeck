@@ -10,6 +10,7 @@ import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.text.format.DateFormat
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -232,12 +233,15 @@ fun Dock(service: DeckService, state: DeckState) = OnWallpaper {
 private fun Context.stepVolume(direction: Int) = getSystemService(AudioManager::class.java).adjustVolume(direction, 0)
 
 @Composable
-fun Layout.title() = name ?: when (Preset.of(id)) {
-    Preset.DUO -> stringResource(R.string.preset_duo)
-    Preset.MINI -> stringResource(R.string.preset_mini)
-    Preset.NAVEGAR -> stringResource(R.string.preset_navegar)
-    Preset.COLUNA -> stringResource(R.string.preset_coluna)
-    Preset.PAINEL -> stringResource(R.string.preset_painel)
-    Preset.CINEMA -> stringResource(R.string.preset_cinema)
-    null -> id
-}
+fun Layout.title() = name ?: Preset.of(id)?.let { stringResource(it.label) } ?: id
+
+@get:StringRes
+val Preset.label
+    get() = when (this) {
+        Preset.DUO -> R.string.preset_duo
+        Preset.MINI -> R.string.preset_mini
+        Preset.NAVEGAR -> R.string.preset_navegar
+        Preset.COLUNA -> R.string.preset_coluna
+        Preset.PAINEL -> R.string.preset_painel
+        Preset.CINEMA -> R.string.preset_cinema
+    }
