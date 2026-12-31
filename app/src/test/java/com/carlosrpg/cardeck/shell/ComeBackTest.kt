@@ -2,6 +2,7 @@ package com.carlosrpg.cardeck.shell
 
 import com.carlosrpg.cardeck.model.PxRect
 import com.carlosrpg.cardeck.window.AppWindow
+import com.carlosrpg.cardeck.window.HideReason
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 
@@ -47,13 +48,28 @@ class ComeBackTest {
         val usable = PxRect(0, 60, 1440, 1860)
         val whole = PxRect(0, 0, 1440, 1920)
         val card = AppWindow("map", PxRect(188, 916, 1418, 1449))
-        fun may(vararg windows: AppWindow) = mayCover(windows.toList(), usable, "launcher")
+        fun may(vararg windows: AppWindow) = mayCover(windows.toList(), usable, "launcher", setOf("map"))
         assertThat(may()).isTrue()
         assertThat(may(AppWindow("launcher", whole))).isTrue()
         assertThat(may(card, AppWindow("video", whole))).isTrue()
         assertThat(may(AppWindow("video", whole), card)).isFalse()
         assertThat(may(AppWindow("video", usable))).isFalse()
         assertThat(may(AppWindow(null, whole))).isNull()
-        assertThat(mayCover(listOf(AppWindow("video", whole)), usable, home = null)).isFalse()
+        assertThat(mayCover(listOf(AppWindow("video", whole)), usable, home = null, setOf("map"))).isFalse()
+        val dialog = PxRect(300, 700, 1100, 1200)
+        assertThat(may(AppWindow("video", dialog), AppWindow("video", whole))).isFalse()
+        assertThat(may(AppWindow(null, dialog), AppWindow("video", whole))).isNull()
+    }
+
+    @Test
+    fun `it had the screen unless the user put an app there`() {
+        val behind = open.copy(front = false)
+        fun Past.at(reason: HideReason?, alone: Boolean = false, raising: Boolean = false) = seen(reason, alone, raising).front
+        assertThat(behind.at(null)).isTrue()
+        assertThat(open.at(HideReason.OTHER_APP)).isFalse()
+        assertThat(open.at(HideReason.OTHER_APP, alone = true)).isTrue()
+        assertThat(open.at(HideReason.REVERSE)).isTrue()
+        assertThat(behind.at(HideReason.REVERSE)).isFalse()
+        assertThat(open.at(HideReason.OTHER_APP, raising = true)).isTrue()
     }
 }

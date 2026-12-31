@@ -98,6 +98,7 @@ class DeckAccessibilityService : AccessibilityService() {
      * every change sends an event. To set the service's info again is the only call of Android 11 that empties it.
      */
     private fun freshen() {
+        if (!wanted) return
         val now = SystemClock.elapsedRealtime()
         if (now - freshAt < if (now - eventAt < BUSY_MS) POLL_MS else IDLE_MS) return
         serviceInfo = serviceInfo ?: return
@@ -157,6 +158,10 @@ class DeckAccessibilityService : AccessibilityService() {
 
         @Volatile
         private var readAt = 0L
+
+        /** The deck is open. Otherwise nothing depends on the list, and to keep it fresh is work for the system too. */
+        @Volatile
+        var wanted = false
 
         fun current() = _screen.value.takeIf { SystemClock.elapsedRealtime() - readAt < STALE_MS }
 

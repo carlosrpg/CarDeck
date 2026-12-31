@@ -200,6 +200,7 @@ class WindowEngine(
      */
     private suspend fun refit(p: String, at: PxRect) {
         val id = taskOf(p) ?: return
+        if (!isInPlace(look()?.apps, p, at)) return
         if (moveTask(id, at.copy(bottom = at.bottom - 1)) == null) moveTask(id, at)
     }
 

@@ -2,6 +2,7 @@ package com.carlosrpg.cardeck.shell
 
 import com.carlosrpg.cardeck.model.PxRect
 import com.carlosrpg.cardeck.window.AppWindow
+import com.carlosrpg.cardeck.window.HideReason
 import com.carlosrpg.cardeck.window.holds
 
 /**
@@ -23,12 +24,25 @@ fun Past.comeBack(now: Long): Pair<ComeBack, Past> {
 }
 
 /**
- * Whether the deck may come in front of [windows], topmost first, without being asked: the user may have opened something while it was
- * gone. Its own apps still float there, and under them is whatever was behind it. Null: not known yet, so wait. [home]: the car's launcher.
+ * After a look at the screen, for a kill that may follow. [alone]: only the deck's own apps have hidden it. [raising]: the deck still
+ * waits to come up, so what is in front is not what the user put over it.
  */
-fun mayCover(windows: List<AppWindow>, usable: PxRect, home: String?): Boolean? {
-    val top = windows.firstOrNull()?.takeIf { it.bounds.holds(usable) } ?: return true
-    return top.packageName?.let { it == home }
+fun Past.seen(reason: HideReason?, alone: Boolean, raising: Boolean) = when {
+    raising -> this
+    reason == null -> copy(front = true)
+    reason == HideReason.OTHER_APP -> copy(front = alone)
+    else -> this
+}
+
+/**
+ * Whether the deck may come in front of [windows], topmost first, without being asked: the user may have opened something while it was
+ * gone. [own]: the packages of the deck's apps, which still float there, and under them is whatever was behind it. Any other small window
+ * may be a dialog of what the user opened. Null: not known yet, so wait. [home]: the car's launcher.
+ */
+fun mayCover(windows: List<AppWindow>, usable: PxRect, home: String?, own: Set<String>): Boolean? {
+    val top = windows.firstOrNull() ?: return true
+    val owner = top.packageName ?: return null
+    return if (top.bounds.holds(usable)) owner == home else owner in own
 }
 
 private const val MOST = 3

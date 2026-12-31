@@ -70,7 +70,9 @@ internal fun AppsPage(service: DeckService, state: DeckState) {
     var query by remember { mutableStateOf("") }
     val starring = state.page == Page.FAVOURITES
     val favourites = state.config.favourites
-    val found = remember(all, query, favourites) { search(all, query, favourites, { it.name }, { it.packageName }) }
+    // While the star is on nothing moves, or a second tap would be on another app.
+    val first = if (starring) remember { favourites } else favourites
+    val found = remember(all, query, first) { search(all, query, first, { it.name }, { it.packageName }) }
     // The keyboard is over the end of the list.
     val covered = screen?.keyboard?.let { service.frame.centre.bottom - it.top } ?: 0
     val hidden = with(LocalDensity.current) { covered.coerceAtLeast(0).toDp() }

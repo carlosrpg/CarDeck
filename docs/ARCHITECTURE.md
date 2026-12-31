@@ -58,7 +58,7 @@ Safety rule, above every feature. All windows of ours are hidden at once, and st
 
 The list of windows comes from a cache in the app's process that only accessibility events empty, and not every change of a window sends
 one, so an old list could keep the deck hidden or over another app. The deck empties the cache itself by setting the service's info
-again: with every look (half a second) for 3 s after an event, otherwise every 2 s. Windows without a size are left out.
+again while it is open: with every look (half a second) for 3 s after an event, otherwise every 2 s. Windows without a size are left out.
 
 Once running, if the deck cannot tell, it hides: gear unknown, screen unknown (no window list for 3 s), or `rvc` connected and silent.
 The rule is the pure function `hideReason`; its inputs are read on every change and four times a second. A crash must leave the
@@ -103,8 +103,8 @@ the second one nothing. The pure `Past.comeBack` decides:
 - the user had closed it: nothing;
 - an app of the user was in front: open, but behind it;
 - otherwise in front, as soon as the gear, the camera, a phone projection and the accessibility service allow, like any other time that
-  the deck comes up. If the user has meanwhile opened another app over the whole screen, or a page of ours is open, it stays behind
-  (`mayCover`);
+  the deck comes up. If the user has meanwhile opened another app over the whole screen, or a small window that is not of the deck's
+  apps is on top, or a page of ours is open, it stays behind (`mayCover`);
 - the fourth time within ten minutes: it stays closed until the user opens it, because the drawing itself may be what kills it.
 
 While the deck is open and its accessibility service is not there, the service of the deck asks for it again, up to the three times above.
@@ -129,7 +129,8 @@ step should be is chosen by the pure `Arrangement`. Not yet seen on the car; the
 
 When all are in place each app is moved once more, one line of pixels shorter and back: Android can leave an app that was moved without the
 inset of its title bar, and asking for the same bounds again changes nothing. An app that the deck had to start gets that again 3 and
-10 seconds later, because its real screen may come after its first one.
+10 seconds later, because its real screen may come after its first one. A move also brings the app to the front, so it is done only while
+the app is still seen in its place with nothing over it (`isInPlace`): one that the user has sent away stays away.
 
 An app whose only task is on another display, the instrument cluster, is neither opened nor moved: that would take it from there. Its
 card says so (known only with the two recommended permissions).

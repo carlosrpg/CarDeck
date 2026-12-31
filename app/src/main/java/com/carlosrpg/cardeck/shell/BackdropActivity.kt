@@ -112,9 +112,12 @@ class BackdropActivity : ComponentActivity() {
         val mending = missing == listOf(Permissions.ACCESSIBILITY) && DeckAccessibilityService.mayEnable(this)
         var late by remember { mutableStateOf(false) }
         LaunchedEffect(floats, mending) {
-            late = false
-            delay(if (mending) MEND_MS else QUIET_MS)
-            late = true
+            // From the start again when an app over the whole screen goes: the deck is about to come up.
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                late = false
+                delay(if (mending) MEND_MS else QUIET_MS)
+                late = true
+            }
         }
         if (floats) return Opening()
         // What is true only while the deck is starting is not worth a page, which would be seen between the cards for a moment.
