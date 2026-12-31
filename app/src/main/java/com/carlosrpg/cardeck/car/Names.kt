@@ -14,6 +14,9 @@ fun temperatureText(celsius: Int) = when {
     else -> "$celsius °C"
 }
 
+/** The same with only a small sign: beside the buttons that change it. */
+fun degrees(celsius: Int) = temperatureText(celsius).replace(" °C", "°")
+
 @get:StringRes
 val BatteryMode.label
     get() = when (this) {

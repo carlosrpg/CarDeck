@@ -52,9 +52,10 @@ fun Gauge(value: Float?, number: String, label: String, modifier: Modifier = Mod
                 }
             },
         )
-        // Where the prototype puts the number, as a share of the drawing's height; and how large it is.
+        // Where the number is, as a share of the drawing's height, and how large. As in the prototype, except for Chrono: the space
+        // over its bar would be a hole in a card.
         val (centre, size) = when (style.skin) {
-            Skin.CHRONO -> .64f to .27f
+            Skin.CHRONO -> .43f to .38f
             Skin.HORIZON -> .66f to .25f
             Skin.MATRIX -> .33f to .32f
             Skin.BLOCKS -> .5f to .23f
@@ -93,11 +94,11 @@ private fun DrawScope.scale(skin: Skin, colors: DeckColors, value: Float?, secon
             }
         }
         Skin.CHRONO -> {
-            bar(170f, 18f, 1f, colors.track)
-            bar(170f, 18f, p, colors.accent)
+            bar(154f, 18f, 1f, colors.track)
+            bar(154f, 18f, p, colors.accent)
             if (second != null) {
-                bar(192f, 8f, 1f, colors.track)
-                bar(192f, 8f, second, colors.accent2)
+                bar(177f, 8f, 1f, colors.track)
+                bar(177f, 8f, second, colors.accent2)
             }
         }
         Skin.HORIZON -> {

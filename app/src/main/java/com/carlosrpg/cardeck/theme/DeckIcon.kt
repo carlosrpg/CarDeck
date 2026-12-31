@@ -52,6 +52,12 @@ enum class DeckIcon(private val path: String, private val filled: Boolean = fals
     TEMPERATURE("M14 14.76V3.5a2 2 0 0 0-4 0v11.26a4 4 0 1 0 4 0z"),
     FAN("M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"),
     AC("M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"),
+    AUTO("M5.5 20L12 4l6.5 16M8 14.5h8"),
+    ZONES("M9 7H7.5a5 5 0 0 0 0 10H9M15 7h1.5a5 5 0 0 1 0 10H15M8.5 12h7"),
+    DEFROST(
+        "M3.5 12.5L6 4.5c4-1.4 8-1.4 12 0l2.5 8c-5.5-1.8-11.5-1.8-17 0z" +
+            "M7.5 21c-1.6-1.7 1.6-3 0-4.7M12 21c-1.6-1.7 1.6-3 0-4.7M16.5 21c-1.6-1.7 1.6-3 0-4.7",
+    ),
     RECIRCULATION("M18.5 9A7 7 0 1 0 19 13.5M19 4.5V9h-4.5"),
     POWER("M12 4v8M7.6 6.6a7 7 0 1 0 8.8 0"),
 

@@ -247,7 +247,16 @@ Every card type of QuickSettings, with the same data and the same safety gates, 
 | Notifications, Messages, Tyres, Consumption (last 50 km) | shown there outside its cards | |
 | Clock, Favourites, App card | new | |
 
-Sizes adapt: each card declares the sizes it supports and has a compact form for its smallest.
+Sizes adapt: each card declares the sizes it supports and has a compact form for its smallest. A card is one function of `cards`, drawn by
+the room it gets and not by its name for a size; the gallery of the diagnostics page shows every size, with a car of its own.
+- What a card needs from the deck is `CardActions`. Its controls answer in the status strip (`tell`); the Assist card shows the question
+  before a safety function goes off, and why the car refuses, in the place that was touched.
+- A value the car did not give is a dash, and its scale is empty: never a 0. Digits have one width.
+- Buttons, and the first of two or more values side by side, are at the driver's end.
+- Climate: the fan is the same control as the temperature. The passenger's has its place while the zones are apart and there is room.
+- Car mode: the values of each mode side by side. The drive mode is only in the larger sizes, because the car then shows its own picker.
+  The hold target can be set only when the last reading of the car itself, not an asked value, is Forced (`canHold`).
+- Media, Navigation, Weather, Trips, Notifications and Messages are placeholders until their feeds exist.
 
 QuickSettings (`../QuickSettings`, same owner, read-only for this project) is the reference implementation for car, media,
 navigation, weather, trips, notifications, messages and cluster. Port what is needed, cut what is not; keep its comments about

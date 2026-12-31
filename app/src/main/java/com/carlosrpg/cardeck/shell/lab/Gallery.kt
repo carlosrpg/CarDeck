@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -20,17 +22,31 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.jconfig.carbus.carinfo.Gear
 import com.carlosrpg.cardeck.R
+import com.carlosrpg.cardeck.car.CarRepository
+import com.carlosrpg.cardeck.car.MockCar
+import com.carlosrpg.cardeck.car.Verdict
+import com.carlosrpg.cardeck.cards.CardActions
+import com.carlosrpg.cardeck.cards.CardContent
+import com.carlosrpg.cardeck.cards.PLACEHOLDERS
 import com.carlosrpg.cardeck.model.BuiltinCard
+import com.carlosrpg.cardeck.model.CellRect
+import com.carlosrpg.cardeck.model.DriverSide
+import com.carlosrpg.cardeck.model.Grid
+import com.carlosrpg.cardeck.model.PxRect
 import com.carlosrpg.cardeck.model.Skin
 import com.carlosrpg.cardeck.model.ThemeMode
+import com.carlosrpg.cardeck.shell.deck
 import com.carlosrpg.cardeck.theme.AppHeader
 import com.carlosrpg.cardeck.theme.BigButton
 import com.carlosrpg.cardeck.theme.CheckRow
@@ -62,39 +78,48 @@ import com.carlosrpg.cardeck.theme.ToggleRow
 import com.carlosrpg.cardeck.theme.Wallpaper
 import com.carlosrpg.cardeck.theme.Words
 import com.carlosrpg.cardeck.theme.isDark
+import kotlinx.coroutines.launch
 
-/** Every shared control in a skin and a mode chosen here, with invented values. It changes neither the car nor the user's settings. */
+/**
+ * Every shared control, and every card in all its sizes, in a skin and a mode chosen here. The values are those of a car of its own:
+ * it changes neither the real one nor the user's settings.
+ */
 @Composable
 internal fun Gallery(onClose: () -> Unit) {
     var skin by rememberSaveable { mutableStateOf(Skin.AURORA) }
     var mode by rememberSaveable { mutableStateOf(ThemeMode.DARK) }
     var over by rememberSaveable { mutableStateOf<Int?>(null) }
+    var part by rememberSaveable { mutableIntStateOf(0) }
     BackHandler { if (over != null) over = null else onClose() }
     DeckTheme(skin, mode.isDark()) {
         Wallpaper()
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(14.dp), verticalArrangement = spacedBy(Space.gap)) {
-            item {
-                DeckCard(Modifier.fillMaxWidth()) {
-                    Segments(skinNames.map { stringResource(it) }, skin.ordinal) { skin = Skin.entries[it] }
-                    Row(horizontalArrangement = spacedBy(Space.gap)) {
-                        Segments(modeNames.map { stringResource(it) }, mode.ordinal, Modifier.weight(1f)) { mode = ThemeMode.entries[it] }
-                        BigButton(stringResource(R.string.gallery_sheet)) { over = R.string.gallery_sheet }
-                        BigButton(stringResource(R.string.gallery_dialog)) { over = R.string.gallery_dialog }
-                        IconButton(DeckIcon.CLOSE, stringResource(R.string.close), onClick = onClose)
+        Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), spacedBy(Space.gap)) {
+            DeckCard(Modifier.fillMaxWidth().padding(top = 14.dp)) {
+                Segments(skinNames.map { stringResource(it) }, skin.ordinal) { skin = Skin.entries[it] }
+                Row(horizontalArrangement = spacedBy(Space.gap)) {
+                    Segments(modeNames.map { stringResource(it) }, mode.ordinal, Modifier.weight(1f)) { mode = ThemeMode.entries[it] }
+                    BigButton(stringResource(R.string.gallery_sheet)) { over = R.string.gallery_sheet }
+                    BigButton(stringResource(R.string.gallery_dialog)) { over = R.string.gallery_dialog }
+                    IconButton(DeckIcon.CLOSE, stringResource(R.string.close), onClick = onClose)
+                }
+                Segments(partNames.map { stringResource(it) }, part) { part = it }
+            }
+            when (part) {
+                0 -> LazyColumn(contentPadding = PaddingValues(bottom = 14.dp), verticalArrangement = spacedBy(Space.gap)) {
+                    item { Examples() }
+                    item { Bar() }
+                    item { Controls() }
+                    item { Rail() }
+                    item { States() }
+                    item { Lists() }
+                    item { Heading(stringResource(R.string.gallery_icons)) }
+                    items(DeckIcon.entries.chunked(12)) { line ->
+                        DeckCard(Modifier.fillMaxWidth()) {
+                            Row { line.forEach { Box(Modifier.weight(1f), Alignment.Center) { Glyph(it, label = it.name, size = 34) } } }
+                        }
                     }
                 }
-            }
-            item { Cards() }
-            item { Bar() }
-            item { Controls() }
-            item { Rail() }
-            item { States() }
-            item { Lists() }
-            item { Heading(stringResource(R.string.gallery_icons)) }
-            items(DeckIcon.entries.chunked(12)) { line ->
-                DeckCard(Modifier.fillMaxWidth()) {
-                    Row { line.forEach { Box(Modifier.weight(1f), Alignment.Center) { Glyph(it, label = it.name, size = 34) } } }
-                }
+                else -> CardSizes(if (part == 1) Grid.PORTRAIT else Grid.LANDSCAPE)
             }
         }
         when (over) {
@@ -110,43 +135,56 @@ private val skinNames = listOf(
     R.string.skin_aurora, R.string.skin_chrono, R.string.skin_horizon, R.string.skin_trail, R.string.skin_matrix, R.string.skin_blocks,
 )
 private val modeNames = listOf(R.string.mode_dark, R.string.mode_light, R.string.mode_auto)
+private val partNames = listOf(R.string.gallery_controls, R.string.gallery_cards_portrait, R.string.gallery_cards_landscape)
 
+/** As large as they are beside the rail and the bar on the car's screen, held so or turned. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Cards() = Column(verticalArrangement = spacedBy(Space.gap)) {
-    var temperature by remember { mutableIntStateOf(22) }
-    var assist by remember { mutableStateOf(listOf(true, true, false)) }
-    Row(Modifier.height(284.dp), spacedBy(Space.gap)) {
-        val card = Modifier.weight(1f).fillMaxHeight()
-        DeckCard(card, BuiltinCard.CLIMATE, stringResource(R.string.gallery_climate), stringResource(R.string.gallery_fan_level, 3)) {
-            Gauge((temperature - 16) / 14f, "$temperature°", stringResource(R.string.gallery_climate), Modifier.weight(1f).fillMaxWidth())
-            Row(horizontalArrangement = spacedBy(8.dp)) {
-                val name = stringResource(R.string.label_temperature)
-                val button = Modifier.weight(1f)
-                IconButton(DeckIcon.MINUS, stringResource(R.string.less, name), button, enabled = temperature > 16) { temperature-- }
-                IconButton(DeckIcon.PLUS, stringResource(R.string.more, name), button, enabled = temperature < 30) { temperature++ }
-            }
-        }
-        DeckCard(card, BuiltinCard.AUTONOMY, stringResource(R.string.gallery_range)) {
-            Gauge(.72f, "612", stringResource(R.string.gallery_range), Modifier.weight(1f).fillMaxWidth(), second = .45f, unit = "km")
-            Row(Modifier.fillMaxWidth()) {
-                Column(Modifier.weight(1f)) {
-                    Numeral("72%", 28, color = DeckTheme.colors.accentText)
-                    Words(stringResource(R.string.gallery_battery), size = TextSize.SMALL, color = DeckTheme.colors.muted)
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Numeral("45%", 28, color = DeckTheme.colors.accent2Text)
-                    Words(stringResource(R.string.gallery_tank), size = TextSize.SMALL, color = DeckTheme.colors.muted)
-                }
-            }
-        }
-        DeckCard(card, BuiltinCard.CLOCK, stringResource(R.string.gallery_date)) {
-            Box(Modifier.weight(1f), Alignment.CenterStart) { Numeral("20:14", 82) }
-            Row(verticalAlignment = Alignment.Bottom) {
-                Box(Modifier.weight(1f)) { Numeral("19°", 44) }
-                Words(stringResource(R.string.gallery_sky), color = DeckTheme.colors.muted, size = TextSize.LABEL)
+private fun CardSizes(grid: Grid) {
+    val scope = rememberCoroutineScope()
+    val mock = remember { MockCar() }
+    val installed = LocalContext.current.deck.apps.installed
+    var silent by rememberSaveable { mutableStateOf(false) }
+    var driver by rememberSaveable { mutableStateOf(DriverSide.LEFT) }
+    var said by remember { mutableStateOf<Verdict?>(null) }
+    val actions = remember {
+        object : CardActions {
+            override val car = CarRepository(mock, scope, { Gear.P })
+            override val apps get() = installed
+            override val favourites get() = emptyList<String>()
+            override val driver get() = driver
+            override fun chooseFavourites() = Unit
+            override fun openApp(packageName: String) = Unit
+            override fun tell(control: suspend () -> Verdict) {
+                scope.launch { said = control() }
             }
         }
     }
+    val area = if (grid == Grid.PORTRAIT) PxRect(0, 0, 769, 1022) else PxRect(0, 0, 1069, 722)
+    LazyColumn(contentPadding = PaddingValues(bottom = 14.dp), verticalArrangement = spacedBy(Space.gap)) {
+        item {
+            ToggleRow(stringResource(R.string.gallery_silent), silent, filled = true) {
+                silent = it
+                mock.silent = it
+            }
+            ToggleRow(stringResource(R.string.driver_right), driver == DriverSide.RIGHT, filled = true) {
+                driver = if (it) DriverSide.RIGHT else DriverSide.LEFT
+            }
+            (said as? Verdict.Refused)?.let { Words(stringResource(it.reason.text)) }
+        }
+        items(BuiltinCard.entries.filter { it !in PLACEHOLDERS }) { card ->
+            FlowRow(horizontalArrangement = spacedBy(Space.gap), verticalArrangement = spacedBy(Space.gap)) {
+                card.sizes(grid).forEach { size ->
+                    val place = grid.toPx(CellRect(1, 1, size.cols, size.rows), area, Space.gap.value.toInt())
+                    Box(Modifier.size(place.width.dp, place.height.dp)) { CardContent(card, size, actions) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Examples() = Column(verticalArrangement = spacedBy(Space.gap)) {
     DeckCard(Modifier.fillMaxWidth(), BuiltinCard.MEDIA) {
         Row(horizontalArrangement = spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), spacedBy(4.dp)) {
@@ -177,22 +215,10 @@ private fun Cards() = Column(verticalArrangement = spacedBy(Space.gap)) {
         }
         ProgressLine(.38f)
     }
-    Row(Modifier.height(270.dp), spacedBy(Space.gap)) {
-        DeckCard(Modifier.weight(1f).fillMaxHeight(), BuiltinCard.ASSIST, stringResource(R.string.gallery_assist)) {
-            listOf(
-                DeckIcon.BRAKE to R.string.gallery_brake, DeckIcon.AUTO_HOLD to R.string.gallery_hold,
-                DeckIcon.LANE to R.string.gallery_lane,
-            ).forEachIndexed { i, (icon, name) ->
-                ToggleRow(stringResource(name), assist[i], icon = icon) { on ->
-                    assist = assist.toMutableList().also { it[i] = on }
-                }
-            }
-        }
-        DeckCard(Modifier.weight(1f).fillMaxHeight(), BuiltinCard.TRIPS, stringResource(R.string.gallery_trip), "38 min") {
-            Numeral("23,4", 72, unit = "km")
-            ProgressLine(.6f)
-            Numeral("15,2", 28, unit = "kWh/100")
-        }
+    DeckCard(Modifier.fillMaxWidth(), BuiltinCard.TRIPS, stringResource(R.string.gallery_trip), "38 min") {
+        Numeral("23,4", 72, unit = "km")
+        ProgressLine(.6f)
+        Numeral("15,2", 28, unit = "kWh/100")
     }
 }
 

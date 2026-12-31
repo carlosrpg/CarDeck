@@ -68,14 +68,16 @@ internal fun AppsPage(service: DeckService, state: DeckState) {
     val all by service.deck.apps.installed.collectAsStateWithLifecycle()
     val screen by DeckAccessibilityService.screen.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
-    var starring by remember { mutableStateOf(false) }
+    val starring = state.page == Page.FAVOURITES
     val favourites = state.config.favourites
     val found = remember(all, query, favourites) { search(all, query, favourites, { it.name }, { it.packageName }) }
     // The keyboard is over the end of the list.
     val covered = screen?.keyboard?.let { service.frame.centre.bottom - it.top } ?: 0
     val hidden = with(LocalDensity.current) { covered.coerceAtLeast(0).toDp() }
     SheetFrame(stringResource(R.string.apps_title), Modifier.fillMaxSize(), action = {
-        IconButton(DeckIcon.STAR, stringResource(R.string.apps_choose_favourites), main = starring) { starring = !starring }
+        IconButton(DeckIcon.STAR, stringResource(R.string.apps_choose_favourites), main = starring) {
+            service.controller.send(DeckEvent.Toggle(if (starring) Page.APPS else Page.FAVOURITES))
+        }
         TextLine(query, stringResource(R.string.search), Modifier.width(340.dp), DeckIcon.SEARCH) { query = it }
     }) {
         if (starring) Words(stringResource(R.string.apps_favourites_how), color = DeckTheme.colors.muted)
