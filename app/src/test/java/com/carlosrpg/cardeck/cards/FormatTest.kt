@@ -7,9 +7,15 @@ import com.carlosrpg.cardeck.car.Item
 import com.carlosrpg.cardeck.car.TEMP_RANGE
 import com.carlosrpg.cardeck.car.degrees
 import com.carlosrpg.cardeck.theme.NONE
+import com.carlosrpg.cardeck.weather.Forecast
+import com.carlosrpg.cardeck.weather.Sky
+import com.carlosrpg.cardeck.weather.WeatherProblem
+import com.carlosrpg.cardeck.weather.WeatherState
 import com.google.common.truth.Truth.assertThat
 import java.time.LocalDateTime
 import java.util.Locale
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 
 class FormatTest {
@@ -32,6 +38,23 @@ class FormatTest {
         assertThat(text(now)).isEqualTo("00:05")
         assertThat(text(now.minusMinutes(10))).isEqualTo("Ontem")
         assertThat(text(now.minusDays(2))).isEqualTo("30 dez")
+    }
+
+    @Test
+    fun `a forecast is old after three quarters of an hour`() {
+        val forecast = Forecast(23, Sky.CLEAR, true, emptyList(), at = 0)
+        assertThat(forecast.isOld(45 * 60_000L)).isFalse()
+        assertThat(forecast.isOld(45 * 60_000L + 1)).isTrue()
+    }
+
+    @Test
+    fun `a refresh that brings no new forecast has failed`() = runBlocking<Unit> {
+        val old = WeatherState(Forecast(23, Sky.CLEAR, true, emptyList(), at = 0))
+        val weather = MutableStateFlow(old)
+        assertThat(refreshed(weather, 60_000) { weather.value = old.copy(problem = WeatherProblem.OFFLINE) }).isFalse()
+        // The same problem again is no news.
+        assertThat(refreshed(weather, 1) { }).isFalse()
+        assertThat(refreshed(weather, 60_000) { weather.value = WeatherState(old.forecast!!.copy(at = 1)) }).isTrue()
     }
 
     @Test

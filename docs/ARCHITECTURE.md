@@ -67,7 +67,9 @@ either missing the deck does not float: `BackdropActivity` shows what is missing
 
 The car runs apps as user 10; the app writes the number of the user it runs as. What is missing is listed on the page of the backdrop (while
 the deck cannot float), in the diagnostics, in the first run and in the settings, tab Permissões, where a card's "How to allow" leads. Only the first two keep
-the deck from floating (`Permissions.missing`). The fine location is asked for because the car may have no source of a position but its GPS.
+the deck from floating (`Permissions.missing`). The system is asked for the first once a second and off the main thread, because it may take
+long to answer; a loss is acted on as soon as the answer is there.
+The fine location is asked for because the car may have no source of a position but its GPS.
 
 ### When the deck must get out of the way
 
@@ -81,7 +83,12 @@ The list of windows comes from a cache in the app's process that only accessibil
 one, so an old list could keep the deck hidden or over another app. The deck empties the cache itself by setting the service's info
 again while it is open: with every look (half a second) for 3 s after an event, otherwise every 2 s. Windows without a size are left out.
 
-Once running, if the deck cannot tell, it hides: gear unknown, screen unknown (no window list for 3 s), or `rvc` connected and silent.
+Once running, if the deck cannot tell, it hides: gear unknown, screen unknown (an empty window list, or none for 3 s), or `rvc` connected
+and silent. One exception: while the deck itself is moving apps, and for 5 s after its last move, Android may tell nothing of the windows.
+Then what was seen last still counts, for 4 s at most (`LastSeen`): hiding would cut the move off and start it over. It only keeps a deck
+that is on the screen there; it never brings one back. The gear, the camera, a page of ours, a missing permission, and another app or a
+projection that is seen hide it at once as ever.
+
 The rule is the pure function `hideReason`; its inputs are read on every change and four times a second. A crash must leave the
 car's own interface usable: no window outlives the process.
 
@@ -191,6 +198,12 @@ step should be is chosen by the pure `Arrangement`. Not yet seen on the car; the
    around its real bounds. **If it would cover another cell, or fills the screen, it is not shown**: the backdrop goes in front, the
    others are raised again, and its card says so and offers to open it in the centre.
 
+A move by the task is given 6 s before the other way is tried, because it is only late when the system is busy, and a second request places
+the app twice. While nothing is known of the windows no step is chosen: an app that cannot be seen then is not gone.
+
+While one app goes to the whole centre, one card of ours over it says that it is opening, with the header on it, until the app is in place.
+The last line stays open, so that it is noticed when it comes.
+
 When all are in place each app is moved once more, one line of pixels shorter and back: Android can leave an app that was moved without the
 inset of its title bar, and asking for the same bounds again changes nothing. An app that the deck had to start gets that again 3 and
 10 seconds later, because its real screen may come after its first one. A move also brings the app to the front, so it is done only while
@@ -219,7 +232,9 @@ A zoomed card, or an app opened in the centre, is the same call with that one ap
 
 **The header.** Every app card has a header of ours: one opaque, touchable pane across the window, as high as Android's title bar and at
 least 76 px, with the top corners of a card. It shows the app's icon and name on the driver's side and an arrow at the other end, and all
-of it opens the switcher. It is there while the app opens, plays only audio or is closed. It lies over the title bar, so that nobody can
+of it opens the switcher. From that tap on the header's window reaches to the foot of the centre: the
+switcher's own takes no touch before it is first drawn, and the app would get it.
+It is there while the app opens, plays only audio or is closed. It lies over the title bar, so that nobody can
 maximize, drag or close the window there: a touch that starts on the header never reaches the window. The header ends
 where the bar ends, so that the app's own first line is not cut, and what it needs above that is taken from the window
 (`DeckFrame.window`); without a bar the window starts where the header ends. Android 11 draws its bar over the app and only tells the
@@ -317,7 +332,8 @@ updater looks while the deck can be seen.
   does the bell in the status strip.
 - A button for a mode of the car (drive, battery, regeneration) opens its values side by side in a sheet: none cycles.
 - Stored as versioned JSON; an unreadable or invalid file falls back to defaults and keeps the bad file beside it (`.bad`),
-  after a second try to read it; the status strip says so. A file that only lacks newer fields leaves no `.bad`.
+  after a second try to read it; the status strip says so. A file read only in part is said with its own
+  text, and so is a change that could not be saved. A file that only lacks newer fields leaves no `.bad`.
   Only what is broken falls back: one bad layout does not cost the others.
 
 ## The layout editor
@@ -325,7 +341,8 @@ updater looks while the deck can be seen.
 - `editor/Editor.kt` is pure and is part of `DeckState`: the drafts of both orientations, what undo goes back to, the open panel. Nothing
   of it is in the configuration, or in the file, until it is saved. So the camera, reverse gear and a hidden deck only pause it, and a kill
   loses only the draft. A finger that the system takes away puts the card back; so does turning the screen.
-- It opens from the settings (any of the three places, or a new layout for one) or with a finger held for 0.8 s on a card or on the header
+- It opens from the settings (any of the three places, a new layout for one, or any of the user's own layouts, which is then saved without
+  a change to the dock and goes back to the list) or with a finger held for 0.8 s on a card or on the header
   of an app's card. Never while the car moves: both only say why. An editor that is open when the car starts to move stays. The rest of
   the touch that held a card presses nothing.
 - It is one opaque sheet with the real cards, dimmed and without touch; an app is an icon, and its window stays where it is until the
@@ -346,12 +363,16 @@ updater looks while the deck can be seen.
   closes it on the first one.
 - **Settings**: tabs in `DeckState.detail`, side by side, so Back closes the page, after a form or a question (`DeckState.ask`) over it. A
   changed form, or a new name of a layout, asks first. In portrait the tabs are over the page, in landscape at the driver's side.
+  They open on the tab that was open last while the deck runs (`DeckController`). A question before something is lost (`Sure`) always
+  highlights the answer that loses nothing.
 - **Ways back**: the rail has no Início and no Voltar unless the user puts them there, so nothing may need them. Every page has its close or
   back button in its head, at the driver's end (`SheetFrame`, `LocalDriver`); an app over the centre and a zoomed card have "back to the
-  layout" in the header at the same end; the dock's arrows and the layout's name also bring the layout back. A test in `DeckStateTest` goes
-  through all of them. By voice: "voltar" and "início".
+  layout" in the header at the same end, and the editor "cancel" in its bar, with the save at the other end. The dock's arrows and the
+  layout's name also bring the layout back. A test in `DeckStateTest` goes through all of them. By voice: "voltar" and "início".
 - **Android's own Back** goes to the window with the focus. Over the cards nothing of the deck has it, so the app in use gets it. A page, a
   sheet, the editor and a question take the focus and are closed by it as by Voltar (`PaneHost`), or it would act unseen on the app below.
+  A Back that the deck sends right after one of them closed waits until the app has the focus (`focusReturnsIn`), and is dropped when the
+  deck has been hidden or covered meanwhile.
   The car's gesture, a swipe from the edge of the screen, was not yet seen with the deck.
 - **Voltar** (a button that the user may put on the rail, or by voice): closes the topmost of: warning or sheet, editor (asks when there are changes), page (first from a conversation or a trip to its list). With none open it sends Android's
   Back to the app in use (accessibility service); an app in the centre area that has nothing to go back to closes and the layout returns.
@@ -402,8 +423,8 @@ Every card type of QuickSettings, with the same data and the same safety gates, 
 
 Sizes adapt: each card declares the sizes it supports and has a compact form for its smallest. A card is one function of `cards`, drawn by
 the room it gets and not by its name for a size; the gallery of the diagnostics page shows every size, with a car of its own.
-- What a card needs from the deck is `CardActions`. Its controls answer in the status strip (`tell`); the Assist card shows the question
-  before a safety function goes off, and why the car refuses, in the place that was touched.
+- What a card needs from the deck is `CardActions`. Assist, Climate and Car mode answer in the place that was touched
+  (`Answers`).
 - A value the car did not give is a dash, and its scale is empty: never a 0. Digits have one width.
 - Buttons, and the first of two or more values side by side, are at the driver's end.
 - Climate: the fan is the same control as the temperature. The passenger's has its place while the zones are apart and there is room.

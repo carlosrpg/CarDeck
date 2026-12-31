@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="layout_edit_of">Edit %1$s</string>
+    <string name="messages_in_motion_how">It can only be switched on with the car stopped.</string>
+    <string name="alerts_clear_title">Clear the notifications?</string>
+    <string name="alerts_clear_text">They leave the car\'s list for good.</string>
+    <string name="trips_enter_prices">Enter the prices</string>
+    <string name="config_part">Part of the settings could not be read and was left out</string>
+    <string name="config_not_saved">Settings not saved: they last until a restart</string>
+</resources>

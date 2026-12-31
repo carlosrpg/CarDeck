@@ -43,6 +43,26 @@ fun hideReason(
 }
 
 /**
+ * The screen for [hideReason]. While the deck itself moves apps Android may tell nothing for a moment, and then the last thing seen still
+ * counts, for [GRACE_MS]; a deck that hid would cut the move off and start it over. At any other time unknown is unknown at once.
+ */
+class LastSeen {
+    private var seen: ScreenState? = null
+    private var at = 0L
+
+    /** On every look. [moving]: the deck can be seen, and is moving apps or has just done so. */
+    fun look(screen: ScreenState?, moving: Boolean, now: Long): ScreenState? {
+        if (screen != null) at = now
+        if (screen != null || !moving || now - at >= GRACE_MS) seen = screen
+        return seen
+    }
+
+    companion object {
+        const val GRACE_MS = 4_000L
+    }
+}
+
+/**
  * Whether [app] is still seen where the deck put it, at [at]. To move an app also brings it to the front, so one that the user has sent
  * away, or that has another window over it, must be left alone. [windows]: topmost first; null: unknown.
  */

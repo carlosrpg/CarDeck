@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- On a button 54 units wide. -->
+    <string name="climate_power">Power</string>
+    <string name="tyres_none">No reading yet. It usually comes after driving a little.</string>
+    <!-- The time of an old forecast. A tap on the card asks for a new one. -->
+    <string name="weather_old">%1$s · refresh</string>
+    <string name="weather_refreshing">refreshing…</string>
+    <string name="weather_not_refreshed">not refreshed</string>
+</resources>

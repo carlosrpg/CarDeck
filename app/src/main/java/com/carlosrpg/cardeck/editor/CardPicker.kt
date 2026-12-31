@@ -158,21 +158,23 @@ internal fun AppCardForm(state: DeckState, installed: StateFlow<List<InstalledAp
     if (ask is Ask.DeleteCard) {
         Sure(
             stringResource(R.string.layout_delete_title, title.orEmpty()), stringResource(R.string.form_delete_text), R.string.delete,
-            R.string.cancel, { send(DeckEvent.Question(null)) },
+            { send(DeckEvent.Question(null)) },
         ) { send(DeckEvent.DeleteAppCard(ask.card)) }
     }
     if (state.leaving != null && form.isChanged) {
         Sure(
-            stringResource(R.string.form_drop_title), stringResource(R.string.edit_leave_text), R.string.edit_discard, R.string.edit_go_on,
-            { send(DeckEvent.Stay) },
+            stringResource(R.string.form_drop_title), stringResource(R.string.edit_leave_text), R.string.edit_discard,
+            { send(DeckEvent.Stay) }, R.string.edit_go_on,
         ) { send(DeckEvent.DropForm) }
     }
 }
 
-/** A question with two answers: [yes], which does [act], and [no]. */
+/** Before something is lost: [yes] does [act]. The highlighted answer is always [no], which loses nothing. */
 @Composable
-internal fun Sure(title: String, text: String, yes: Int, no: Int, close: () -> Unit, act: () -> Unit) = DialogFrame(title, text, actions = {
+internal fun Sure(
+    title: String, text: String, yes: Int, close: () -> Unit, no: Int = R.string.cancel, act: () -> Unit,
+) = DialogFrame(title, text, actions = {
     val button = Modifier.weight(1f).fillMaxHeight()
-    BigButton(stringResource(yes), button, main = true, onClick = act)
-    BigButton(stringResource(no), button, onClick = close)
+    BigButton(stringResource(no), button, main = true, onClick = close)
+    BigButton(stringResource(yes), button, onClick = act)
 })

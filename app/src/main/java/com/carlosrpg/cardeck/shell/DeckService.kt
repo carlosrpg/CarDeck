@@ -36,6 +36,8 @@ import com.carlosrpg.cardeck.window.Bars
 import com.carlosrpg.cardeck.window.DeckAccessibilityService
 import com.carlosrpg.cardeck.window.DeckFrame
 import com.carlosrpg.cardeck.window.HideReason
+import com.carlosrpg.cardeck.window.LastSeen
+import com.carlosrpg.cardeck.window.near
 import com.carlosrpg.cardeck.window.Leftovers
 import com.carlosrpg.cardeck.window.Lost
 import com.carlosrpg.cardeck.window.Outcome
@@ -51,6 +53,7 @@ import com.carlosrpg.cardeck.window.text
 import com.carlosrpg.cardeck.window.tiles
 import com.carlosrpg.cardeck.window.waited
 import com.carlosrpg.cardeck.window.withLate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,6 +67,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -88,6 +92,12 @@ class Scene(
     val over: (app: String, bounds: PxRect, report: AppReport?) -> List<Over> = { _, _, _ -> emptyList() },
     /** Over an app that was in its place and is gone: closed by Back, or it has crashed. */
     val gone: @Composable (String) -> Unit = {},
+    /** An app on its way to the whole centre, over all that is still there. */
+    val opening: @Composable (String) -> Unit = {},
+    /** The app whose header has opened its menu, which is the [sheet]. */
+    val menu: String? = null,
+    /** The [sheet] asks before the layout changes: the dock still names what is behind it. */
+    val asks: Boolean = false,
     /**
      * A sheet or a page: over the whole centre, above every pane and app, and taking every touch there. No app is moved while it is open.
      * [SHEET] is its name for [focus].
@@ -166,10 +176,12 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
 
     private val lost = Lost()
     private val strays = Strays()
+    private val lastSeen = LastSeen()
 
     /** An app is being opened over the whole screen: the deck lets it stay there. */
     private var leaving = false
     private var backAt = -BACK_MS
+    private var goingBack: Job? = null
 
     /** The state that [open] drew last, and whether it is changing one now: then it draws it itself, once. */
     private var drawn: DeckState? = null
@@ -265,6 +277,14 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         }
         lifecycleScope.launch {
             while (true) {
+                val before = Permissions.missing()
+                withContext(Dispatchers.IO) { Permissions.ask(this@DeckService) }
+                if (Permissions.missing() != before) check()
+                delay(PERMISSIONS_MS)
+            }
+        }
+        lifecycleScope.launch {
+            while (true) {
                 check()
                 // Also on every change of the window list, so that the deck leaves at once.
                 val seen = DeckAccessibilityService.screen.value
@@ -281,11 +301,15 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         lifecycleScope.launch {
             controller.ready()
             // The file is whole again by the next start: until the driver has been told, this remembers it.
-            if (controller.lostConfig) store.edit().putBoolean("lost", true).apply()
-            controller.lostConfig = false
-            if (!store.getBoolean("lost", false)) return@launch
+            controller.damage?.let { store.edit().putBoolean(if (it.lost) "lost" else "part", true).apply() }
+            controller.damage = null
+            val text = when {
+                store.getBoolean("lost", false) -> R.string.config_lost
+                store.getBoolean("part", false) -> R.string.config_part
+                else -> return@launch
+            }
             _state.first { it.wanted && it.hidden == null }
-            standing = getString(R.string.config_lost)
+            standing = getString(text)
             if (!saying.isLocked) _message.value = standing
             // Only the time that it can be seen.
             var left = LOST_CONFIG_MS
@@ -295,7 +319,11 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             }
             if (_message.value == standing) _message.value = null
             standing = null
-            store.edit().remove("lost").apply()
+            store.edit().remove("lost").remove("part").apply()
+        }
+        lifecycleScope.launch {
+            // Once, until a save works again.
+            controller.unsaved.collect { if (it) say(getString(R.string.config_not_saved), keep = true) }
         }
         lifecycleScope.launch { deck.titleBar.state.drop(1).collect { fitTitleBar() } }
         // At once when the gear or the camera changes, too.
@@ -448,8 +476,18 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             controller.send(DeckEvent.LeaveCentre)
             return
         }
-        backAt = SystemClock.elapsedRealtime()
-        DeckAccessibilityService.running.value?.back()
+        // One that waits is this one.
+        if (goingBack?.isActive == true) return
+        goingBack = lifecycleScope.launch {
+            // A sheet that has just closed may have the focus still, and would take the key and drop it.
+            withTimeoutOrNull(FOCUS_WAIT_MS) {
+                while (true) delay(panes.focusReturnsIn().takeIf { it > 0 } ?: break)
+            } ?: return@launch
+            // Never to the camera, another app, or something of the deck that came up meanwhile.
+            if (_state.value.hidden != null || controller.state.value?.covered != false) return@launch
+            backAt = SystemClock.elapsedRealtime()
+            DeckAccessibilityService.running.value?.back()
+        }
     }
 
     /**
@@ -541,7 +579,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         }
     }
 
-    fun nameOf(app: String) = deck.apps.find(app)?.name ?: app
+    fun nameOf(app: String) = deck.apps.run { find(app)?.name ?: if (installed.value.isEmpty()) getString(R.string.app_some) else app }
 
     /** Closes the deck until it is opened again, and gives the screen back to the car's launcher. */
     fun leave() {
@@ -581,7 +619,8 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         if (scene == null) return
         // Telling that the deck is hidden ends the opening, and this look is still about it.
         val onPurpose = leaving
-        val missing = Permissions.missing(this).isNotEmpty()
+        val missing = Permissions.missing().isNotEmpty()
+        val now = SystemClock.elapsedRealtime()
         if (missing) {
             // Their windows went with the accessibility service; all come back when it does.
             interrupt()
@@ -599,8 +638,10 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             }
             _arranged.value = late
         }
+        // It only keeps the deck where it is: one that is hidden waits until the screen is known.
+        val known = lastSeen.look(screen, !missing && !panes.hidden && engine.isMoving(now), now)
         val reason = if (missing) HideReason.SCREEN_UNKNOWN else hideReason(
-            deck.signals.gear(), deck.signals.camera(), screen, waited + engine.placed.value, engine.arranging.value,
+            deck.signals.gear(), deck.signals.camera(), known, waited + engine.placed.value, engine.arranging.value,
             ownPage.value,
         )
         if (reason != _state.value.hidden) Log.i(TAG, "hidden: $reason ${screen?.apps?.map { "${it.packageName} ${it.bounds.text()}" }}")
@@ -613,7 +654,6 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             asked = null
         }
         val apps = screen?.apps.orEmpty()
-        val now = SystemClock.elapsedRealtime()
         // Also those of steps that were cut short, which the engine does not know in their places.
         val cells = (beneath ?: scene)?.apps.orEmpty().entries.associate { (app, cell) -> app.substringBefore('/') to frame.window(cell) }
         // The camera or a phone projection stays in front; the deck comes up when it is over.
@@ -635,15 +675,15 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         if (onPurpose) strays.forget()
         if (following) past = past.seen(reason, strays.alone, raise)
         if (leftover || stray && !onPurpose) engine.showBackdrop()
-        if (reason != null) return
-        if ((screen?.keyboard != null) != keyboard) {
+        if (reason != null || screen == null) return
+        if ((screen.keyboard != null) != keyboard) {
             keyboard = !keyboard
             draw()
         }
         if (was) arrangeIfNeeded()
         if (was || late != null) draw()
         if (late != null) fitLater()
-        lookForApps(screen ?: return)
+        lookForApps(screen)
     }
 
     /**
@@ -739,7 +779,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
     /** Puts a pane on every pixel that is not an app's: while apps are being placed their cells are open, then their real bounds. */
     private fun draw() {
         val now = scene ?: return
-        if (Permissions.missing(this).isNotEmpty()) return
+        if (Permissions.missing().isNotEmpty()) return
         val base = beneath ?: now
         val done = _arranged.value
         val holes = done?.mapNotNull { it.bounds } ?: base.apps.values.map(frame::window)
@@ -758,7 +798,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         add("strip", frame.strip, frame.cover, content = now.strip)
         add("rail", frame.rail, content = now.rail)
         // Over the car's bars it would also lie over the keyboard. Kept, or the panes would change and a sheet lose its text field.
-        add("dock", frame.dock, frame.cover, off = keyboard, content = now.dock)
+        add("dock", frame.dock, frame.cover, off = keyboard, content = if (now.asks) base.dock else now.dock)
         _cells.value = base.apps.filterKeys { app -> done?.none { it.app == app } != false }.mapValues { frame.cell(it.value) }
         val above = base.apps.flatMap { (app, cell) ->
             val report = done?.find { it.app == app }
@@ -783,13 +823,24 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             // It may still come up there, and has to be seen when it does.
             add("missing ${it.app}", if (it.outcome == Outcome.TIMED_OUT) cell.butOneLine() else cell) { base.missing(it) }
         }
+        // One app over the whole centre: a single card until it is there, or the layout would go away piece by piece. As above, the app has
+        // to be seen when it comes.
+        base.apps.entries.singleOrNull()?.takeIf { (app, cell) ->
+            done == null && base.panes.isEmpty() && engine.placed.value[app.substringBefore('/')]?.near(frame.window(cell)) != true
+        }?.let { (app, cell) -> add("opening $app", frame.cell(cell).butOneLine()) { base.opening(app) } }
         frame.edges(if (beneath == null) taken else emptyList()).forEachIndexed { i, r -> add("edge $i", r) { OnWallpaper {} } }
         tiles.gaps.forEachIndexed { i, r -> add("gap $i", r.cut(frame.centre)) { OnWallpaper {} } }
         if (scene == null) return
         val over = above.filter { beneath == null || frame.staysUnderSheet(it.bounds) }
         panes.raise(over.associate { it.id to it.bounds }, bodies.keys)
         over.forEach {
-            if (scene != null) panes.show(it.id, it.bounds, unit, touchable = it.touchable, content = dressed(it.bounds, it.content))
+            // The menu's own window takes no touch until it is first drawn, and the app below would get it: the header, which is there
+            // already, takes them from now on. shortcut: not at its left, where the menu of a very narrow card may begin.
+            val opened = now.menu != null && it.id.startsWith("header ${now.menu}")
+            val reach = if (opened) it.bounds.copy(right = frame.centre.right, bottom = frame.centre.bottom) else null
+            if (scene != null) {
+                panes.show(it.id, it.bounds, unit, touchable = it.touchable, reach = reach, content = dressed(it.bounds, it.content))
+            }
         }
         if (scene == null) return
         val names = bodies.keys + over.map { it.id }
@@ -832,8 +883,11 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         private const val NOTIFICATION_ID = 1
         private const val CHANNEL = "deck"
         private const val CHECK_MS = 250L
+        private const val PERMISSIONS_MS = 1_000L
         /** Longer than the system takes to bind the service itself, which another try would cut off. */
         private const val ENABLE_MS = 5_000L
+        /** How long a Back may wait for the focus of the app. */
+        private const val FOCUS_WAIT_MS = 1_000L
         /** After Back, how long an app may take to close. */
         private const val BACK_MS = 5_000L
         /** When an app that was started may have its real screen, one after the other. */
@@ -870,7 +924,10 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         val ownPage = MutableStateFlow(false)
 
         private fun store(context: Context) = context.getSharedPreferences("past", MODE_PRIVATE)
-        private fun starts(context: Context) = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
+        /** It cannot change while this process runs. */
+        private var starts: Int? = null
+        private fun starts(context: Context) =
+            starts ?: Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0).also { starts = it }
 
         /** The deck was open, and since the car started: what happens at a start is [ACTION_BOOT]'s to say. */
         private fun wasOpen(context: Context) =

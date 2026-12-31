@@ -222,7 +222,7 @@
     <string name="card_navigation">Next turn</string>
     <string name="card_assist">Assistance</string>
     <string name="card_weather">Weather</string>
-    <string name="card_trips">Trip</string>
+    <string name="card_trips">Trips</string>
     <string name="card_notifications">Notifications</string>
     <string name="card_messages">Messages</string>
     <string name="card_tyres">Tyres</string>
@@ -251,6 +251,9 @@
     <string name="app_options">Options of %1$s</string>
     <string name="app_in_other_card">In another card</string>
     <string name="app_opening">Opening %1$s…</string>
+    <string name="app_opening_some">Opening the app…</string>
+    <string name="app_some">App</string>
+    <string name="app_choose">Choose an app</string>
     <string name="app_not_opened">%1$s could not be opened here.</string>
     <string name="app_choose_other">Choose another app</string>
     <string name="app_gone">%1$s is not installed any more.</string>
@@ -258,8 +261,8 @@
     <string name="open">Open</string>
     <string name="try_again">Try again</string>
     <string name="open_full_screen">Open full screen</string>
-    <string name="enlarge">Full screen</string>
-    <string name="reduce">Reduce</string>
+    <string name="enlarge">Enlarge</string>
+    <string name="reduce">Back to layout</string>
     <string name="back_to_layout">Back to layout</string>
     <string name="video_quiet">Audio only while the car moves</string>
     <string name="apps_title">Apps</string>

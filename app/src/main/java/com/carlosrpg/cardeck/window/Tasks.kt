@@ -23,8 +23,8 @@ data class AppTask(val id: Int, val packageName: String, val display: Int, val a
 class Tasks(private val context: Context, private val scope: CoroutineScope) {
     /** Null: not allowed, or the report could not be read. */
     suspend fun read(): List<AppTask>? {
-        if (!readable(context)) return null
         return withContext(Dispatchers.IO) {
+            if (!readable(context)) return@withContext null
             try {
                 val (out, into) = ParcelFileDescriptor.createPipe()
                 // Another thread: the pipe is much smaller than the report.
@@ -47,25 +47,33 @@ class Tasks(private val context: Context, private val scope: CoroutineScope) {
     }
 }
 
-/** From the text of `dumpsys activity activities` of Android 11, topmost first. Whatever does not look like it is skipped. */
+/**
+ * From the text of `dumpsys activity activities`, topmost first. Android 11 names the app of a task before its processes; Android 15 has
+ * only the lines of the activities, where the process comes first. Whatever does not look like either is skipped.
+ */
 fun tasksFrom(dump: String, userId: Int): List<AppTask> {
     val found = mutableListOf<AppTask>()
     var display: Int? = null
     var task: MatchResult? = null
     /** In [found], the task these lines are of; -1: one that is left out. */
     var last = -1
+    var alive = false
     for (line in dump.lineSequence()) {
         DISPLAY.find(line)?.let { display = it.groupValues[1].toIntOrNull() }
         TASK.find(line)?.let {
             task = it
             last = -1
+            alive = false
         }
-        if (last >= 0 && PROCESS in line) found[last] = found[last].copy(alive = true)
+        if (PROCESS in line) {
+            alive = true
+            if (last >= 0) found[last] = found[last].copy(alive = true)
+        }
         val (id, user) = task?.destructured ?: continue
         val owner = OWNER.find(line)?.groupValues?.get(1) ?: continue
         display?.let {
             if (user.toInt() == userId) {
-                found += AppTask(id.toInt(), owner, it)
+                found += AppTask(id.toInt(), owner, it, alive)
                 last = found.lastIndex
             }
         }

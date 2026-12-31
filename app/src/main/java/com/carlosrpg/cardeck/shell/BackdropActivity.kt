@@ -38,7 +38,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.shell.lab.LabActivity
 import com.carlosrpg.cardeck.theme.BigButton
-import com.carlosrpg.cardeck.theme.DeckCard
 import com.carlosrpg.cardeck.theme.DeckTheme
 import com.carlosrpg.cardeck.theme.FittedWords
 import com.carlosrpg.cardeck.theme.SheetFrame
@@ -49,12 +48,14 @@ import com.carlosrpg.cardeck.window.DeckAccessibilityService
 import com.carlosrpg.cardeck.window.HideReason
 import com.carlosrpg.cardeck.window.RvcSignal
 import com.carlosrpg.cardeck.window.WindowEngine
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The wallpaper behind the deck. While the deck is on screen no touch reaches it: a tap would bring it in front of the app windows.
@@ -102,12 +103,13 @@ class BackdropActivity : ComponentActivity() {
     @Composable
     private fun Page() {
         val state by DeckService.state.collectAsStateWithLifecycle()
-        var missing by remember { mutableStateOf(Permissions.missing(this)) }
+        var missing by remember { mutableStateOf(Permissions.missing()) }
         // Granted from a computer, with no callback to the app.
         LaunchedEffect(Unit) {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
-                    missing = Permissions.missing(this@BackdropActivity)
+                    withContext(Dispatchers.IO) { Permissions.ask(this@BackdropActivity) }
+                    missing = Permissions.missing()
                     if (Permissions.ACCESSIBILITY in missing) DeckAccessibilityService.enable(this@BackdropActivity)
                     delay(1_000)
                 }
@@ -176,11 +178,7 @@ private fun Opening() {
     val cells by (service ?: return).cells.collectAsStateWithLifecycle()
     cells.forEach { (app, at) ->
         val size = with(LocalDensity.current) { DpSize(at.width.toDp(), at.height.toDp()) }
-        DeckCard(Modifier.absoluteOffset { IntOffset(at.left, at.top) }.requiredSize(size)) {
-            Box(Modifier.fillMaxSize(), Alignment.Center) {
-                Words(stringResource(R.string.app_opening, appName(app)), size = 22, align = TextAlign.Center)
-            }
-        }
+        OpeningCard(app, Modifier.absoluteOffset { IntOffset(at.left, at.top) }.requiredSize(size))
     }
 }
 

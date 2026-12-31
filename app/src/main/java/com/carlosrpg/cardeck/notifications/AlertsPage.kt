@@ -2,6 +2,7 @@ package com.carlosrpg.cardeck.notifications
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement.spacedBy
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,7 +26,10 @@ import com.carlosrpg.cardeck.cards.CardActions
 import com.carlosrpg.cardeck.cards.NoAlerts
 import com.carlosrpg.cardeck.cards.text
 import com.carlosrpg.cardeck.cards.whenText
+import com.carlosrpg.cardeck.editor.Sure
 import com.carlosrpg.cardeck.model.DriverSide
+import com.carlosrpg.cardeck.shell.Ask
+import com.carlosrpg.cardeck.shell.DeckEvent
 import com.carlosrpg.cardeck.theme.BigButton
 import com.carlosrpg.cardeck.theme.DeckIcon
 import com.carlosrpg.cardeck.theme.DeckTheme
@@ -37,12 +41,12 @@ import com.carlosrpg.cardeck.theme.press
 
 /** Every notification under its app. A tap on one opens the app; open, the page marks all as seen. */
 @Composable
-internal fun AlertsPage(actions: CardActions) {
+internal fun AlertsPage(actions: CardActions, ask: Ask?, send: (DeckEvent) -> Unit) = Box(Modifier.fillMaxSize()) {
     val state by actions.alerts.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.all) { actions.alerts.look() }
     SheetFrame(stringResource(R.string.card_notifications), Modifier.fillMaxSize(), actions::goBack, action = {
         val shown = state.all.map { it.key }.toSet()
-        if (shown.isNotEmpty()) BigButton(stringResource(R.string.alerts_clear)) { actions.alerts.dismiss(shown) }
+        if (shown.isNotEmpty()) BigButton(stringResource(R.string.alerts_clear)) { send(DeckEvent.Question(Ask.ClearAlerts(shown))) }
     }) {
         if (state.all.isEmpty()) return@SheetFrame NoAlerts(actions, state)
         LazyColumn(Modifier.fillMaxSize(), verticalArrangement = spacedBy(Space.gap)) {
@@ -57,6 +61,13 @@ internal fun AlertsPage(actions: CardActions) {
                 items(group, { it.key }) { One(it, actions) }
             }
         }
+    }
+    if (ask is Ask.ClearAlerts) Sure(
+        stringResource(R.string.alerts_clear_title), stringResource(R.string.alerts_clear_text), R.string.alerts_clear,
+        { send(DeckEvent.Question(null)) },
+    ) {
+        actions.alerts.dismiss(ask.keys)
+        send(DeckEvent.Question(null))
     }
 }
 

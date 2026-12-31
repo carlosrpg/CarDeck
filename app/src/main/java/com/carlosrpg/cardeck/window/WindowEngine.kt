@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
 import com.carlosrpg.cardeck.model.PxRect
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** [app] as it was asked for; [bounds] where its window is, null when it is not on screen. */
@@ -66,6 +68,12 @@ class WindowEngine(
     private var started = emptySet<String>()
     private var probes = 0
 
+    /** When the last move was asked for. */
+    @Volatile private var movedAt: Long? = null
+
+    /** Apps are being moved, or were a moment ago: Android may still be at it, and tell nothing of the windows meanwhile. */
+    fun isMoving(now: Long) = _arranging.value.isNotEmpty() || movedAt?.let { now - it < AFTER_MOVE_MS } == true
+
     /**
      * Makes the screen show exactly these apps. [targets]: package name, or `package/class`, to pixels; they must not overlap. For a
      * zoomed card, or an app opened in the centre, ask for that one app over the centre; to return, ask for the layout again.
@@ -73,7 +81,7 @@ class WindowEngine(
      * [late]: packages of steps that were cut short, which may still come up and are not to be taken for a screen of another app.
      */
     suspend fun arrange(targets: Map<String, PxRect>, usable: PxRect, late: Set<String>): List<AppReport> = one.withLock {
-        val components = targets.keys.associateWith(::resolve)
+        val components = withContext(Dispatchers.IO) { targets.keys.associateWith(::resolve) }
         val away = tasks.read().orEmpty().groupBy { it.packageName }.filterValues { all -> all.none { it.display == CENTRE } }.keys
         // Two names for one package would fight for its only window: the first keeps it.
         val byPackage = LinkedHashMap<String, String>()
@@ -95,7 +103,7 @@ class WindowEngine(
         try {
             var checks = 0
             while (true) {
-                val move = plan.next(attributed(look()?.apps.orEmpty(), asked, before))
+                val move = plan.next(attributed(known(), asked, before))
                 if (move == null) {
                     // An app may still jump just after it settled (a splash screen, a second activity).
                     if (checks++ == 1) break
@@ -108,15 +116,17 @@ class WindowEngine(
                 val target = app?.let { plan.boundsOf(it) ?: places.getValue(it) }
                 if (app != null) asked[app] = target!!
                 var name = "backdrop"
+                var patience = WRONG_MS
                 val error = if (move is Move.Open) {
                     val (way, problem) = open(components.getValue(byPackage.getValue(move.app))!!, target!!, move.again, ways)
                     name = way.name.lowercase()
+                    if (way == Way.TASK) patience = SLOW_MS
                     problem
                 } else {
                     showBackdrop()
                 }
                 if (error != null && app != null) plan.refused(app)
-                if (error == null) await(app, target, before)
+                if (error == null) await(app, target, before, patience)
                 val at = app?.let { a -> look()?.apps?.firstOrNull { it.packageName == a }?.bounds }
                 val line = "$name ${SystemClock.elapsedRealtime() - start} ms" + (at?.let { " -> ${it.text()}" } ?: "") + (error?.let { " $it" } ?: "")
                 Log.i(TAG, "${app ?: ""} $line")
@@ -255,6 +265,7 @@ class WindowEngine(
 
     private fun launch(component: ComponentName, bounds: PxRect): String? =
         start(launcher(component).addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT), options(FREEFORM, bounds))
+            .also { movedAt = SystemClock.elapsedRealtime() }
 
     private fun launcher(component: ComponentName) =
         Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -262,6 +273,7 @@ class WindowEngine(
     /** The only call of an ordinary app that sets the bounds of another app's window. */
     private fun moveTask(id: Int, bounds: PxRect): String? = guarded("task $id") {
         context.getSystemService(ActivityManager::class.java).moveTaskToFront(id, 0, options(FREEFORM, bounds))
+        movedAt = SystemClock.elapsedRealtime()
     }
 
     /** The keys are hidden API constants, the ones the car's launcher passes. */
@@ -283,8 +295,17 @@ class WindowEngine(
         e.javaClass.simpleName
     }
 
-    /** Waits until the step on [app] shows its effect, or its time is up; null: until the backdrop covers all. */
-    private suspend fun await(app: String?, target: PxRect?, before: Set<String> = emptySet()) {
+    /** The windows as soon as they are known: an app that nobody can see now is not gone, and must not be opened again. */
+    private suspend fun known(): List<AppWindow> {
+        withTimeoutOrNull(LastSeen.GRACE_MS) { while (look() == null) delay(LOOK_MS) }
+        return look()?.apps.orEmpty()
+    }
+
+    /**
+     * Waits until the step on [app] shows its effect, or its time is up; null: until the backdrop covers all. One that stays in another
+     * place for [patience] will not come.
+     */
+    private suspend fun await(app: String?, target: PxRect?, before: Set<String> = emptySet(), patience: Long = WRONG_MS) {
         val start = SystemClock.elapsedRealtime()
         var wrong: PxRect? = null
         var wrongSince = start
@@ -303,7 +324,7 @@ class WindowEngine(
                     wrongSince = now
                 }
                 // Still where it was: the system has ignored the bounds.
-                if (elsewhere != null && now - wrongSince > WRONG_MS) return
+                if (elsewhere != null && now - wrongSince > patience) return
             }
             delay(LOOK_MS)
         }
@@ -323,6 +344,9 @@ class WindowEngine(
         private const val OPEN_MS = 12_000L
         private const val PROBE_MS = 3_000L
         private const val WRONG_MS = 1_500L
+        /** A move by the task does come, but late when the system is busy: 5.7 s was seen. Asked for again, the app is placed twice. */
+        private const val SLOW_MS = 6_000L
+        private const val AFTER_MOVE_MS = 5_000L
     }
 }
 

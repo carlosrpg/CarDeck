@@ -465,4 +465,33 @@ class DeckStateTest {
         }
         assertThat(edited.after(DeckEvent.EndEdit(save = false))).isEqualTo(start)
     }
+
+    @Test
+    fun `an own layout is edited from the settings, and saving goes back there with the dock as it was`() {
+        val settings = start.after(
+            DeckEvent.Configure { it.duplicate("duo", "Meu") }, DeckEvent.ShowLayout(1), DeckEvent.Open(Page.SETTINGS, "LAYOUTS"),
+        )
+        val id = settings.config.layouts.single().id
+        val edited = settings.after(DeckEvent.EditOwn(id), DeckEvent.Edit { it.remove(it.draft.cards.keys.last()) })
+        assertThat(edited.after(DeckEvent.Back, DeckEvent.EndEdit(save = false))).isEqualTo(settings)
+        val saved = edited.after(DeckEvent.EndEdit(save = true))
+        assertThat(saved).isEqualTo(settings.copy(config = settings.config.copy(layouts = saved.config.layouts)))
+        assertThat(saved.config.layouts.single().portrait).hasSize(Preset.DUO.layout.portrait.size - 1)
+        // Saved on the way to somewhere else.
+        val home = edited.after(DeckEvent.Home, DeckEvent.EndEdit(save = true))
+        assertThat(home).isEqualTo(saved.after(DeckEvent.Home))
+
+        val moving = settings.after(DeckEvent.Moving(true))
+        assertThat(moving.after(DeckEvent.EditOwn(id))).isEqualTo(moving)
+        assertThat(settings.after(DeckEvent.EditOwn("gone"))).isEqualTo(settings)
+        assertThat(settings.after(DeckEvent.EditOwn("duo"))).isEqualTo(settings)
+    }
+
+    @Test
+    fun `Back closes the question about the notifications before their page`() {
+        val list = start.after(DeckEvent.Toggle(Page.NOTIFICATIONS))
+        val asked = list.after(DeckEvent.Question(Ask.ClearAlerts(setOf("1"))))
+        assertThat(asked.after(DeckEvent.Back)).isEqualTo(list)
+        assertThat(asked.after(DeckEvent.Home)).isEqualTo(start)
+    }
 }

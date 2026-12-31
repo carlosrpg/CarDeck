@@ -76,12 +76,14 @@ internal fun ClusterPage(
     val widgets = config.cluster == ClusterView.WIDGETS || map && config.clusterWidgets
     SheetFrame(stringResource(R.string.cluster_title), Modifier.fillMaxSize(), actions::goBack) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val choice = @Composable { modifier: Modifier ->
-                Column(modifier, spacedBy(Space.gap)) {
-                    ClusterStatus(state, config.cluster, show)
-                    Preview(config, actions, if (widgets) place else null) { place = it }
+            val picture = @Composable {
+                ClusterStatus(state, config.cluster, show)
+                Preview(config, actions, if (widgets) place else null) { place = it }
+            }
+            val sources = @Composable { columns: Int ->
+                VIEWS.chunked(columns).forEach { views ->
                     Row(horizontalArrangement = spacedBy(Space.gap)) {
-                        VIEWS.forEach { (view, icon, name) ->
+                        views.forEach { (view, icon, name) ->
                             Tile(
                                 stringResource(name), Modifier.weight(1f).height(124.dp), view == config.cluster,
                                 onClick = {
@@ -91,18 +93,27 @@ internal fun ClusterPage(
                             ) { Glyph(icon, size = 36) }
                         }
                     }
-                    if (map) ToggleRow(stringResource(R.string.cluster_over), config.clusterWidgets, filled = true) { on ->
-                        set { it.copy(clusterWidgets = on) }
-                    }
+                }
+            }
+            val over = @Composable {
+                if (map) ToggleRow(stringResource(R.string.cluster_over), config.clusterWidgets, filled = true) { on ->
+                    set { it.copy(clusterWidgets = on) }
                 }
             }
             val what = @Composable { if (widgets) Choose(config.clusterPlaces, place, set) }
             if (maxWidth >= 900.dp) Row(Modifier.fillMaxSize(), spacedBy(24.dp)) {
-                choice(Modifier.weight(1.3f).fillMaxHeight().verticalScroll(rememberScrollState()))
-                // Also when it is empty, or the picture would change its size.
-                Box(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) { what() }
-            } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), spacedBy(18.dp)) {
-                choice(Modifier.fillMaxWidth())
+                Column(Modifier.weight(1.3f).fillMaxHeight().verticalScroll(rememberScrollState()), spacedBy(Space.gap)) {
+                    picture()
+                    over()
+                }
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), spacedBy(Space.gap)) {
+                    sources(2)
+                    what()
+                }
+            } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), spacedBy(Space.gap)) {
+                picture()
+                sources(VIEWS.size)
+                over()
                 what()
             }
         }

@@ -43,20 +43,20 @@ internal fun isWrong(text: String) = text.isNotBlank() && priceOf(text) == null
 /** For the settings. An empty line is "not said"; one that is no price changes nothing, and says so. */
 @Composable
 internal fun TripPriceLines(prices: TripPrices, onChange: (TripPrices) -> Unit) = Row(horizontalArrangement = spacedBy(Space.gap)) {
-    PriceLine(prices.litre, stringResource(R.string.trips_price_litre), Modifier.weight(1f)) { onChange(prices.copy(litre = it)) }
-    PriceLine(prices.kwh, stringResource(R.string.trips_price_kwh), Modifier.weight(1f)) { onChange(prices.copy(kwh = it)) }
+    PriceLine(prices.litre, stringResource(R.string.trips_price_litre), 6.19, Modifier.weight(1f)) { onChange(prices.copy(litre = it)) }
+    PriceLine(prices.kwh, stringResource(R.string.trips_price_kwh), .95, Modifier.weight(1f)) { onChange(prices.copy(kwh = it)) }
 }
 
+private fun typed(price: Double) = NumberFormat.getInstance().apply { isGroupingUsed = false }.format(price)
+
 @Composable
-private fun PriceLine(price: Double?, label: String, modifier: Modifier, onChange: (Double?) -> Unit) {
+private fun PriceLine(price: Double?, label: String, example: Double, modifier: Modifier, onChange: (Double?) -> Unit) {
     // What is typed stays as it is: "6," is on its way to "6,49".
-    var text by remember {
-        mutableStateOf(price?.let { NumberFormat.getInstance().apply { isGroupingUsed = false }.format(it) }.orEmpty())
-    }
+    var text by remember { mutableStateOf(price?.let(::typed).orEmpty()) }
     Column(modifier, spacedBy(4.dp)) {
-        // The line has it too, for a screen reader, and shows it only while it is empty.
+        // The line has it too, for a screen reader.
         Words(label, Modifier.clearAndSetSemantics { }, color = DeckTheme.colors.muted)
-        TextLine(text, label, Modifier.fillMaxWidth()) {
+        TextLine(text, label, Modifier.fillMaxWidth(), hint = stringResource(R.string.trips_price_example, typed(example))) {
             text = it
             if (!isWrong(it)) onChange(priceOf(it))
         }

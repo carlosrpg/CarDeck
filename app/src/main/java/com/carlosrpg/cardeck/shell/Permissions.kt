@@ -55,8 +55,18 @@ enum class Permissions(@param:StringRes val title: Int, @param:StringRes val giv
             it != MICROPHONE || context.deck.ear.missing() != R.string.talk_needs_quicksettings
         }
 
-        /** What the deck cannot float without. Asked several times a second, so nothing else is looked at. */
-        fun missing(context: Context) = listOf(OVERLAY, ACCESSIBILITY).filter { it.lacks(context) }
+        /** The last answer of [ask]; null: not asked yet. */
+        @Volatile private var overlay: Boolean? = null
+
+        /** Asks the system for [missing], which may take long to answer: not on the main thread. */
+        fun ask(context: Context) {
+            overlay = Settings.canDrawOverlays(context)
+        }
+
+        /** What the deck cannot float without. Looked at several times a second, on the main thread, so it asks nobody. */
+        fun missing() = listOfNotNull(
+            OVERLAY.takeIf { overlay != true }, ACCESSIBILITY.takeIf { DeckAccessibilityService.running.value == null },
+        )
 
         private fun Permissions.lacks(context: Context) = when (this) {
             OVERLAY -> !Settings.canDrawOverlays(context)

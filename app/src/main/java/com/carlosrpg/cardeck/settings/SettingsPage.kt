@@ -40,6 +40,7 @@ import com.carlosrpg.cardeck.BuildConfig
 import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.apps.InstalledApp
 import com.carlosrpg.cardeck.editor.AppCardForm
+import com.carlosrpg.cardeck.messages.MessagesInMotion
 import com.carlosrpg.cardeck.model.DeckConfig
 import com.carlosrpg.cardeck.model.DriverSide
 import com.carlosrpg.cardeck.model.Grid
@@ -190,9 +191,12 @@ internal fun DriversSide(config: DeckConfig, set: SetConfig) {
 
 @Composable
 private fun CarTab(config: DeckConfig, set: SetConfig) {
+    DriversSide(config, set)
     ToggleRow(stringResource(R.string.settings_start), config.startWithCar, filled = true) { set { copy(startWithCar = it) } }
     ToggleRow(stringResource(R.string.settings_home), config.answerHome, filled = true) { set { copy(answerHome = it) } }
     ToggleRow(stringResource(R.string.settings_cover), config.coverBars, filled = true) { set { copy(coverBars = it) } }
+    MessagesInMotion(LocalContext.current.deck.car, config.messagesInMotion) { set { copy(messagesInMotion = it) } }
+    How(stringResource(R.string.messages_in_motion_how))
     Title(R.string.trips_prices)
     How(stringResource(R.string.trips_prices_how))
     TripPriceLines(TripPrices(config.litrePrice, config.kwhPrice)) { set { copy(litrePrice = it.litre, kwhPrice = it.kwh) } }

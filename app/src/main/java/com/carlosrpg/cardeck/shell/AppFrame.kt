@@ -16,11 +16,16 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -56,6 +61,7 @@ import com.carlosrpg.cardeck.theme.Words
 import com.carlosrpg.cardeck.theme.press
 import com.carlosrpg.cardeck.window.AppReport
 import com.carlosrpg.cardeck.window.Outcome
+import kotlinx.coroutines.delay
 
 /** An app's own icon, [size] units wide. */
 @Composable
@@ -66,12 +72,15 @@ fun AppIcon(app: String, size: Int, modifier: Modifier = Modifier) {
     if (icon == null) Glyph(DeckIcon.APPS, modifier, size = size) else Image(icon, null, modifier.size(size.dp))
 }
 
-/** An app's own name; its package until the list is read. */
+/** An app's own name; null until the list is read. */
 @Composable
-fun appName(app: String): String {
+private fun knownName(app: String): String? {
     val all by LocalContext.current.deck.apps.installed.collectAsStateWithLifecycle()
-    return all.find { it.packageName == app }?.name ?: app
+    return all.find { it.packageName == app }?.name ?: app.takeIf { all.isNotEmpty() }
 }
+
+@Composable
+fun appName(app: String) = knownName(app) ?: stringResource(R.string.app_some)
 
 @Composable
 fun AppCard.title() = name ?: when (id) {
@@ -198,8 +207,8 @@ private fun Option(
     picture: @Composable () -> Unit, onClick: () -> Unit,
 ) {
     val colors = DeckTheme.window
-    val fill = if (selected) colors.route else Color(0x22888888)
-    CompositionLocalProvider(LocalContentColor provides if (selected) colors.onRoute else colors.text) {
+    val fill = if (selected) DeckTheme.colors.accent else Color(0x22888888)
+    CompositionLocalProvider(LocalContentColor provides if (selected) DeckTheme.colors.onAccent else colors.text) {
         Column(
             modifier.press(RoundedCornerShape(16.dp), fill, enabled, Role.RadioButton, selected, onClick)
                 .padding(4.dp),
@@ -230,6 +239,35 @@ private fun Notice(app: String?, text: String, buttons: @Composable () -> Unit) 
         }
     }
 }
+
+/** In the place of an app until its window is there. */
+@Composable
+internal fun OpeningCard(app: String, modifier: Modifier) = DeckCard(modifier.background(DeckTheme.colors.solid, DeckTheme.style.card)) {
+    var step by remember { mutableIntStateOf(0) }
+    // In steps: a smooth movement would draw all the time, while the app needs the graphics.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(STEP_MS)
+            step = (step + 1) % 3
+        }
+    }
+    val name = knownName(app)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val roomy = maxHeight >= 180.dp
+        Column(Modifier.fillMaxSize(), spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+            if (roomy) AppIcon(app, 72)
+            Words(
+                if (name == null) stringResource(R.string.app_opening_some) else stringResource(R.string.app_opening, name),
+                size = 22, align = TextAlign.Center,
+            )
+            Row(horizontalArrangement = spacedBy(10.dp)) {
+                repeat(3) { Box(Modifier.size(10.dp).alpha(if (it == step) 1f else .3f).background(DeckTheme.colors.accent, CircleShape)) }
+            }
+        }
+    }
+}
+
+private const val STEP_MS = 500L
 
 /** An app that was asked to come and is not in its place, and what can be done about it. */
 @Composable
@@ -277,6 +315,9 @@ internal fun Empty(service: DeckService, state: DeckState, card: AppCardId) = No
         BigButton(stringResource(R.string.app_card_apps), main = true) {
             service.controller.send(DeckEvent.ToggleSheet(Sheet.Switcher(card)))
         }
+    } else {
+        val name = state.config.appCard(card)?.title().orEmpty()
+        BigButton(stringResource(R.string.app_choose), main = true) { state.otherApp("", card, name).forEach(service.controller::send) }
     }
     // It has no header.
     if (state.zoom != null) BigButton(stringResource(R.string.back_to_layout)) { service.controller.send(DeckEvent.LeaveCentre) }

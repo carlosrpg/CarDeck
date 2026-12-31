@@ -20,11 +20,11 @@ sealed interface Hint {
 
 /**
  * The layout that is being changed, in both orientations; [grid] is the one on the screen. Nothing of it is in the configuration until
- * [save]. [slot]: the place of the dock it is for. [past]: what [undo] goes back to, the last one at the end.
- * [adding]: the cards to choose from are over it.
+ * [save]. [slot]: the place of the dock it is for; null: one of the user's own, which stays where it is. [past]: what [undo] goes back to,
+ * the last one at the end. [adding]: the cards to choose from are over it.
  */
 data class Editor(
-    val slot: Int, val newName: String, val grid: Grid, val drafts: Map<Grid, LayoutDraft>, val past: List<Past> = emptyList(),
+    val slot: Int?, val newName: String, val grid: Grid, val drafts: Map<Grid, LayoutDraft>, val past: List<Past> = emptyList(),
     val adding: Boolean = false, val hint: Hint? = null,
 ) {
     data class Past(val grid: Grid, val drafts: Map<Grid, LayoutDraft>)
@@ -76,15 +76,20 @@ data class Editor(
         )
     }
 
-    /** [config] with the layout in its place, shown. Refused when an orientation that was touched has no card left. */
+    /**
+     * [config] with the layout in its place, shown; without a [slot] the dock does not change. Refused when an orientation that was touched
+     * has no card left.
+     */
     fun save(config: DeckConfig): Edit<DeckConfig> {
         val drawn = drafts.values.map { it.cancelDrag() }.filter { it.isChanged }
         if (drawn.any { !it.cards.isValid(it.grid) } || drawn.isEmpty() && isNew) return Edit(config, Refusal.EMPTY_LAYOUT)
-        if (drawn.isEmpty()) return Edit(config.copy(selected = slot))
+        if (drawn.isEmpty()) return Edit(if (slot == null) config else config.copy(selected = slot))
         // The first makes the layout, if it is not the user's yet; the other goes into it.
-        val first = config.save(drawn.first(), slot, newName).value
-        val id = first.active[slot]
-        return Edit(drawn.drop(1).fold(first) { c, other -> c.save(other.copy(sourceId = id), slot, newName).value })
+        val place = slot ?: config.selected
+        val first = config.save(drawn.first(), place, newName).value
+        val id = first.active[place]
+        val saved = drawn.drop(1).fold(first) { c, other -> c.save(other.copy(sourceId = id), place, newName).value }
+        return Edit(if (slot == null) config.copy(layouts = saved.layouts) else saved)
     }
 
     /** The cards that [save] will leave out of the orientation that was never looked at. */
@@ -102,6 +107,12 @@ data class Editor(
                 Grid.entries.associateWith { config.edit(config.active[slot], it) ?: config.newLayout(it) }
             }
             return Editor(slot, newName, grid, drafts, adding = blank)
+        }
+
+        /** The user's own layout [id], in the dock or not; null: there is none. */
+        fun ofOwn(config: DeckConfig, id: String, grid: Grid): Editor? {
+            if (config.layouts.none { it.id == id }) return null
+            return Editor(null, "", grid, Grid.entries.associateWith { config.edit(id, it)!! })
         }
     }
 }

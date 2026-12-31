@@ -54,9 +54,9 @@ import com.carlosrpg.cardeck.window.CarSignals
 import com.carlosrpg.cardeck.window.DeckAccessibilityService
 import com.carlosrpg.cardeck.window.HideReason
 import com.carlosrpg.cardeck.window.RvcSignal
+import com.carlosrpg.cardeck.window.TitleBar
 import com.desaysv.ivi.vdb.event.id.rvc.VDEventRvc
 import java.io.File
-import com.carlosrpg.cardeck.window.TitleBar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -71,6 +71,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.yield
 
 /** What the whole process shares, wired by hand. */
 class DeckApp : Application() {
@@ -86,10 +87,20 @@ class DeckApp : Application() {
     lateinit var controller: DeckController private set
     val apps by lazy { Apps(this, scope) }
     val gps by lazy { GpsSpeed(this) }
-    lateinit var media: MediaRepository private set
+
+    /** First used on the main thread, where the vendor's client must be bound: by [cluster]. */
+    val media by lazy {
+        val source: CarMedia? = if (mock != null) MockCarMedia() else vendor { VdbusCarMedia.create(this).apply { bind() } }
+        MediaRepository(this, scope, source)
+    }
     val nav by lazy { NavFeed(this, scope) }
     val weather by lazy { WeatherRepository(this, scope, mock?.let { { simulatedForecast() } }) }
-    lateinit var cluster: ClusterControl private set
+    val cluster by lazy {
+        ClusterControl(
+            this, scope, if (mock != null) SimulatedCluster else vendor { CarCluster(this) },
+            ClusterFeeds(controller.state.map { it?.config }.stateIn(scope, SharingStarted.Eagerly, null), car, media.state, weather.state),
+        ).apply { start() }
+    }
     val updater by lazy { Updater(this, scope, car.watch(CarGroup.DRIVE)) }
 
     private val recorder by lazy {
@@ -133,25 +144,26 @@ class DeckApp : Application() {
         // On the main thread, or the vendor's proxy never connects.
         bus.init(this)
         val events = mock?.let { CarEventClient(MockCarEventTransport(it.events)) } ?: vendor { CarEventClient.create(this) }
-        val carMedia: CarMedia? = if (mock != null) MockCarMedia() else vendor { VdbusCarMedia.create(this).apply { bind() } }
-        media = MediaRepository(this, scope, carMedia)
         signals = CarSignals(bus, events)
         car = CarRepository(bus, scope, signals::gear, ::hideClimatePanel, gps = gps::kmh)
         controller = DeckController(ConfigStore(File(filesDir, "deck.json")), scope).apply { start(apps::packages) }
-        cluster = ClusterControl(
-            this, scope, if (mock != null) SimulatedCluster else vendor { CarCluster(this) },
-            ClusterFeeds(controller.state.map { it?.config }.stateIn(scope, SharingStarted.Eagerly, null), car, media.state, weather.state),
-        ).apply { start() }
-        apps.start { controller.send(DeckEvent.Installed(it)) }
-        alertsFeed?.let { scope.launch { it.watch() } }
+        scope.launch {
+            // What the deck can come up without waits, one after the other: Android ends a process that takes too long in here.
+            yield()
+            apps.start { controller.send(DeckEvent.Installed(it)) }
+            yield()
+            cluster
+            yield()
+            alertsFeed?.let { launch { it.watch() } }
+            // For as long as the process runs, which the accessibility service keeps alive also with the deck closed.
+            if (!samples) recorder.start()
+        }
         scope.launch { DeckAccessibilityService.running.collect { if (it != null) DeckService.startAgain(this@DeckApp) } }
         scope.launch {
             // Time for the system to bind the service itself: forcing it would cut off one that is just connecting.
             delay(BIND_GRACE_MS)
             DeckAccessibilityService.enable(this@DeckApp)
         }
-        // For as long as the process runs, which the accessibility service keeps alive also with the deck closed.
-        if (!samples) recorder.start()
     }
 
     /** Not while the deck is hidden. What became of an answer must be seen before it is sent again; any other line is soon too late. */

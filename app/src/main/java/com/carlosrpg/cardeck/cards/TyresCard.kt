@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.car.CarGroup
@@ -32,18 +34,20 @@ import com.carlosrpg.cardeck.theme.DeckCard
 import com.carlosrpg.cardeck.theme.DeckColors
 import com.carlosrpg.cardeck.theme.DeckIcon
 import com.carlosrpg.cardeck.theme.DeckTheme
+import com.carlosrpg.cardeck.theme.FittedWords
 import com.carlosrpg.cardeck.theme.Glyph
 import com.carlosrpg.cardeck.theme.Numeral
+import com.carlosrpg.cardeck.theme.TextSize
 
 private val WHEELS = listOf(R.string.tyre_front_left, R.string.tyre_front_right, R.string.tyre_rear_left, R.string.tyre_rear_right)
 
-/** The car from above, its front up, and the pressure beside each wheel. */
+/** The car from above, its front up, and the pressure beside each wheel. With no pressure at all, why. */
 @Composable
 internal fun TyresCard(actions: CardActions) = DeckCard(
     Modifier.fillMaxSize(), BuiltinCard.TYRES, stringResource(R.string.card_tyres), trailing = "psi",
 ) {
     val car = actions.car.shown(CarGroup.TYRES)
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
         val picture = minOf(maxHeight * (CAR.width / CAR.height), maxWidth * .4f)
         val size = minOf((maxWidth - picture).value / 2 * .55f, maxHeight.value * .3f, 80f).toInt()
         val low = car.tyreAlerts ?: List(4) { null }
@@ -55,6 +59,10 @@ internal fun TyresCard(actions: CardActions) = DeckCard(
             Side(listOf(1, 3), car.tyreKpa, low, size, side)
         }
     }
+    if (car.tyreKpa.orEmpty().all { it == null }) FittedWords(
+        stringResource(R.string.tyres_none), Modifier.fillMaxWidth(), TextSize.SMALL, maxLines = 4, color = DeckTheme.colors.muted,
+        align = TextAlign.Center,
+    )
 }
 
 @Composable

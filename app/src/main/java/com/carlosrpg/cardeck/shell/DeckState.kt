@@ -9,6 +9,7 @@ import com.carlosrpg.cardeck.model.CellRect
 import com.carlosrpg.cardeck.model.DeckConfig
 import com.carlosrpg.cardeck.model.Grid
 import com.carlosrpg.cardeck.model.Layout
+import com.carlosrpg.cardeck.settings.SettingsTab
 import com.carlosrpg.cardeck.settings.WelcomeStep
 
 /** [FAVOURITES]: the page of the apps, where a tap puts one among the favourites or takes it out. */
@@ -27,7 +28,7 @@ sealed interface Sheet {
     data object Voice : Sheet
 }
 
-/** A question over the settings, the form of an app card or the trips, until it is answered. */
+/** A question over the settings, the form of an app card, the trips or the notifications, until it is answered. */
 sealed interface Ask {
     /** [name]: as typed so far. */
     data class Rename(val layout: Layout, val name: String = layout.name.orEmpty()) : Ask {
@@ -41,6 +42,9 @@ sealed interface Ask {
     /** [id]: of the trip. */
     data class DeleteTrip(val id: String) : Ask
     data object ClearTrips : Ask
+
+    /** [keys]: those that were there when it was asked. One that comes meanwhile stays. */
+    data class ClearAlerts(val keys: Set<String>) : Ask
 }
 
 /** The app card [id] as it is being changed, or a new one (null), over the settings or the editor. [first]: as it was opened. */
@@ -114,7 +118,7 @@ data class DeckState(
     fun otherApp(app: String, card: AppCardId?, name: String): List<DeckEvent> = when {
         card == null -> listOf(DeckEvent.Open(Page.APPS, null))
         config.appCard(card)?.apps.orEmpty().any { it != app && canShow(card, it) } -> listOf(DeckEvent.ToggleSheet(Sheet.Switcher(card)))
-        else -> listOf(DeckEvent.Open(Page.SETTINGS, null), DeckEvent.OpenForm(card.id, name))
+        else -> listOf(DeckEvent.Open(Page.SETTINGS, SettingsTab.LAYOUTS.name), DeckEvent.OpenForm(card.id, name))
     }
 
     /** The question about video in motion is on the screen. */
@@ -194,6 +198,9 @@ sealed interface DeckEvent {
 
     /** Opens the editor on the layout in place [slot], or on a [blank] one for it. [newName]: of the layout that this makes. */
     data class EditLayout(val slot: Int, val newName: String, val blank: Boolean = false) : DeckEvent
+
+    /** Opens the editor on the user's own layout [id], which keeps its place in the dock, or none. */
+    data class EditOwn(val id: String) : DeckEvent
     data class Edit(val change: (Editor) -> Editor) : DeckEvent
 
     /** Saves, or lets the changes go, and then does what waits in [DeckState.leaving]. */
@@ -288,6 +295,9 @@ fun DeckState.on(event: DeckEvent): Step {
                 editor = Editor.of(config, slot, grid, event.newName, event.blank), form = null, leaving = null, sheet = null, ask = null,
             )
         }
+        is DeckEvent.EditOwn -> if (moving) this else {
+            Editor.ofOwn(config, event.id, grid)?.let { copy(editor = it, form = null, leaving = null, sheet = null, ask = null) } ?: this
+        }
         is DeckEvent.Edit -> copy(editor = editor?.let(event.change))
         DeckEvent.Stay -> copy(leaving = null)
         is DeckEvent.EndEdit -> {
@@ -298,7 +308,9 @@ fun DeckState.on(event: DeckEvent): Step {
             }
             // Back only closes the editor: the page it was opened on is under it.
             val next = leaving.takeIf { it != DeckEvent.Back }
-            val after = if (saved != null) layout.copy(config = saved.value) else copy(editor = null, form = null, leaving = null)
+            // One without a place in the dock may not be the layout on the screen: the list it was opened from shows it.
+            val after = if (saved != null && open.slot != null) layout.copy(config = saved.value)
+                else copy(config = saved?.value ?: config, editor = null, form = null, leaving = null)
             return if (next == null) Step(after) else after.copy(page = null, detail = null).on(next)
         }
         is DeckEvent.SaveAppCard -> {

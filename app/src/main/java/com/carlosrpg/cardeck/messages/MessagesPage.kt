@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.car.CarGroup
+import com.carlosrpg.cardeck.car.CarRepository
 import com.carlosrpg.cardeck.car.isMoving
 import com.carlosrpg.cardeck.car.shown
 import com.carlosrpg.cardeck.cards.Avatar
@@ -72,19 +73,20 @@ internal fun MessagesPage(actions: CardActions, open: String?) {
     // It is gone: or the first Back would do nothing that can be seen.
     if (open != null) LaunchedEffect(open) { actions.showMessages() }
     SheetFrame(stringResource(R.string.card_messages), Modifier.fillMaxSize(), actions::goBack) {
-        if (state.chats.isEmpty()) return@SheetFrame NoMessages(actions, state)
-        LazyColumn(Modifier.weight(1f), verticalArrangement = spacedBy(Space.gap)) {
+        if (state.chats.isEmpty()) Box(Modifier.weight(1f)) { NoMessages(actions, state) }
+        else LazyColumn(Modifier.weight(1f), verticalArrangement = spacedBy(Space.gap)) {
             items(state.newest, { it.id }) { Line(actions, state, it) }
         }
-        val parked = !isMoving(actions.car.shown(CarGroup.DRIVE))
-        ToggleRow(
-            stringResource(R.string.messages_in_motion), actions.messagesInMotion, filled = true,
-            // Only to show more takes a stop.
-            enabled = parked || actions.messagesInMotion,
-            onChange = actions::allowMessagesInMotion,
-        )
+        MessagesInMotion(actions.car, actions.messagesInMotion, actions::allowMessagesInMotion)
     }
 }
+
+/** Also in the settings. Only to show more takes a stop, and one that is proven. */
+@Composable
+internal fun MessagesInMotion(car: CarRepository, on: Boolean, onChange: (Boolean) -> Unit) = ToggleRow(
+    stringResource(R.string.messages_in_motion), on, filled = true,
+    enabled = on || !isMoving(car.shown(CarGroup.DRIVE)), onChange = onChange,
+)
 
 @Composable
 private fun Line(actions: CardActions, state: MessagesState, chat: Chat) = Row(

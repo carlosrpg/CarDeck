@@ -165,6 +165,8 @@ class LabActivity : ComponentActivity() {
     }
 
     private fun run(checks: List<Check>) {
-        if (Permissions.missing(this).isEmpty()) lab.run(checks) else startActivity(Intent(this, BackdropActivity::class.java))
+        // The deck, which keeps asking, may not be up.
+        Permissions.ask(this)
+        if (Permissions.missing().isEmpty()) lab.run(checks) else startActivity(Intent(this, BackdropActivity::class.java))
     }
 }

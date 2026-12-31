@@ -47,7 +47,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * never have a session. Commands go out only from a tap, through [send]. [car] is null when the vendor's bus could not be started.
  */
 class MediaRepository(private val context: Context, private val scope: CoroutineScope, private val car: CarMedia?) {
-    private val sessions = context.getSystemService(MediaSessionManager::class.java)
+    private val sessions by lazy { context.getSystemService(MediaSessionManager::class.java) }
     private val listener = ComponentName(context, DeckNotificationListener::class.java)
     private val main = Handler(Looper.getMainLooper())
     private val prefs by lazy { context.getSharedPreferences("media", Context.MODE_PRIVATE) }

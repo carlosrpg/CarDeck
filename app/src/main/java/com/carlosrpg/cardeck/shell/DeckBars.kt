@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -120,7 +121,8 @@ private fun Bell(service: DeckService, state: DeckState) {
         IconButton(DeckIcon.NOTIFICATIONS, label, main = open, size = 24, fill = if (open) DeckTheme.colors.accent else Color.Transparent) {
             service.controller.send(DeckEvent.Toggle(Page.NOTIFICATIONS))
         }
-        if (!open) Unread(unread, Modifier.align(Alignment.TopEnd))
+        // On the bell's shoulder: the strip has little space above it.
+        if (!open) Unread(unread, Modifier.align(Alignment.TopEnd).offset(2.dp, 6.dp))
     }
 }
 

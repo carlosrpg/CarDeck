@@ -76,6 +76,9 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
         missing = { Missing(service, state, it) },
         over = { app, bounds, report -> overApp(service, state, app, bounds, report, holdToEdit) },
         gone = { Gone(service, it) { service.retry() } },
+        opening = { OpeningCard(it, Modifier.fillMaxSize()) },
+        menu = (state.sheet as? Sheet.Switcher)?.let { menu -> state.spots.find { it.card == menu.card }?.app },
+        asks = state.warning,
         sheet = if (state.covered) { { Centre() } } else null,
         again = { DeckScene(service, state).scene() },
     )
@@ -207,7 +210,7 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
                 leave = service::leave,
             )
             Page.WELCOME -> WelcomePage(state, send)
-            Page.NOTIFICATIONS -> AlertsPage(this@DeckScene)
+            Page.NOTIFICATIONS -> AlertsPage(this@DeckScene, state.ask, send)
             Page.MESSAGES -> MessagesPage(this@DeckScene, state.detail)
             Page.TRIPS -> TripsPage(this@DeckScene, state.detail, state.ask, send)
             Page.CLUSTER -> ClusterPage(

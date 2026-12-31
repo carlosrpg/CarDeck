@@ -106,7 +106,7 @@ internal fun PageSamples(grid: Grid, start: Start) {
         Box(Modifier.horizontalScroll(rememberScrollState())) {
             Box(size) {
                 when (which) {
-                    Page.NOTIFICATIONS -> AlertsPage(actions)
+                    Page.NOTIFICATIONS -> AlertsPage(actions, ask) { if (it is DeckEvent.Question) ask = it.ask }
                     Page.MESSAGES -> MessagesPage(actions, open)
                     Page.TRIPS -> TripsPage(actions, open, ask) { if (it is DeckEvent.Question) ask = it.ask }
                     else -> ClusterPage(config, actions) { config = it(config) }

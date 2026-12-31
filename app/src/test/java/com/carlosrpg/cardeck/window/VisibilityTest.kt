@@ -58,6 +58,46 @@ class VisibilityTest {
     }
 
     @Test
+    fun `a screen that is unknown for a moment while the deck moves apps does not hide it`() {
+        val seen = LastSeen()
+        val map = screen(AppWindow("map", cell))
+        seen.look(map, moving = true, now = 1_000)
+        val during = seen.look(null, moving = true, now = 1_250)
+        assertThat(during).isEqualTo(map)
+        assertThat(reason(screen = during)).isNull()
+        // All else hides it at once as ever.
+        assertThat(reason(Gear.R, screen = during)).isEqualTo(HideReason.REVERSE)
+        assertThat(reason(camera = Camera.ON, screen = during)).isEqualTo(HideReason.CAMERA)
+        assertThat(reason(Gear.UNKNOWN, screen = during)).isEqualTo(HideReason.CAR_UNKNOWN)
+        assertThat(reason(screen = during, ownPage = true)).isEqualTo(HideReason.OWN_PAGE)
+        // It ends, and does not begin again before something is seen.
+        assertThat(seen.look(null, moving = true, now = 1_000 + LastSeen.GRACE_MS)).isNull()
+        assertThat(seen.look(null, moving = true, now = 1_250 + LastSeen.GRACE_MS)).isNull()
+        assertThat(seen.look(map, moving = true, now = 9_000)).isEqualTo(map)
+        assertThat(seen.look(null, moving = true, now = 9_250)).isEqualTo(map)
+    }
+
+    @Test
+    fun `an app that is seen while the deck moves apps hides it at once, also through a moment that is unknown`() {
+        val seen = LastSeen()
+        val moving = mapOf("map" to cell)
+        seen.look(screen(), moving = true, now = 0)
+        for (app in listOf("settings" to HideReason.OTHER_APP, PROJECTIONS.first() to HideReason.PROJECTION)) {
+            val now = seen.look(screen(AppWindow(app.first, all)), moving = true, now = 250)
+            assertThat(reason(screen = now, arranging = moving)).isEqualTo(app.second)
+            assertThat(reason(screen = seen.look(null, moving = true, now = 500), arranging = moving)).isEqualTo(app.second)
+        }
+    }
+
+    @Test
+    fun `an unknown screen hides the deck at once when it moves nothing, and a move that starts then does not bring it back`() {
+        val seen = LastSeen()
+        seen.look(screen(), moving = false, now = 0)
+        assertThat(seen.look(null, moving = false, now = 250)).isNull()
+        assertThat(seen.look(null, moving = true, now = 500)).isNull()
+    }
+
+    @Test
     fun `a placed app stays, in its place, with its dialogs`() {
         assertThat(reason(screen = screen(AppWindow("map", cell)))).isNull()
         assertThat(reason(screen = screen(AppWindow("other", PxRect(300, 200, 900, 600)), AppWindow("map", cell)))).isNull()

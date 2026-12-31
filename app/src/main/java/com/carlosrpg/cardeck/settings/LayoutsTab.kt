@@ -97,6 +97,9 @@ internal fun LayoutsTab(state: DeckState, send: (DeckEvent) -> Unit, set: SetCon
                 set { duplicate(layout.id, freeName(copyName, layouts.map { it.name })) }
             }
             if (mine) {
+                IconButton(DeckIcon.EDIT, stringResource(R.string.layout_edit_of, name), button) {
+                    if (state.moving) say(moving) else send(DeckEvent.EditOwn(layout.id))
+                }
                 IconButton(DeckIcon.RENAME, stringResource(R.string.layout_rename_of, name), button) { ask(Ask.Rename(layout)) }
                 IconButton(DeckIcon.DELETE, stringResource(R.string.layout_delete_of, name), button) { ask(Ask.Delete(layout)) }
             }
@@ -130,19 +133,19 @@ internal fun AskOver(ask: Ask, leaving: Boolean, set: SetConfig, send: (DeckEven
             }
             if (leaving && ask.isChanged) Sure(
                 stringResource(R.string.form_drop_title), stringResource(R.string.edit_leave_text), R.string.edit_discard,
-                R.string.edit_go_on, { send(DeckEvent.Stay) },
+                { send(DeckEvent.Stay) }, R.string.edit_go_on,
             ) { send(DeckEvent.DropForm) }
         }
         is Ask.Delete -> Sure(
             stringResource(R.string.layout_delete_title, ask.layout.title()), stringResource(R.string.layout_delete_text), R.string.delete,
-            R.string.cancel, close,
+            close,
         ) {
             set { delete(ask.layout.id) }
             close()
         }
         Ask.Restore -> Sure(
             stringResource(R.string.layouts_restore_title), stringResource(R.string.layouts_restore_text), R.string.restore,
-            R.string.cancel, close,
+            close,
         ) {
             set { restorePresets() }
             close()

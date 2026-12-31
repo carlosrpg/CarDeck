@@ -196,6 +196,8 @@ class ArrangementTest {
         val come = reports.withLate(listOf(map, AppWindow("video", bottom)), emptySet())!!
         assertThat(come[1].outcome).isEqualTo(Outcome.PLACED)
         assertThat(come.waited()).isEmpty()
+        // Not before it is known whose window it is.
+        assertThat(reports.withLate(listOf(map, AppWindow(null, bottom)), emptySet())).isNull()
         assertThat(come.withLate(listOf(map, AppWindow("video", bottom)), emptySet())).isNull()
     }
 }

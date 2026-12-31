@@ -103,7 +103,7 @@ internal fun AppsPage(service: DeckService, state: DeckState) {
             service.controller.send(DeckEvent.Toggle(if (starring) Page.APPS else Page.FAVOURITES))
         }
         if (query.isNotEmpty()) IconButton(DeckIcon.CLOSE, stringResource(R.string.search_clear)) { place.search("") }
-        TextLine(query, stringResource(R.string.search), Modifier.width(320.dp), DeckIcon.SEARCH, place::search)
+        TextLine(query, stringResource(R.string.search), Modifier.width(320.dp), DeckIcon.SEARCH, onChange = place::search)
     }) {
         if (starring) Words(stringResource(R.string.apps_favourites_how), color = DeckTheme.colors.muted)
         if (found.isEmpty() && all.isNotEmpty()) Words(stringResource(R.string.apps_none), size = 20, color = DeckTheme.colors.muted)
@@ -146,7 +146,8 @@ internal fun AppTile(
         spacedBy(8.dp), Alignment.CenterHorizontally,
     ) {
         Badged(badge, 6.dp) { if (app.icon == null) Glyph(DeckIcon.APPS, size = 88) else Image(app.icon, null, Modifier.size(88.dp)) }
-        Words(app.name, size = 17, bold = true, align = TextAlign.Center, maxLines = 2)
+        // A single word that is too long would go on in the next line in the middle of a syllable.
+        Words(app.name, size = 17, bold = true, align = TextAlign.Center, maxLines = if (' ' in app.name) 2 else 1)
     }
 }
 
@@ -186,7 +187,7 @@ internal fun OpenAppsPage(service: DeckService, state: DeckState) {
         }
     }
     val closing by service.closing.collectAsStateWithLifecycle()
-    SheetFrame(stringResource(R.string.open_layouts), Modifier.fillMaxSize(), { service.controller.send(DeckEvent.Back) }) {
+    SheetFrame(stringResource(R.string.rail_open), Modifier.fillMaxSize(), { service.controller.send(DeckEvent.Back) }) {
         Row(horizontalArrangement = spacedBy(14.dp)) {
             config.active.forEachIndexed { i, id ->
                 val layout = config.layout(id) ?: return@forEachIndexed

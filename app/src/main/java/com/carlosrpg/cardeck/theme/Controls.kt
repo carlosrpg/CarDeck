@@ -252,7 +252,7 @@ fun IconButton(
 }
 
 /**
- * A button of the rail. The [fixed] ones look different, and so does the one whose page is open. Its [text] is never cut.
+ * A button of the rail. The [fixed] ones look different. [on]: its page is open. Its [text] is never cut.
  * [onCard]: a button of a card, for a choice or something that is [on] or off. [alike]: the texts of its row, for letters of one size.
  * [picture], an app's own icon, takes the place of [icon]. [size]: of the letters, where they fit.
  */
@@ -264,7 +264,6 @@ fun RailButton(
 ) {
     val colors = DeckTheme.colors
     val (fill, ink) = when {
-        on && fixed -> colors.text to colors.background
         on -> colors.accent to colors.onAccent
         else -> (if (fixed) colors.solid else if (onCard) colors.button else colors.card) to colors.text
     }
@@ -281,10 +280,10 @@ fun RailButton(
                 low -> 25
                 onCard -> 30
                 // The rail's eight: 121 high on a portrait screen, 84 on a landscape one.
-                maxHeight < 100.dp -> 32
+                maxHeight < 100.dp -> 28
                 else -> 44
             }
-            val gap = if (low) 2.dp else 6.dp
+            val gap = if (side <= 28) 2.dp else 6.dp
             // Not from edge to edge.
             val width = with(LocalDensity.current) { (maxWidth - if (onCard) 8.dp else 16.dp).roundToPx() }
             val height = with(LocalDensity.current) { (maxHeight - side.dp - gap).roundToPx() }
@@ -654,7 +653,9 @@ fun AppHeader(
 
 /** One line of text to type in. */
 @Composable
-fun TextLine(text: String, label: String, modifier: Modifier = Modifier, icon: DeckIcon? = null, onChange: (String) -> Unit) {
+fun TextLine(
+    text: String, label: String, modifier: Modifier = Modifier, icon: DeckIcon? = null, hint: String = label, onChange: (String) -> Unit,
+) {
     val colors = DeckTheme.colors
     val shape = DeckTheme.style.tile
     BasicTextField(
@@ -669,7 +670,11 @@ fun TextLine(text: String, label: String, modifier: Modifier = Modifier, icon: D
             icon?.let { Glyph(it, color = colors.muted) }
             Box(Modifier.weight(1f)) {
                 // Always there for a screen reader, which reads it with the typed text.
-                Words(label, Modifier.drawWithContent { if (text.isEmpty()) drawContent() }, 20, color = colors.muted, maxLines = 1)
+                Words(
+                    hint,
+                    Modifier.clearAndSetSemantics { contentDescription = label }.drawWithContent { if (text.isEmpty()) drawContent() }, 20,
+                    color = colors.muted, maxLines = 1,
+                )
                 field()
             }
         }

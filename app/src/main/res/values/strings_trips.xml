@@ -7,6 +7,7 @@
     <string name="trips_prices_how">With what you pay, each new trip shows what it cost. Fill in both: a trip that used both only has a cost with the two prices.</string>
     <string name="trips_price_litre">Price of a litre (R$)</string>
     <string name="trips_price_kwh">Price of a kWh (R$)</string>
+    <string name="trips_price_example">Example: %1$s</string>
     <string name="trips_price_wrong">Not a price. It is not saved.</string>
     <string name="trips_no_price">No cost: a price was missing when the trip ended. The prices are in Settings, In the car.</string>
     <!-- In place of "Electricity" when the battery ended fuller than it began. -->

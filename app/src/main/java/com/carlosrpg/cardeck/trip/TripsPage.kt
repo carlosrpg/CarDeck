@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,12 +39,14 @@ import com.carlosrpg.cardeck.cards.oneDecimal
 import com.carlosrpg.cardeck.cards.orNone
 import com.carlosrpg.cardeck.cards.spanText
 import com.carlosrpg.cardeck.cards.timeText
+import com.carlosrpg.cardeck.editor.Sure
+import com.carlosrpg.cardeck.settings.SettingsTab
 import com.carlosrpg.cardeck.shell.Ask
 import com.carlosrpg.cardeck.shell.DeckEvent
+import com.carlosrpg.cardeck.shell.Page
 import com.carlosrpg.cardeck.theme.BigButton
 import com.carlosrpg.cardeck.theme.DeckIcon
 import com.carlosrpg.cardeck.theme.DeckTheme
-import com.carlosrpg.cardeck.theme.DialogFrame
 import com.carlosrpg.cardeck.theme.FittedWords
 import com.carlosrpg.cardeck.theme.IconButton
 import com.carlosrpg.cardeck.theme.ListRow
@@ -67,6 +67,9 @@ import java.util.Currency
 import java.util.Locale
 import kotlin.math.abs
 
+/** Kept while the deck runs. */
+private var period by mutableStateOf(Period.WEEK)
+
 private val PERIODS = listOf(R.string.weather_today, R.string.trips_week, R.string.trips_month, R.string.trips_all)
 
 /** The totals of a day, a week or a month over its trips, and what the car itself counts; or the one trip whose id is [open]. */
@@ -76,7 +79,6 @@ internal fun TripsPage(actions: CardActions, open: String?, ask: Ask?, send: (De
     state.newest.find { it.id == open }?.let { return Detail(actions, it, it === state.current, ask, send) }
     // It is gone: or the first Back would do nothing that can be seen.
     if (open != null) LaunchedEffect(open) { actions.showTrips() }
-    var period by remember { mutableStateOf(Period.WEEK) }
     val zone = ZoneId.systemDefault()
     val today = now().toLocalDate()
     Box(Modifier.fillMaxSize()) {
@@ -105,7 +107,10 @@ internal fun TripsPage(actions: CardActions, open: String?, ask: Ask?, send: (De
                 item { FromTheCar(actions) }
             }
         }
-        if (ask == Ask.ClearTrips) Sure(R.string.trips_clear_title, R.string.trips_clear_text, R.string.trips_clear, send) {
+        if (ask == Ask.ClearTrips) Sure(
+            stringResource(R.string.trips_clear_title), stringResource(R.string.trips_clear_text), R.string.trips_clear,
+            { send(DeckEvent.Question(null)) },
+        ) {
             actions.trips.clear()
             send(DeckEvent.Question(null))
         }
@@ -227,8 +232,13 @@ private fun FromTheCar(actions: CardActions) = Column(verticalArrangement = spac
 
 @Composable
 private fun Detail(actions: CardActions, trip: Trip, now: Boolean, ask: Ask?, send: (DeckEvent) -> Unit) = Box(Modifier.fillMaxSize()) {
-    DetailSheet(actions, trip, now) { send(DeckEvent.Question(Ask.DeleteTrip(trip.id))) }
-    if (ask == Ask.DeleteTrip(trip.id)) Sure(R.string.trips_delete_title, R.string.trips_delete_text, R.string.trips_delete, send) {
+    DetailSheet(actions, trip, now, { send(DeckEvent.Open(Page.SETTINGS, SettingsTab.CAR.name)) }) {
+        send(DeckEvent.Question(Ask.DeleteTrip(trip.id)))
+    }
+    if (ask == Ask.DeleteTrip(trip.id)) Sure(
+        stringResource(R.string.trips_delete_title), stringResource(R.string.trips_delete_text), R.string.trips_delete,
+        { send(DeckEvent.Question(null)) },
+    ) {
         actions.trips.delete(trip.id)
         // The list; the question goes with the page of the trip.
         actions.showTrips()
@@ -236,15 +246,7 @@ private fun Detail(actions: CardActions, trip: Trip, now: Boolean, ask: Ask?, se
 }
 
 @Composable
-private fun Sure(title: Int, text: Int, yes: Int, send: (DeckEvent) -> Unit, onYes: () -> Unit) =
-    DialogFrame(stringResource(title), stringResource(text), actions = {
-        val button = Modifier.weight(1f).fillMaxHeight()
-        BigButton(stringResource(R.string.cancel), button, main = true) { send(DeckEvent.Question(null)) }
-        BigButton(stringResource(yes), button, onClick = onYes)
-    })
-
-@Composable
-private fun DetailSheet(actions: CardActions, trip: Trip, now: Boolean, onDelete: () -> Unit) = SheetFrame(
+private fun DetailSheet(actions: CardActions, trip: Trip, now: Boolean, onPrices: () -> Unit, onDelete: () -> Unit) = SheetFrame(
     trip.way(), Modifier.fillMaxSize(), { actions.showTrips() }, stringResource(R.string.trips_back),
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), spacedBy(Space.gap)) {
@@ -266,6 +268,7 @@ private fun DetailSheet(actions: CardActions, trip: Trip, now: Boolean, onDelete
         // What was used is known, so only a price can have been missing.
         if (!now && trip.cost == null && trip.litres != null && trip.kwh != null) {
             Words(stringResource(R.string.trips_no_price), color = DeckTheme.colors.muted)
+            BigButton(stringResource(R.string.trips_enter_prices), Modifier.fillMaxWidth(), onClick = onPrices)
         }
         // Not beside the title, which can be two long names. The one under way is not in the list yet.
         if (!now) BigButton(stringResource(R.string.trips_delete), Modifier.fillMaxWidth(), onClick = onDelete)
