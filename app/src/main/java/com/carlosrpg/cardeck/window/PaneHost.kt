@@ -11,13 +11,14 @@ import android.view.View
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.AbstractComposeView
 import androidx.compose.ui.platform.LocalDensity
@@ -102,7 +103,8 @@ class PaneHost<T>(private val owner: T, private val onBack: () -> Unit, private 
         if (bounds.width <= 0 || bounds.height <= 0) return remove(id)
         val drawn: @Composable () -> Unit = {
             CompositionLocalProvider(LocalDensity provides Density(unit, 1f), LocalLifecycleOwner provides onScreen) {
-                val size = if (reach == null) Modifier.fillMaxSize() else Modifier.size((bounds.width / unit).dp, (bounds.height / unit).dp)
+                // As large as [bounds] also while the window is larger ([reach]): the root layout would fill it without wrapContentSize.
+                val size = Modifier.wrapContentSize(AbsoluteAlignment.TopLeft).size((bounds.width / unit).dp, (bounds.height / unit).dp)
                 Box(size, propagateMinConstraints = true) { content() }
             }
         }

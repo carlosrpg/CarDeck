@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -59,7 +60,8 @@ fun Wallpaper(modifier: Modifier = Modifier, screen: IntSize? = null, at: IntOff
             LocalDensity.current.density,
         )
         val picture by produceState<Picture?>(null, look) { value = Picture.of(look) }
-        Spacer(Modifier.fillMaxSize().drawBehind {
+        // The picture is of the whole screen, and a pane's window can be larger than the pane.
+        Spacer(Modifier.fillMaxSize().clipToBounds().drawBehind {
             val last = picture?.takeIf { it.look.size == look.size } ?: Picture.last(look.size)
                 ?: return@drawBehind drawRect(look.colors.background)
             drawImage(last.image, Offset(-at.x.toFloat(), -at.y.toFloat()))

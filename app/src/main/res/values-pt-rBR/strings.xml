@@ -293,7 +293,7 @@
     <string name="climate_fan">Vento %1$d</string>
     <string name="climate_auto">Auto</string>
     <string name="climate_sync">Sinc.</string>
-    <string name="climate_defrost">Desemb.</string>
+    <string name="climate_defrost">Vidro</string>
     <string name="climate_recirculation">Recirc.</string>
     <string name="assist_brake">Frenagem</string>
     <string name="assist_collision">Colisão</string>
