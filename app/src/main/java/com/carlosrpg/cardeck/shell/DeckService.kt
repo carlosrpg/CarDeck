@@ -258,7 +258,9 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             } }
         lifecycleScope.launch {
             // The dock offers the apps that are open outside the layouts until they end.
-            combine(controller.state, _state) { deck, s -> if (s.wanted && s.hidden == null) deck?.run { outside - setOfNotNull(centre) } else null }
+            combine(controller.state, _state) { deck, s ->
+                deck.takeIf { s.wanted && s.hidden == null }?.run { outside - setOfNotNull(centre) }
+            }
                 .distinctUntilChanged().collectLatest { apps ->
                     while (!apps.isNullOrEmpty()) {
                         delay(GONE_MS)
@@ -698,7 +700,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         val cells = (beneath ?: scene)?.apps.orEmpty().entries.associate { (app, cell) -> app.substringBefore('/') to frame.window(cell) }
         val reason = if (missing) HideReason.SCREEN_UNKNOWN else hideReason(
             deck.signals.gear(), deck.signals.camera(), known,
-            known?.apps.orEmpty().cutShort(past.apps, cells.values, frame.usable) + waited + engine.placed.value,
+            known?.apps.orEmpty().cutShort(cells, past.whole, frame.usable) + waited + engine.placed.value,
             engine.arranging.value,
             ownPage.value || question.isInFront(screen?.apps.orEmpty(), now),
         )
@@ -954,7 +956,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         private const val FULL_SCREEN_MS = 5_000L
         private const val COVERED_MS = 1_000L
         private const val ENDED_MS = 2_500L
-        private const val GONE_MS = 5_000L
+        private const val GONE_MS = 30_000L
         /** Said right after the start, when the driver may not be looking yet. */
         private const val LOST_CONFIG_MS = 15_000L
         private const val ACTION_HOME = "com.desaysv.systemui.ACTION_CLICK_HOME_MENU_KEY"

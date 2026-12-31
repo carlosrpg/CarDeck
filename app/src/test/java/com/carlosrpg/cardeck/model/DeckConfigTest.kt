@@ -14,6 +14,13 @@ class DeckConfigTest {
         save(change(edit(source, Grid.PORTRAIT)!!), slot, name).value
 
     @Test
+    fun `the next and the previous layout go around`() {
+        assertThat(config.slotAfter(1)).isEqualTo(1)
+        assertThat(config.slotAfter(-1)).isEqualTo(2)
+        assertThat(config.copy(selected = 2).slotAfter(1)).isEqualTo(0)
+    }
+
+    @Test
     fun `assigning a layout that is already active swaps the two`() {
         assertThat(config.assign(0, "cinema").active).containsExactly("cinema", "navegar", "painel").inOrder()
         assertThat(config.assign(0, "painel").active).containsExactly("painel", "navegar", "duo").inOrder()

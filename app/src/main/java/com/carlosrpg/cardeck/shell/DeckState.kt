@@ -109,7 +109,8 @@ data class DeckState(
 
     /** The open apps that no active layout shows. The dock's arrows come to them after the layouts. */
     val outside: List<String> by lazy {
-        val inLayouts = if (loose.isEmpty()) emptySet() else config.active.mapNotNull(config::layout).flatMap(::spotsOf).map { it.app }.toSet()
+        if (loose.isEmpty()) return@lazy emptyList()
+        val inLayouts = config.active.mapNotNull(config::layout).flatMap(::spotsOf).map { it.app }.toSet()
         loose.filter { it == centre || it in installed && it !in inLayouts }
     }
 
@@ -301,7 +302,7 @@ fun DeckState.on(event: DeckEvent): Step {
         DeckEvent.PanesGone -> copy(sheet = sheet.takeUnless { it == Sheet.Voice })
         is DeckEvent.OpenApp -> layout.copy(
             centre = event.app, closed = closed - event.app,
-            loose = if (event.app in loose) loose else (loose + event.app).takeLast(MOST_LOOSE),
+            loose = (loose - event.app + event.app).takeLast(MOST_LOOSE),
         )
         is DeckEvent.AskFullScreen -> copy(fullScreen = event.app)
         is DeckEvent.Choose -> if (!canShow(event.card, event.app)) this else {

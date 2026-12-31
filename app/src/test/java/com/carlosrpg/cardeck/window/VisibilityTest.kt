@@ -131,13 +131,22 @@ class VisibilityTest {
 
     @Test
     fun `an app of the deck whose placing was cut short does not hide it, one over the whole screen and any other app do`() {
-        fun late(vararg w: AppWindow) = reason(screen = screen(*w), placed = w.toList().cutShort(setOf("map", "video"), listOf(cell, below), all))
-        assertThat(late(AppWindow("map", cell), AppWindow("video", below))).isNull()
+        val cells = mapOf("map" to cell, "video" to below)
+        fun late(vararg w: AppWindow) = reason(screen = screen(*w), placed = w.toList().cutShort(cells, setOf("video"), all))
+        assertThat(late(AppWindow("map", cell))).isNull()
         assertThat(late(AppWindow(null, below))).isNull()
         assertThat(late(AppWindow("map", PxRect(812, 192, 1418, 631)))).isNull()
         assertThat(late(AppWindow("map", all))).isEqualTo(HideReason.OTHER_APP)
         assertThat(late(AppWindow(null, all))).isEqualTo(HideReason.OTHER_APP)
+        // Also in a window smaller than the screen: another layout's app, one opened over the whole screen, a phone's projection.
+        val short = all.copy(bottom = all.bottom - 60)
         assertThat(late(AppWindow("phone", cell))).isEqualTo(HideReason.OTHER_APP)
+        assertThat(late(AppWindow("video", short))).isEqualTo(HideReason.OTHER_APP)
+        PROJECTIONS.forEach {
+            val phone = AppWindow(it, short)
+            val placed = listOf(phone).cutShort(mapOf(it to cell), emptySet(), all)
+            assertThat(reason(screen = screen(phone), placed = placed)).isEqualTo(HideReason.PROJECTION)
+        }
     }
 
     @Test

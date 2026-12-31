@@ -391,13 +391,18 @@ fun Stepper(
     }
 }
 
-/** The switch of the dock: arrows, each off when nothing comes on its side, the name, and a dot for each of [count]. [onName]: a tap on the name. */
+/**
+ * The switch of the dock: arrows, each off when nothing comes on its side, the name, and a dot for each of [count]. [onName]: a tap on
+ * the name.
+ */
 @Composable
 fun Pager(name: String, count: Int, selected: Int, modifier: Modifier = Modifier, onName: () -> Unit, onTurn: (Int) -> Unit) {
     val colors = DeckTheme.colors
     Row(modifier.size(244.dp, 72.dp).background(colors.button, DeckTheme.style.button), verticalAlignment = Alignment.CenterVertically) {
         val end = Modifier.width(58.dp).fillMaxHeight()
-        IconButton(DeckIcon.CHEVRON_LEFT, stringResource(R.string.previous_layout), end, enabled = selected > 0, fill = Color.Transparent) { onTurn(-1) }
+        IconButton(DeckIcon.CHEVRON_LEFT, stringResource(R.string.dock_previous), end, enabled = selected > 0, fill = Color.Transparent) {
+            onTurn(-1)
+        }
         Column(
             Modifier.weight(1f).fillMaxHeight().press(DeckTheme.style.button, Color.Transparent, onClick = onName),
             spacedBy(8.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
@@ -411,7 +416,10 @@ fun Pager(name: String, count: Int, selected: Int, modifier: Modifier = Modifier
                 }
             }
         }
-        IconButton(DeckIcon.CHEVRON_RIGHT, stringResource(R.string.next_layout), end, enabled = selected < count - 1, fill = Color.Transparent) { onTurn(1) }
+        val more = selected < count - 1
+        IconButton(DeckIcon.CHEVRON_RIGHT, stringResource(R.string.dock_next), end, enabled = more, fill = Color.Transparent) {
+            onTurn(1)
+        }
     }
 }
 

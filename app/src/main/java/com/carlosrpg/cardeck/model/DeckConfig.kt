@@ -63,6 +63,9 @@ data class DeckConfig(
 
     // Active layouts
 
+    /** The place of the next layout, for [by] 1, or of the previous one, for -1; goes around. */
+    fun slotAfter(by: Int) = (selected + by).mod(active.size)
+
     /** Puts a layout in one of the three places; if it is already in another, the two change places. */
     fun assign(slot: Int, id: String) = if (layout(id) == null) this else copy(active = active.withSwap(slot, id))
 

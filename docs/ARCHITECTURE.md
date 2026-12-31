@@ -215,7 +215,8 @@ An app whose only task is on another display, the instrument cluster, is neither
 card says so (known only with the two recommended permissions).
 
 A screen of another package that comes up inside an app's cell (a sign-in, a permission prompt) counts as that app's. A full-screen one
-hides the deck, which returns when it closes. When steps are cut short (another layout, the camera), the app may still come up late: the
+hides the deck, which returns when it closes. An app of the layout whose step was cut short by a page counts as
+placed wherever its window is, unless it may be over the whole screen. When steps are cut short (another layout, the camera), the app may still come up late: the
 backdrop covers it (`Leftovers`, at most five times in a row), but never an app that the deck did not open. The same for an app that was
 given up for taking too long. The apps are asked again only when their places
 changed or the deck was hidden. A scene belongs to one grid: when the screen turns it is built again,
@@ -326,8 +327,8 @@ updater looks while the deck can be seen.
   it over the cards as a sheet for a moment, with all eight buttons. The eye stays where it is, and no hide rule depends on the rail.
 - **Restoring the presets** puts the three first layouts back in the dock and the two first app cards as they were; the user's own stay.
   An app card can be deleted only when no layout has it, and the two first ones never.
-- Three active layouts, changed with the dock's arrows. After them come the apps that are open outside the layouts; an arrow with nothing
-  more on its side is off. Any number of saved layouts. The user can edit, create, duplicate,
+- Three active layouts, changed with the dock's arrows. After them come the apps that are open outside the layouts, the
+  newest five; an arrow with nothing more on its side is off. A spoken "next layout" goes around the layouts only. Any number of saved layouts. The user can edit, create, duplicate,
   rename and delete their own; editing a preset saves a copy.
 - Rail: Apps, Abertos, the five that the user picks, Ajustes. Defaults: Cluster, Arquivos,
   Android Auto, CarPlay, Mensagens. Others offered: drive/battery mode, regeneration, auto hold, recirculation, A/C, voice,
@@ -407,7 +408,8 @@ updater looks while the deck can be seen.
 - **Video in motion**: an app marked as video, shown in a card or in the centre area while speed > 0, brings a warning: audio only
   (a pane covers the video), or continue; "do not show again, at my own risk" starts unticked and can be undone in the settings. Unknown
   speed counts as moving: a stop is only proven by 0 on the car's display or by the gear in P, so standing in D counts as moving. The
-  answer lasts until the car stops, or until "show the video" on the cover asks again. The mark belongs to the app, not to the card (YouTube and Netflix at first; the user can mark others).
+  answer lasts until the car stops, or until "show the video" on the cover asks again (it shows it at once when the question is off).
+  The mark belongs to the app, not to the card (YouTube and Netflix at first; the user can mark others).
   An app that opens over the whole screen while the car moves asks the same first, with "do not open" for an answer: its picture cannot be
   covered there. **While the deck is hidden it cannot warn or cover anything**: a video that was put over the whole screen at a stop plays
   on when the car moves.

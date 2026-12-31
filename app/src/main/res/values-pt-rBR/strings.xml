@@ -81,8 +81,8 @@
     <string name="unavailable">Indisponível</string>
     <string name="less">Diminuir %1$s</string>
     <string name="more">Aumentar %1$s</string>
-    <string name="previous_layout">Layout anterior</string>
-    <string name="next_layout">Próximo layout</string>
+    <string name="dock_previous">Anterior</string>
+    <string name="dock_next">Próximo</string>
     <string name="skin_aurora">Aurora</string>
     <string name="skin_chrono">Cronógrafo</string>
     <string name="skin_horizon">Horizonte</string>

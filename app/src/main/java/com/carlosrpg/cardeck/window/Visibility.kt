@@ -43,13 +43,14 @@ fun hideReason(
 }
 
 /**
- * The windows of the deck's own [apps] that it does not know in their places, because it was stopped from waiting for them: a page that
- * opens, or another layout, while the apps are being placed does that. Only the deck gives them a window that does not fill [usable].
- * [cells]: the places of the layout, for a window whose owner is not told yet.
+ * The windows of the layout's own apps that the deck does not know in their places, because it was stopped from waiting for them: a page
+ * that opens while the apps are being placed does that. [cells]: where the layout has each app; also for a window whose owner is not told
+ * yet. Never one that may be over the whole screen, however large its window is: those in [whole], and the projections.
  */
-fun List<AppWindow>.cutShort(apps: Set<String>, cells: Collection<PxRect>, usable: PxRect): Map<String, PxRect> =
-    filter { w -> if (w.packageName == null) cells.any(w.bounds::near) else w.packageName in apps && !w.bounds.holds(usable) }
-        .associate { (it.packageName ?: "") to it.bounds }
+fun List<AppWindow>.cutShort(cells: Map<String, PxRect>, whole: Set<String>, usable: PxRect): Map<String, PxRect> = filter { w ->
+    if (w.packageName == null) cells.values.any(w.bounds::near)
+    else w.packageName in cells.keys - whole - PROJECTIONS && !w.bounds.holds(usable)
+}.associate { (it.packageName ?: "") to it.bounds }
 
 /**
  * The screen for [hideReason]. While the deck itself moves apps Android may tell nothing for a moment, and then the last thing seen still
