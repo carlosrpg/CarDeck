@@ -25,6 +25,7 @@ import androidx.savedstate.SavedStateRegistryOwner
 import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.car.CarGroup
 import com.carlosrpg.cardeck.car.Verdict
+import com.carlosrpg.cardeck.car.isMoving
 import com.carlosrpg.cardeck.model.CellRect
 import com.carlosrpg.cardeck.model.DeckConfig
 import com.carlosrpg.cardeck.model.Grid
@@ -166,10 +167,15 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
     /** The places of the apps that are still on their way, for what the backdrop says there. */
     val cells: StateFlow<Map<String, PxRect>> = _cells.asStateFlow()
 
+    val appsPlace = AppsPlace()
+
     private val _message = MutableStateFlow<String?>(null)
     /** One line for the driver, for a moment, in the status strip: a toast would be under the panes. */
     val message: StateFlow<String?> = _message.asStateFlow()
     private var talking: Job? = null
+
+    /** Said again after whatever is said over it. */
+    private var standing: String? = null
 
     /** Replaces what the Home button does, for the diagnostics. */
     var onHome: (() -> Unit)? = null
@@ -237,10 +243,17 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         }
         lifecycleScope.launch {
             controller.ready()
-            if (!controller.lostConfig) return@launch
-            _state.first { it.wanted && it.hidden == null }
+            // The file is whole again by the next start: until the driver has been told, this remembers it.
+            if (controller.lostConfig) store.edit().putBoolean("lost", true).apply()
             controller.lostConfig = false
-            say(getString(R.string.config_lost), LOST_CONFIG_MS)
+            if (!store.getBoolean("lost", false)) return@launch
+            _state.first { it.wanted && it.hidden == null }
+            standing = getString(R.string.config_lost)
+            if (talking?.isActive != true) _message.value = standing
+            delay(LOST_CONFIG_MS)
+            if (_message.value == standing) _message.value = null
+            standing = null
+            store.edit().remove("lost").apply()
         }
         // At once when the gear or the camera changes, too.
         lifecycleScope.launch { deck.signals.raw.collect { check() } }
@@ -399,6 +412,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
                     return@launch say(getString(R.string.cannot_open, name))
                 }
                 leftovers.clear()
+                past = past.copy(apps = past.apps + app, whole = past.whole + app)
                 withTimeoutOrNull(FULL_SCREEN_MS) { _state.first { it.hidden != null } }
                 controller.send(DeckEvent.Home)
             } finally {
@@ -445,12 +459,12 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         return (engine.running() ?: (engine.placed.value.keys - state.closed).toList()).filter { it in state.installed }
     }
 
-    fun say(text: String, ms: Long = MESSAGE_MS) {
+    fun say(text: String) {
         _message.value = text
         talking?.cancel()
         talking = lifecycleScope.launch {
-            delay(ms)
-            _message.value = null
+            delay(MESSAGE_MS)
+            _message.value = standing
         }
     }
 
@@ -603,7 +617,9 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             _arranged.value = reports
             val (there, absent) = reports.partition { it.bounds != null }
             fun List<AppReport>.packages() = map { it.app.substringBefore('/') }.toSet()
-            past = past.copy(whole = past.whole - there.packages() + absent.packages())
+            // Not those that nobody has opened, or that are on the cluster.
+            val opened = absent.filter { it.outcome != Outcome.NOT_INSTALLED && it.outcome != Outcome.ON_CLUSTER }
+            past = past.copy(whole = past.whole - there.packages() + opened.packages())
             draw()
             fitting = lifecycleScope.launch {
                 for (wait in FIT_MS) {
@@ -633,7 +649,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         add("rail", frame.rail, content = now.rail)
         // Over the car's bars it would also lie over the keyboard. Kept, or the panes would change and a sheet lose its text field.
         add("dock", frame.dock, frame.cover, off = keyboard, content = now.dock)
-        now.panes.forEach { (id, cell) -> add(id, frame.cell(cell)) { now.pane(id) } }
+        now.panes.forEach { (id, cell) -> add(id, frame.cell(cell)) { OnWallpaper { now.pane(id) } } }
         absent.forEach { add("missing ${it.app}", frame.cell(now.apps.getValue(it.app))) { now.missing(it) } }
         _cells.value = now.apps.filterKeys { app -> done?.none { it.app == app } != false }.mapValues { frame.cell(it.value) }
         val over = now.apps.flatMap { (app, cell) ->
@@ -646,7 +662,8 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         }
         // A header is partly above its window. As a gap that place would get a pane of its own, which could lie over the header.
         val gaps = frame.fillers(holes, bodies.values + over.filter { it.touchable }.map { it.bounds })
-        gaps.forEachIndexed { i, r -> if (scene != null) panes.block("gap $i", r) }
+        // With the wallpaper: Android draws a shadow around an app's window, a grey edge on the light skins.
+        gaps.forEachIndexed { i, r -> if (scene != null) panes.show("gap $i", r, unit, content = dressed(r) { OnWallpaper {} }) }
         if (scene == null) return
         over.forEach {
             if (scene != null) panes.show(it.id, it.bounds, unit, touchable = it.touchable, content = dressed(it.bounds, it.content))

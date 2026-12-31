@@ -20,10 +20,21 @@ import com.carlosrpg.cardeck.car.CarRepository
 import com.carlosrpg.cardeck.car.GpsSpeed
 import com.carlosrpg.cardeck.car.MockCar
 import com.carlosrpg.cardeck.media.MediaRepository
+import com.carlosrpg.cardeck.messages.Messages
 import com.carlosrpg.cardeck.model.ConfigStore
 import com.carlosrpg.cardeck.nav.NavFeed
+import com.carlosrpg.cardeck.notifications.Alerts
+import com.carlosrpg.cardeck.notifications.AlertsState
+import com.carlosrpg.cardeck.shell.lab.DICTATED
 import com.carlosrpg.cardeck.shell.lab.Lab
+import com.carlosrpg.cardeck.shell.lab.sampleAlerts
+import com.carlosrpg.cardeck.shell.lab.sampleMessages
+import com.carlosrpg.cardeck.shell.lab.sampleTrips
+import com.carlosrpg.cardeck.shell.lab.sampleVoice
 import com.carlosrpg.cardeck.shell.lab.simulatedForecast
+import com.carlosrpg.cardeck.trip.Trips
+import com.carlosrpg.cardeck.trip.TripsState
+import com.carlosrpg.cardeck.voice.Voice
 import com.carlosrpg.cardeck.weather.WeatherRepository
 import com.carlosrpg.cardeck.window.CarSignals
 import com.carlosrpg.cardeck.window.DeckAccessibilityService
@@ -55,6 +66,12 @@ class DeckApp : Application() {
     lateinit var media: MediaRepository private set
     val nav by lazy { NavFeed(this, scope) }
     val weather by lazy { WeatherRepository(this, scope, mock?.let { { simulatedForecast() } }) }
+
+    // Only their interface exists: outside the simulation they are empty, and say that this version cannot do it yet.
+    val alerts by lazy { Alerts(if (mock != null) sampleAlerts() else AlertsState()) }
+    val messages by lazy { if (mock != null) Messages(scope, sampleMessages(), DICTATED) else Messages(scope) }
+    val trips by lazy { Trips(if (mock != null) sampleTrips() else TripsState()) }
+    val voice by lazy { Voice(scope, mock?.let { sampleVoice }) }
 
     /** Given over adb, with no callback to the app. */
     val notificationAccess: StateFlow<Boolean> by lazy {

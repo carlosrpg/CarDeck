@@ -1,6 +1,7 @@
 package com.carlosrpg.cardeck.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.carlosrpg.cardeck.model.BuiltinCard
 import com.carlosrpg.cardeck.model.Skin
 
@@ -31,7 +32,10 @@ data class DeckColors(
     val artBack: Color,
     val artMain: Color,
     val artSecond: Color,
-)
+) {
+    /** For what is wrong with the car or was not done. The accents cannot say it: they are violet or green in some skins. */
+    val warning get() = if (text.luminance() > .5f) Color(0xFFFFB4A6) else Color(0xFF8F1810)
+}
 
 /** One skin in one mode. [cards]: the card types with colours of their own; [dock]: the colours on the dock. */
 class DeckPalette(val base: DeckColors, val dock: DeckColors = base, private val cards: Map<BuiltinCard, DeckColors> = emptyMap()) {

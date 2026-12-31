@@ -70,8 +70,8 @@ private fun Side(wheels: List<Int>, pressures: List<Double?>?, low: List<Boolean
             Modifier.weight(1f).align(Alignment.CenterHorizontally).clearAndSetSemantics { contentDescription = description },
             spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
         ) {
-            Numeral(text, size, color = if (alert) DeckTheme.colors.accent2Text else DeckTheme.colors.text)
-            if (alert) Glyph(DeckIcon.WARNING, size = 26, color = DeckTheme.colors.accent2Text)
+            Numeral(text, size, color = if (alert) DeckTheme.colors.warning else DeckTheme.colors.text)
+            if (alert) Glyph(DeckIcon.WARNING, size = 26, color = DeckTheme.colors.warning)
         }
     }
 }
@@ -93,7 +93,7 @@ private fun DrawScope.car(colors: DeckColors, low: List<Boolean?>) {
     }) {
         listOf(Offset(3f, 28f), Offset(83f, 28f), Offset(3f, 126f), Offset(83f, 126f)).forEachIndexed { i, at ->
             val style = if (low[i] == null) Stroke(2f) else Fill
-            drawRoundRect(if (low[i] == true) colors.accent2 else colors.muted, at, Size(14f, 34f), CornerRadius(5f), style)
+            drawRoundRect(if (low[i] == true) colors.warning else colors.muted, at, Size(14f, 34f), CornerRadius(5f), style)
         }
         fun path(data: String) = PathParser().parsePathString(data).toPath()
         val body = path(BODY)

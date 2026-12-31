@@ -1,16 +1,14 @@
 package com.carlosrpg.cardeck.shell
 
-import com.carlosrpg.cardeck.car.CarState
 import com.carlosrpg.cardeck.model.AppCardId
 import com.carlosrpg.cardeck.model.BuiltinAction
 import com.carlosrpg.cardeck.model.CardId
 import com.carlosrpg.cardeck.model.CellRect
 import com.carlosrpg.cardeck.model.DeckConfig
 import com.carlosrpg.cardeck.model.Grid
-import app.jconfig.carbus.carinfo.Gear
 
 /** [FAVOURITES]: the page of the apps, where a tap puts one among the favourites or takes it out. */
-enum class Page { APPS, FAVOURITES, OPEN_APPS, SETTINGS }
+enum class Page { APPS, FAVOURITES, OPEN_APPS, SETTINGS, NOTIFICATIONS, MESSAGES, TRIPS, CLUSTER }
 
 /** Over the cards or a page, closed by a tap outside it. */
 sealed interface Sheet {
@@ -22,6 +20,7 @@ sealed interface Sheet {
 
     /** The rail, while it is hidden. */
     data object Rail : Sheet
+    data object Voice : Sheet
 }
 
 /** What the driver said to the warning about video. */
@@ -42,6 +41,8 @@ data class DeckState(
     val installed: Set<String> = emptySet(),
     val grid: Grid = Grid.PORTRAIT,
     val page: Page? = null,
+    /** The conversation or the trip that is open on its [page]. */
+    val detail: String? = null,
     val sheet: Sheet? = null,
     val centre: String? = null,
     val zoom: AppCardId? = null,
@@ -98,6 +99,9 @@ sealed interface DeckEvent {
 
     /** Opens it, or closes it when it is open. */
     data class Toggle(val page: Page) : DeckEvent
+
+    /** The page, with one thing of its list open; null: the list. */
+    data class Open(val page: Page, val detail: String?) : DeckEvent
     data class ToggleSheet(val sheet: Sheet) : DeckEvent
 
     /** A tap outside the sheet, or its work is done. */
@@ -135,19 +139,21 @@ data class Step(val state: DeckState, val back: Boolean = false)
 
 /** The whole behaviour of the shell. Pure. */
 fun DeckState.on(event: DeckEvent): Step {
-    val layout = copy(page = null, sheet = null, centre = null, zoom = null, fullScreen = null)
+    val layout = copy(page = null, detail = null, sheet = null, centre = null, zoom = null, fullScreen = null)
     return when (event) {
         DeckEvent.Home -> layout
         DeckEvent.Back -> when {
             // The careful answer.
             warning -> return on(DeckEvent.Video(VideoAnswer.AUDIO, silent = false))
             sheet != null -> copy(sheet = null)
+            detail != null -> copy(detail = null)
             page != null -> copy(page = null)
             else -> return Step(this, back = true)
         }
         is DeckEvent.Turn -> layout.copy(config = config.turn(event.by))
         is DeckEvent.ShowLayout -> layout.copy(config = config.copy(selected = event.slot.coerceIn(config.active.indices)))
-        is DeckEvent.Toggle -> copy(page = event.page.takeIf { it != page }, sheet = null)
+        is DeckEvent.Toggle -> copy(page = event.page.takeIf { it != page }, detail = null, sheet = null)
+        is DeckEvent.Open -> copy(page = event.page, detail = event.detail, sheet = null)
         is DeckEvent.ToggleSheet -> copy(sheet = event.sheet.takeIf { it != sheet })
         DeckEvent.CloseSheet -> copy(sheet = null)
         is DeckEvent.OpenApp -> layout.copy(centre = event.app, closed = closed - event.app)
@@ -173,10 +179,3 @@ fun DeckState.on(event: DeckEvent): Step {
         is DeckEvent.Turned -> copy(grid = event.grid, sheet = null)
     }.let(::Step)
 }
-
-/**
- * For the video rule, where unknown counts as moving: standing still has to be proven, by a zero on the car's display or by the gear in P.
- * The display has no reading at a stop, so a car standing in D still counts as moving. The GPS can only add to it, and not in P.
- */
-fun isMoving(car: CarState) =
-    (car.speedKmh ?: 0) > 0 || car.gear != Gear.P && (car.displaySpeedKmh == null || (car.gpsSpeedKmh ?: 0) > 0)

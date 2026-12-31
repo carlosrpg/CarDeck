@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
@@ -82,9 +83,11 @@ internal fun CarModeCard(actions: CardActions) =
             val naming = if (line >= 82.dp) Naming.NAME else if (maxWidth < 300.dp) Naming.NONE else Naming.ICON
             // Null is the hold target.
             val lines = if (four) listOf(drive, battery, regen, null) else listOf(battery, regen, null)
-            // Where the lines have no names their buttons are one block, with letters of one size.
-            val alike = (battery.values + regen.values).map { stringResource(it) }
-            Column(Modifier.fillMaxSize(), spacedBy(8.dp, Alignment.CenterVertically)) {
+            // One block of buttons, with letters of one size.
+            val alike = lines.filterNotNull().flatMap { it.values }.map { it.text(short) }
+            // The first name would pass for a second line of the card's title.
+            val under = if (naming == Naming.NAME) 6.dp else 0.dp
+            Column(Modifier.fillMaxSize().padding(top = under), spacedBy(8.dp, Alignment.CenterVertically)) {
                 lines.chunked(across).forEach { row ->
                     Row(Modifier.weight(1f, fill = false).heightIn(max = 104.dp), spacedBy(18.dp)) {
                         row.forEach { mode ->
@@ -98,23 +101,24 @@ internal fun CarModeCard(actions: CardActions) =
     }
 
 @Composable
+private fun Int.text(short: Boolean) = stringResource(if (this == R.string.battery_smart && short) R.string.battery_smart_short else this)
+
+@Composable
 private fun ModeLine(mode: Mode, actions: CardActions, naming: Naming, alike: List<String>, short: Boolean, modifier: Modifier) {
     val name = stringResource(mode.name)
     Named(name, null, mode.icon, naming, modifier.semantics { contentDescription = name }) { place ->
-        val texts = mode.values.map {
-            stringResource(if (it == R.string.battery_smart && naming == Naming.NAME && short) R.string.battery_smart_short else it)
-        }
+        val texts = mode.values.map { it.text(short) }
         if (naming == Naming.NONE && mode.icons.isNotEmpty()) {
             Row(place.selectableGroup(), spacedBy(6.dp)) {
                 texts.forEachIndexed { i, text ->
                     RailButton(
                         mode.icons[i], text, Modifier.weight(1f).fillMaxHeight(), i == mode.now, enabled = mode.works,
-                        onCard = true, alike = alike,
+                        onCard = true, alike = alike, size = TextSize.LABEL,
                     ) { actions.tell { mode.set(i) } }
                 }
             }
         } else {
-            Segments(texts, mode.now ?: -1, place, mode.works) { actions.tell { mode.set(it) } }
+            Segments(texts, mode.now ?: -1, place, mode.works, alike) { actions.tell { mode.set(it) } }
         }
     }
 }

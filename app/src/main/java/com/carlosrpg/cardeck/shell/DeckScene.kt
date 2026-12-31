@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,20 +20,26 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.car.Verdict
 import com.carlosrpg.cardeck.cards.CardActions
 import com.carlosrpg.cardeck.cards.CardContent
+import com.carlosrpg.cardeck.cluster.ClusterPage
 import com.carlosrpg.cardeck.media.MediaCommand
+import com.carlosrpg.cardeck.messages.MessagesPage
 import com.carlosrpg.cardeck.model.AppCardId
 import com.carlosrpg.cardeck.model.BuiltinCard
 import com.carlosrpg.cardeck.model.CellSize
 import com.carlosrpg.cardeck.model.DriverSide
+import com.carlosrpg.cardeck.notifications.AlertsPage
 import com.carlosrpg.cardeck.settings.SettingsPage
 import com.carlosrpg.cardeck.theme.BigButton
 import com.carlosrpg.cardeck.theme.CheckRow
 import com.carlosrpg.cardeck.theme.DeckTheme
 import com.carlosrpg.cardeck.theme.DialogFrame
+import com.carlosrpg.cardeck.trip.TripsPage
+import com.carlosrpg.cardeck.voice.VoiceSheet
 import com.carlosrpg.cardeck.window.DeckFrame
 import com.carlosrpg.cardeck.window.PROJECTIONS
 
@@ -79,6 +86,22 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
         service.controller.send(DeckEvent.Toggle(Page.SETTINGS))
     }
 
+    override val alerts get() = service.deck.alerts
+    override val messages get() = service.deck.messages
+    override val trips get() = service.deck.trips
+    override val messagesInMotion get() = config.messagesInMotion
+    override fun allowMessagesInMotion(on: Boolean) {
+        service.controller.send(DeckEvent.Configure { it.copy(messagesInMotion = on) })
+    }
+
+    override fun showAlerts() = show(Page.NOTIFICATIONS)
+    override fun showMessages(id: String?) = show(Page.MESSAGES, id)
+    override fun showTrips(id: String?) = show(Page.TRIPS, id)
+
+    private fun show(page: Page, detail: String? = null) {
+        service.controller.send(DeckEvent.Open(page, detail))
+    }
+
     private fun key(spot: Spot) = spot.card?.key ?: "centre"
 
     @Composable
@@ -97,6 +120,10 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
             Page.APPS, Page.FAVOURITES -> AppsPage(service, state)
             Page.OPEN_APPS -> OpenAppsPage(service, state)
             Page.SETTINGS -> SettingsPage(config, service)
+            Page.NOTIFICATIONS -> AlertsPage(this@DeckScene)
+            Page.MESSAGES -> MessagesPage(this@DeckScene, state.detail)
+            Page.TRIPS -> TripsPage(this@DeckScene, state.detail)
+            Page.CLUSTER -> ClusterPage(config, this@DeckScene) { change -> service.controller.send(DeckEvent.Configure(change)) }
             null -> Unit
         }
         if (state.warning) return@Box Warning()
@@ -107,6 +134,18 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
         when (sheet) {
             is Sheet.Switcher -> Switcher(service, state, sheet.card)
             is Sheet.Choice -> Choice(service, sheet.action, Modifier.align(Alignment.BottomCenter).fillMaxWidth())
+            Sheet.Voice -> {
+                val voice = service.deck.voice
+                DisposableEffect(voice) {
+                    voice.listen()
+                    onDispose(voice::stop)
+                }
+                VoiceSheet(
+                    voice.state.collectAsStateWithLifecycle().value,
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().pointerInput(Unit) { detectTapGestures { } },
+                    voice::listen, voice::stop,
+                ) { service.controller.send(DeckEvent.CloseSheet) }
+            }
             Sheet.Rail -> Box(
                 Modifier.align(if (config.driverSide == DriverSide.LEFT) Alignment.CenterStart else Alignment.CenterEnd)
                     .width(DeckFrame.RAIL.dp).fillMaxHeight().background(DeckTheme.colors.background, DeckTheme.style.button)

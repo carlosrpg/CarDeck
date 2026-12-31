@@ -23,12 +23,14 @@ class ContrastTest {
         check("$what muted", colors.muted, back)
         check("$what accent", colors.accentText, back)
         check("$what accent 2", colors.accent2Text, back)
+        check("$what warning", colors.warning, back)
         check("$what main button", colors.onAccent, colors.accent)
         check("$what flag off", colors.text, colors.track.compositeOver(back))
         colors.button.compositeOver(back).let {
             check("$what button", colors.text, it)
             check("$what button detail", colors.muted, it)
             check("$what button accent", colors.accentText, it)
+            check("$what button warning", colors.warning, it)
             check("$what button flag off", colors.text, colors.track.compositeOver(it))
         }
     }

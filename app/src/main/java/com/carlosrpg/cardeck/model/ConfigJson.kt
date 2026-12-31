@@ -30,6 +30,9 @@ fun DeckConfig.toJson(): String = JSONObject()
     .put("coverBars", coverBars)
     .put("cluster", cluster.key)
     .put("clusterWidgets", clusterWidgets)
+    // An empty place is an empty text: a null would not be written.
+    .put("clusterPlaces", JSONArray(clusterPlaces.map { it?.key.orEmpty() }))
+    .put("messagesInMotion", messagesInMotion)
     .toString()
 
 /**
@@ -73,6 +76,12 @@ fun deckConfigFromJson(text: String): DeckConfig {
         coverBars = json.optBoolean("coverBars", default.coverBars),
         cluster = json.enum("cluster", default.cluster),
         clusterWidgets = json.optBoolean("clusterWidgets", default.clusterWidgets),
+        clusterPlaces = json.optJSONArray("clusterPlaces")?.takeIf { it.length() == default.clusterPlaces.size }?.let { places ->
+            val read = places.items().map { name -> ClusterWidget.entries.find { it.key == name } }
+            // Each only once.
+            read.mapIndexed { i, widget -> widget.takeIf { read.indexOf(it) == i } }
+        } ?: default.clusterPlaces,
+        messagesInMotion = json.optBoolean("messagesInMotion", default.messagesInMotion),
     )
 }
 

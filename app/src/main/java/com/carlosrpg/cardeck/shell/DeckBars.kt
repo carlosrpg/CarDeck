@@ -11,6 +11,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement.spacedBy
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -38,6 +40,7 @@ import com.carlosrpg.cardeck.car.FAN_RANGE
 import com.carlosrpg.cardeck.car.TEMP_RANGE
 import com.carlosrpg.cardeck.car.degrees
 import com.carlosrpg.cardeck.car.shown
+import com.carlosrpg.cardeck.cards.Unread
 import com.carlosrpg.cardeck.cards.dateText
 import com.carlosrpg.cardeck.cards.now
 import com.carlosrpg.cardeck.cards.timeText
@@ -92,10 +95,28 @@ fun Strip(service: DeckService, state: DeckState) = OnWallpaper {
             Words(dateText(now, "EEE, d MMM", Locale.getDefault()), Modifier.weight(1f), size = 16, bold = true, maxLines = 1)
             car.speedKmh?.let { Words(stringResource(R.string.strip_speed, it), size = 16, bold = true, maxLines = 1) }
             car.outsideTempC?.let { Words(stringResource(R.string.strip_outside, it), size = 16, bold = true, maxLines = 1) }
+        }
+        Bell(service, state)
+        if (words == null) {
             if (status.phone) Glyph(DeckIcon.BLUETOOTH, label = stringResource(R.string.strip_phone), size = 22)
             if (status.wifi) Glyph(DeckIcon.WIFI, label = stringResource(R.string.strip_wifi), size = 22)
         }
         if (!left) rail()
+    }
+}
+
+/** The notifications' page, and how many are new. It stays while a message takes the rest of the line. */
+@Composable
+private fun Bell(service: DeckService, state: DeckState) {
+    val unread = service.deck.alerts.state.collectAsStateWithLifecycle().value.unread
+    val name = stringResource(R.string.card_notifications)
+    val label = if (unread == 0) name else "$name: ${pluralStringResource(R.plurals.new_count, unread, unread)}"
+    val open = state.page == Page.NOTIFICATIONS
+    Box {
+        IconButton(DeckIcon.NOTIFICATIONS, label, main = open, size = 24, fill = if (open) DeckTheme.colors.accent else Color.Transparent) {
+            service.controller.send(DeckEvent.Toggle(Page.NOTIFICATIONS))
+        }
+        if (!open) Unread(unread, Modifier.align(Alignment.TopEnd))
     }
 }
 
@@ -125,7 +146,7 @@ fun Rail(service: DeckService, state: DeckState) {
     val controller = service.controller
     val groups = state.config.quick.mapNotNull { it.group }.distinct()
     val car = key(groups) { service.deck.car.shown(*groups.toTypedArray()) }
-    val quick = state.config.quick.mapNotNull { it.button(service, state, car) }
+    val quick = state.config.quick.map { it.button(service, state, car) }
     fun leaving(action: () -> Unit): () -> Unit = {
         if (state.sheet == Sheet.Rail) controller.send(DeckEvent.CloseSheet)
         action()
@@ -149,7 +170,14 @@ fun Rail(service: DeckService, state: DeckState) {
             })
         }
         quick.forEach {
-            RailButton(it.icon, it.text, button, it.on, picture = it.picture, onClick = if (it.stays) it.onClick else leaving(it.onClick))
+            Box(button) {
+                RailButton(
+                    it.icon, it.text, Modifier.fillMaxSize(), it.on, picture = it.picture,
+                    onClick = if (it.stays) it.onClick else leaving(it.onClick),
+                )
+                // On the open page the button has the mark's own colour.
+                if (!it.on) Unread(it.unread, Modifier.align(Alignment.TopEnd).padding(6.dp))
+            }
         }
     }
 }

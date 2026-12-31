@@ -33,6 +33,10 @@ data class DeckConfig(
     val coverBars: Boolean = true,
     val cluster: ClusterView = ClusterView.CAR,
     val clusterWidgets: Boolean = true,
+    /** What is in each place of the cluster, as in [CLUSTER_WIDGETS]; null: nothing. */
+    val clusterPlaces: List<ClusterWidget?> = CLUSTER_WIDGETS,
+    /** What people wrote is shown also while the car moves. */
+    val messagesInMotion: Boolean = false,
 ) {
     val allLayouts get() = Preset.entries.map { it.layout } + layouts
     val currentLayout get() = layout(active[selected]) ?: Preset.DUO.layout
@@ -126,6 +130,14 @@ data class DeckConfig(
 
     /** Puts [action] in one of the five places; if it is already in another, the two change places. */
     fun chooseQuick(slot: Int, action: QuickAction) = copy(quick = quick.withSwap(slot, action))
+
+    // Cluster
+
+    /** Puts [widget] in one of the places, or empties it; if it is already in another, the two change places. */
+    fun placeWidget(place: Int, widget: ClusterWidget?) = copy(
+        clusterPlaces = if (widget == null) clusterPlaces.mapIndexed { i, old -> old.takeIf { i != place } }
+        else clusterPlaces.withSwap(place, widget),
+    )
 }
 
 private fun newId(prefix: String, used: List<String>) = generateSequence(1) { it + 1 }.map { "$prefix$it" }.first { it !in used }

@@ -26,6 +26,21 @@ class FormatTest {
     }
 
     @Test
+    fun `something in a list says the time of today, then yesterday, then the day`() {
+        val now = LocalDateTime.of(2026, 1, 1, 0, 5)
+        fun text(at: LocalDateTime) = whenText(at, now, true, "Ontem", brazil)
+        assertThat(text(now)).isEqualTo("00:05")
+        assertThat(text(now.minusMinutes(10))).isEqualTo("Ontem")
+        assertThat(text(now.minusDays(2))).isEqualTo("30 dez")
+    }
+
+    @Test
+    fun `a trip's length has hours only when there are any`() {
+        assertThat(spanText(38 * 60_000L)).isEqualTo("38 min")
+        assertThat(spanText(65 * 60_000L)).isEqualTo("1 h 05")
+    }
+
+    @Test
     fun `the range is the sum of what the car tells`() {
         assertThat(totalRange(58, 554, 61, 72)).isEqualTo(612)
         assertThat(totalRange(0, 554, 0, 72)).isEqualTo(554)

@@ -71,11 +71,22 @@ internal fun WeatherCard(actions: CardActions) = BoxWithConstraints(Modifier.fil
                     FittedWords(stringResource(forecast.sky.label), line, bold = true, align = TextAlign.Center)
                     forecast.today()?.let { FittedWords(range(it), line, 16, color = DeckTheme.colors.muted, align = TextAlign.Center) }
                 }
+                // The sky's name needs the whole width.
+                wide < 300.dp -> Column(Modifier.fillMaxSize(), spacedBy(6.dp)) {
+                    val strip = (high * .44f).coerceIn(74.dp, 104.dp)
+                    val top = high - strip - 37.dp
+                    Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                        Numeral("${forecast.tempC}°", (top.value / 1.05f).toInt().coerceIn(28, 72))
+                        SkyArt(forecast.sky, forecast.isDay, top.coerceIn(28.dp, 96.dp))
+                    }
+                    FittedWords(stringResource(forecast.sky.label), Modifier.fillMaxWidth(), 20, bold = true)
+                    Days(forecast, (wide / 70.dp).toInt(), strip, Modifier.fillMaxWidth())
+                }
                 else -> Column(Modifier.fillMaxSize(), spacedBy(10.dp)) {
                     val strip = minOf(high * .44f, 104.dp)
                     val art = minOf(high - strip - 10.dp, wide * .4f)
                     Row(Modifier.weight(1f).fillMaxWidth(), spacedBy(10.dp), Alignment.CenterVertically) {
-                        val size = minOf(84f, (high - strip).value * if (wide < 300.dp) .48f else .56f).toInt()
+                        val size = minOf(84f, (high - strip).value * .56f).toInt()
                         Now(forecast, size, Modifier.weight(1f))
                         SkyArt(forecast.sky, forecast.isDay, art)
                     }

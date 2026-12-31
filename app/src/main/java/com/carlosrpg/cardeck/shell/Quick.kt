@@ -34,7 +34,7 @@ import com.carlosrpg.cardeck.theme.Space
 /** A button of the user's part of the rail as it is now. [stays]: it changes something in place, so a rail opened for a moment stays. */
 class QuickButton(
     val icon: DeckIcon, val text: String, val on: Boolean = false, val picture: ImageBitmap? = null, val stays: Boolean = false,
-    val onClick: () -> Unit,
+    val unread: Int = 0, val onClick: () -> Unit,
 )
 
 /** What the button of this action shows of the car. */
@@ -46,9 +46,9 @@ val QuickAction.group
         else -> null
     }
 
-/** [car] has the [group] of this action. The later features (cluster, messages, voice, notifications) put their button here. */
+/** [car] has the [group] of this action. */
 @Composable
-fun QuickAction.button(service: DeckService, state: DeckState, car: CarState): QuickButton? {
+fun QuickAction.button(service: DeckService, state: DeckState, car: CarState): QuickButton {
     val send = service.controller::send
     val repo = service.deck.car
     @Composable
@@ -60,6 +60,9 @@ fun QuickAction.button(service: DeckService, state: DeckState, car: CarState): Q
         icon, value?.let { stringResource(format, stringResource(it).lowercase()) } ?: stringResource(name),
         on = state.sheet == Sheet.Choice(action),
     ) { send(DeckEvent.ToggleSheet(Sheet.Choice(action))) }
+
+    fun page(page: Page, icon: DeckIcon, text: String, unread: Int = 0) =
+        QuickButton(icon, text, state.page == page, unread = unread) { send(DeckEvent.Toggle(page)) }
 
     return when (this) {
         BuiltinAction.FILES -> {
@@ -94,7 +97,18 @@ fun QuickAction.button(service: DeckService, state: DeckState, car: CarState): Q
                 service.openApp(packageName)
             }
         }
-        BuiltinAction.CLUSTER, BuiltinAction.MESSAGES, BuiltinAction.VOICE, BuiltinAction.NOTIFICATIONS -> null
+        BuiltinAction.CLUSTER -> page(Page.CLUSTER, DeckIcon.CLUSTER, stringResource(R.string.quick_cluster))
+        BuiltinAction.MESSAGES -> page(
+            Page.MESSAGES, DeckIcon.MESSAGE, stringResource(R.string.card_messages),
+            service.deck.messages.state.collectAsStateWithLifecycle().value.unread,
+        )
+        BuiltinAction.NOTIFICATIONS -> page(
+            Page.NOTIFICATIONS, DeckIcon.NOTIFICATIONS, stringResource(R.string.card_notifications),
+            service.deck.alerts.state.collectAsStateWithLifecycle().value.unread,
+        )
+        BuiltinAction.VOICE -> QuickButton(DeckIcon.VOICE, stringResource(R.string.quick_voice), state.sheet == Sheet.Voice) {
+            send(DeckEvent.ToggleSheet(Sheet.Voice))
+        }
     }
 }
 

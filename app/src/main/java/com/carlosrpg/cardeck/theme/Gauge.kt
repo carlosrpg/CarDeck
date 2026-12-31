@@ -55,7 +55,7 @@ fun Gauge(value: Float?, number: String, label: String, modifier: Modifier = Mod
         // Where the number is, as a share of the drawing's height, and how large. As in the prototype, except for Chrono: the space
         // over its bar would be a hole in a card.
         val (centre, size) = when (style.skin) {
-            Skin.CHRONO -> .43f to .38f
+            Skin.CHRONO -> .39f to .34f
             Skin.HORIZON -> .66f to .25f
             Skin.MATRIX -> .33f to .32f
             Skin.BLOCKS -> .5f to .23f
