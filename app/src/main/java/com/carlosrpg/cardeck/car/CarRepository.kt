@@ -44,7 +44,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * them on its own, and an order that could not go out within [LATE_MS] is dropped, never repeated. The one write after that is the
  * request to close the climate panel that such a write made the car open.
  *
- * [gear] is what CarSignals reads: the gear is not read twice. [bus] must have been started on the main thread.
+ * [gear] is what CarSignals reads, for what is shown; a gate that needs the gear reads it again at the tap. [bus] must
+ * have been started on the main thread.
  */
 class CarRepository(
     private val bus: CarBus,
@@ -64,7 +65,10 @@ class CarRepository(
     /** As the car sent them, for the diagnostics. An item that could not be read is missing. */
     val raw: StateFlow<Map<Item, List<Int>>> = _raw.asStateFlow()
 
-    /** One bus call at a time: two writes racing each other (or a poll) can be lost. */
+    /**
+     * One turn on the bus at a time, because writes racing each other (or a poll) can be lost. Only among this class's own calls:
+     * CarSignals reads the gear outside it, and a read given up after [READ_TIMEOUT_MS] may still be running.
+     */
     private val mutex = Mutex()
 
     /** Guards the fields below; never held during a bus call. */
@@ -73,6 +77,7 @@ class CarRepository(
     private val asked = LinkedHashMap<Control, (CarState) -> CarState>()
     private val waiting = HashMap<Control, Job>()
     private val readAt = HashMap<CarGroup, Long>()
+    private val secondTap = SecondTap()
 
     /** One entry for each watcher. */
     private val wanted = MutableStateFlow<List<CarGroup>>(emptyList())
@@ -139,6 +144,10 @@ class CarRepository(
     fun stepFan(by: Int) = fan.step(by)
     fun setFan(level: Int) = fan.moveTo(level)
 
+    /**
+     * AUTO off may not last: on most configurations the car's own panel never sends it, and automatic mode ends when the fan is set by
+     * hand. The switch then goes back to on after [ANSWER_MS].
+     */
     suspend fun setClimate(switch: ClimateSwitch, on: Boolean): Verdict {
         val (control, item) = when (switch) {
             ClimateSwitch.POWER -> Control.POWER to Item.CLIMATE
@@ -167,8 +176,13 @@ class CarRepository(
 
     // Car mode
 
+    /**
+     * **The car probably covers the deck after this one** (seen in its firmware, unverified on the car): its settings app answers any
+     * change of the mode with a full-screen picker, which closes after 5 s without a touch. So offer the modes side by side, not as a
+     * button that cycles: the picker would be over it at the first tap.
+     */
     suspend fun setDriveMode(mode: DriveMode) = tap(CarGroup.MODES, CarGroup.DRIVE, gate = { driveModeGate(mode, it) }) {
-        Order(Control.DRIVE_MODE, CarGroup.MODES, ENERGY, Item.DRIVE_MODE.id, mode.code) { it.copy(driveMode = mode) }
+        Order(Control.DRIVE_MODE, CarGroup.MODES, ENERGY, Item.DRIVE_MODE.id, mode.code) { it.copy(driveModeCode = mode.code) }
     }
 
     // Regeneration and battery mode are writable while driving; the stock settings does not gate them.
@@ -190,9 +204,11 @@ class CarRepository(
 
     // Driving aids
 
-    /** [Verdict.Confirm]: ask, and call again with [confirmed] on the second tap. */
-    suspend fun setAssist(assist: Assist, on: Boolean, confirmed: Boolean = false) =
-        tap(CarGroup.ASSIST, CarGroup.DRIVE, gate = { assistGate(assist, on, confirmed, it) }) {
+    /** [Verdict.Confirm]: say "tap again"; the same call from that tap goes through. What counts as a second tap is decided here. */
+    suspend fun setAssist(assist: Assist, on: Boolean): Verdict {
+        val at = now()
+        val gate = { car: CarState -> assistGate(assist, on, secondTap.confirms(assist, at), car) }
+        val verdict = tap(CarGroup.ASSIST, CarGroup.DRIVE, CarGroup.GEAR, gate = gate) {
             Order(Control.valueOf(assist.name), CarGroup.ASSIST, assist.item.module, assist.item.id, AssistIds.command(on)) {
                 when (assist) {
                     Assist.AEB -> it.copy(aeb = on)
@@ -201,8 +217,11 @@ class CarRepository(
                 }
             }
         }
+        if (verdict == Verdict.Confirm) secondTap.ask(assist, now()) else secondTap.forget()
+        return verdict
+    }
 
-    suspend fun cycleCollisionWarning() = tap(CarGroup.ASSIST, CarGroup.DRIVE, gate = ::warningGate) { seen ->
+    suspend fun cycleCollisionWarning() = tap(CarGroup.ASSIST, CarGroup.DRIVE, CarGroup.GEAR, gate = ::warningGate) { seen ->
         val next = warningAfter(seen)
         val item = Item.COLLISION_WARNING
         Order(Control.WARNING, CarGroup.ASSIST, item.module, item.id, *next.command(seen.collisionWarning)) {
@@ -212,15 +231,19 @@ class CarRepository(
 
     // How
 
-    /** Checks [gate] against a read made now, not the last poll, and writes in the same turn on the bus. */
+    /**
+     * Checks [gate] against a read made now, not the last poll, and writes in the same turn on the bus. The gate must pass twice: on
+     * what the car said, because an asked value would hide a failed read, and with what was asked and not answered yet, which [order]
+     * goes on from.
+     */
     private suspend fun tap(vararg groups: CarGroup, gate: (CarState) -> Verdict, order: (CarState) -> Order): Verdict {
         val at = now()
         // In the app's scope: a card that goes away must not cut it in half.
         return scope.async(Dispatchers.IO) {
             mutex.withLock {
-                if (!read(groups.toSet())) return@withLock Verdict.Refused(Reason.NOT_CONNECTED)
-                val seen = state.value
-                val verdict = gate(seen)
+                val read = read(groups.toSet()) ?: return@withLock Verdict.Refused(Reason.NOT_CONNECTED)
+                val seen = synchronized(lock) { withAsked(read) }
+                val verdict = gate(read).let { if (it is Verdict.Allowed) gate(seen) else it }
                 if (verdict !is Verdict.Allowed) return@withLock verdict
                 val o = order(seen)
                 if (!write(at, o.module, o.id, *o.values)) return@withLock Verdict.Refused(Reason.NOT_CONNECTED)
@@ -240,9 +263,11 @@ class CarRepository(
                 refresh(setOf(group))
             } while (synchronized(lock) { shown(car) != car })
         }
-        // Not when another tap has asked for something else meanwhile.
-        publish { if (asked[control] === shown) asked -= control }
+        drop(control, shown)
     }
+
+    /** The car's own value shows again, unless another tap has asked for something else meanwhile. */
+    private fun drop(control: Control, shown: (CarState) -> CarState) = publish { if (asked[control] === shown) asked -= control }
 
     private val temperature =
         Mover(Control.TEMP, CabinTempSpec.ITEM_WRITE, TEMP_RANGE, CabinTempSpec::toRaw, { it.cabinTempC }) { copy(cabinTempC = it) }
@@ -271,11 +296,17 @@ class CarRepository(
         fun step(by: Int): Verdict {
             val shown = value(state.value) ?: return Verdict.Refused(Reason.NO_VALUE)
             // At the end nothing moves, but the gate still answers.
-            return moveTo(stepped(shown, by, range) ?: return gate(state.value))
+            return moveTo(stepped(shown, by, range) ?: return atTap())
         }
 
+        /** Before anything is read: only a first answer, for the driver. An asked value must not hide that the car has none. */
+        private fun atTap() = synchronized(lock) { if (value(car) == null) Verdict.Refused(Reason.NO_VALUE) else gate(state.value) }
+
+        /** On what the car said last, and with what was asked meanwhile: zones that are joined either way take no passenger value. */
+        private fun mayMove() = synchronized(lock) { gate(car) is Verdict.Allowed && gate(state.value) is Verdict.Allowed }
+
         fun moveTo(target: Int): Verdict {
-            val verdict = gate(state.value)
+            val verdict = atTap()
             val goal = target.coerceIn(range)
             if (verdict !is Verdict.Allowed || goal == value(state.value)) return verdict
             val at = now()
@@ -288,10 +319,12 @@ class CarRepository(
                 var current = sent?.takeIf { now() - it.second < SENT_MS }?.first ?: synchronized(lock) { value(car) }
                 while (current != null && current != goal) {
                     val next = if (goal > current) current + 1 else current - 1
-                    current = mutex.withLock { if (write(at, HVAC, item, raw(next))) next.also { sent = it to now() } else null }
+                    current = mutex.withLock {
+                        if (mayMove() && write(at, HVAC, item, raw(next))) next.also { sent = it to now() } else null
+                    }
                     delay(STEP_MS)
                 }
-                awaitAnswer(control, CarGroup.CLIMATE, shown)
+                if (current == null) drop(control, shown) else awaitAnswer(control, CarGroup.CLIMATE, shown)
             }
             synchronized(lock) { waiting.put(control, move) }?.cancel()
             return verdict
@@ -300,18 +333,22 @@ class CarRepository(
 
     private suspend fun refresh(groups: Set<CarGroup>) = mutex.withLock { read(groups) }
 
-    /** With [mutex] held. False when the car did not answer: its values are then empty, not old. */
-    private suspend fun read(groups: Set<CarGroup>): Boolean {
+    /** With [mutex] held. What the car said, or null when it did not answer: its values are then empty, not old. */
+    private suspend fun read(groups: Set<CarGroup>): CarState? {
         val items = Item.entries.filter { it.group in groups }
         // Before the vendor proxy connects every read returns 0, and 0 is a valid status for several items.
         val values = if (bus.isServiceConnected()) readItems(items) else null
         val at = now()
         _raw.update { it - items.toSet() + values.orEmpty() }
-        publish {
-            car = decode(car, values.orEmpty(), groups)
-            groups.forEach { readAt[it] = at }
+        // Taken in the same breath: tend() may put the last known gear back at any time.
+        val seen = synchronized(lock) {
+            publish {
+                car = decode(car, values.orEmpty(), groups)
+                groups.forEach { readAt[it] = at }
+            }
+            car
         }
-        return values != null
+        return seen.takeIf { values != null }
     }
 
     private suspend fun readItems(items: List<Item>): Map<Item, List<Int>>? {
@@ -341,8 +378,11 @@ class CarRepository(
 
     private inline fun publish(change: () -> Unit) = synchronized(lock) {
         change()
-        _state.value = asked.values.fold(car) { s, shown -> shown(s) }
+        _state.value = withAsked(car)
     }
+
+    /** With [lock] held. */
+    private fun withAsked(car: CarState) = asked.values.fold(car) { s, shown -> shown(s) }
 
     /** With [mutex] held. [at]: when the driver asked. */
     private fun write(at: Long, module: Int, id: Int, vararg values: Int): Boolean {

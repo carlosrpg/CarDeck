@@ -19,7 +19,10 @@ import com.carlosrpg.cardeck.R
 
 /** One snapshot of the car. Null: the car gave no value, or nothing that is shown needs it. */
 data class CarState(
+    /** The higher of the car's two speed items. One of them reads 0 on the move, so a low value proves nothing: see [displaySpeedKmh]. */
     val speedKmh: Int? = null,
+    /** The speed on the car's display, the only reading that proves the car is slow. None at a stop. */
+    val displaySpeedKmh: Int? = null,
     val ignitionOn: Boolean? = null,
     val gear: Gear = Gear.UNKNOWN,
     /** 15 and 31 are the panel's LO and HI, one step outside the range that can be set. */
@@ -36,8 +39,9 @@ data class CarState(
     /** The windscreen's. */
     val defrost: Boolean? = null,
     val outsideTempC: Int? = null,
-    val driveMode: DriveMode? = null,
-    /** The car is in its "EV+" power mode, in which its own page allows no other drive mode than Eco. */
+    /** As the car sent it, so also for a mode the deck does not offer (snow, mud, sand, off-road): [driveMode] is then null. */
+    val driveModeCode: Int? = null,
+    /** The car is in its "EV+" power mode, in which its own page does not let the drive mode leave Eco. */
     val evPlus: Boolean? = null,
     val batteryMode: BatteryMode? = null,
     val holdTarget: Int? = null,
@@ -65,36 +69,50 @@ data class CarState(
     /** The car's own averages over the last 50 km, as its energy page shows them: kWh/100 km, and L/100 km. */
     val last50Kwh: Double? = null,
     val last50Fuel: Double? = null,
-)
+) {
+    val driveMode get() = DriveMode.entries.find { it.code == driveModeCode }
+}
 
-/** `ID_DRIVE_MODE`, the same code read and written. The car's other modes (snow, mud...) read as no value. */
-enum class DriveMode(val code: Int) { ECO(0), NORMAL(1), SPORT(2) }
+/**
+ * `ID_DRIVE_MODE`, the same code read and written. Which modes a car has depends on its factory configuration (some have only Eco and
+ * Sport, or no Eco), and only Eco has been seen on this car: that a mode is listed here does not prove the car has it.
+ */
+enum class DriveMode(val code: Int, @param:StringRes val label: Int) {
+    ECO(0, R.string.drive_eco), NORMAL(1, R.string.drive_normal), SPORT(2, R.string.drive_sport),
+}
 
 /** What is read together: a card or a bar asks for the groups it shows. */
-enum class CarGroup { DRIVE, CLIMATE, OUTSIDE, MODES, ENERGY, ASSIST, TYRES, TRIP, LAST_50 }
+enum class CarGroup {
+    /** Only for a tap whose gate needs the gear as it is now. Anything that shows the gear has it in every state, from CarSignals. */
+    GEAR,
+    DRIVE, CLIMATE, OUTSIDE, MODES, ENERGY, ASSIST, TYRES, TRIP, LAST_50,
+}
 
 private const val READONLY = VDEventCarInfo.MODULE_READONLY_INFO
 private const val ENERGY = VDEventCarInfo.MODULE_NEW_ENERGY
 private const val HVAC = VDEventCarInfo.MODULE_HVAC
 
 /**
- * Every CarInfo item the deck reads, apart from the gear, which CarSignals reads. [bytes]: the value is an array, and a single read
+ * Every CarInfo item the deck reads. [bytes]: the value is an array, and a single read
  * gives only its first byte. [value] is what it is decoded to, for the diagnostics.
  */
 enum class Item(
     val module: Int, val id: Int, val group: CarGroup, @param:StringRes val label: Int, val unit: String = "", val bytes: Boolean = false,
     val value: (CarState) -> Any?,
 ) {
+    GEAR(READONLY, TelemetryIds.ITEM_GEAR, CarGroup.GEAR, R.string.car_gear, value = { it.gear.name }),
+
     /** Reads 0 on the J7 while driving; [DISPLAY_SPEED] is the one that moves. */
     SPEED(READONLY, TelemetryIds.ITEM_CAR_SPEED, CarGroup.DRIVE, R.string.car_speed, "km/h", value = { it.speedKmh }),
 
     /** `ID_SPEED_GAUGE_DISPLAY`: the speed on the car's display, km/h in two bytes. It has no reading at a stop. */
-    DISPLAY_SPEED(READONLY, 119, CarGroup.DRIVE, R.string.car_display_speed, "km/h", true, { it.speedKmh }),
+    DISPLAY_SPEED(READONLY, 119, CarGroup.DRIVE, R.string.car_display_speed, "km/h", true, { it.displaySpeedKmh }),
     IGNITION(READONLY, AssistIds.ITEM_POWER_MODE, CarGroup.DRIVE, R.string.car_ignition, value = { it.ignitionOn }),
 
-    TEMP(HVAC, CabinTempSpec.ITEM_READ, CarGroup.CLIMATE, R.string.car_temp, "°C", value = { it.cabinTempC }),
+    TEMP(HVAC, CabinTempSpec.ITEM_READ, CarGroup.CLIMATE, R.string.car_temp, value = { it.cabinTempC?.let(::temperatureText) }),
     PASSENGER_TEMP(
-        HVAC, CabinTempSpec.ITEM_PASSENGER_READ, CarGroup.CLIMATE, R.string.car_passenger_temp, "°C", value = { it.passengerTempC },
+        HVAC, CabinTempSpec.ITEM_PASSENGER_READ, CarGroup.CLIMATE, R.string.car_passenger_temp,
+        value = { it.passengerTempC?.let(::temperatureText) },
     ),
     FAN(HVAC, FanSpec.ITEM_READ, CarGroup.CLIMATE, R.string.car_fan, value = { it.fanLevel }),
     CLIMATE(HVAC, ClimateSwitch.POWER.item, CarGroup.CLIMATE, R.string.car_climate, value = { it.climateOn }),
@@ -128,7 +146,7 @@ enum class Item(
     AUTO_HOLD(AssistIds.MODULE, AssistIds.ITEM_AUTO_HOLD, CarGroup.ASSIST, R.string.car_auto_hold, value = { it.autoHold }),
     LANE(AssistIds.MODULE, AssistIds.ITEM_LANE_DEPARTURE_PREVENTION, CarGroup.ASSIST, R.string.car_lane, value = { it.laneKeep }),
 
-    /** `ID_TIRE_PRESSURE`: a byte per wheel, see [tyreKpa]. **Unverified** on the car. */
+    /** `ID_TIRE_PRESSURE`: a byte per wheel, see [tyreKpa]. The owner has seen them right in QuickSettings. */
     TYRES(READONLY, 140, CarGroup.TYRES, R.string.car_tyres, "kPa", true, { it.tyreKpa }),
 
     /** `ID_TIRE_PRESSURE_WARNING`: one bit per wheel, as the stock settings and launcher read it. **Unverified** on the car. */
@@ -153,6 +171,9 @@ enum class Item(
     /** `ID_AVERAGE_OIL_CONSUMPTION_RECENTLY_50KM`: encoded as [TRIP_B_FUEL]. */
     LAST_50_FUEL(READONLY, 36, CarGroup.LAST_50, R.string.car_last50_fuel, "L/100 km", true, { it.last50Fuel }),
 }
+
+/** What the stock settings makes of a drive mode it does not know. */
+private const val NO_MODE = 0xFF
 
 /** The step of the car's tyre sensors, as its own instrument cluster converts them. */
 private const val KPA_PER_TYRE_STEP = 1.373
@@ -181,9 +202,11 @@ internal fun decode(previous: CarState, raw: Map<Item, List<Int>>, groups: Set<C
 
     return groups.fold(previous) { s, group ->
         when (group) {
+            CarGroup.GEAR -> s.copy(gear = Gear.fromCode(one(Item.GEAR)))
             CarGroup.DRIVE -> s.copy(
                 // The higher of the two: a gate checked against it can only get stricter.
                 speedKmh = listOfNotNull(one(Item.SPEED), twoBytes(bytes(Item.DISPLAY_SPEED))).maxOrNull(),
+                displaySpeedKmh = twoBytes(bytes(Item.DISPLAY_SPEED)),
                 ignitionOn = one(Item.IGNITION)?.let(AssistIds::ignitionOn),
             )
             CarGroup.CLIMATE -> s.copy(
@@ -199,7 +222,7 @@ internal fun decode(previous: CarState, raw: Map<Item, List<Int>>, groups: Set<C
             )
             CarGroup.OUTSIDE -> s.copy(outsideTempC = one(Item.OUTSIDE)?.takeIf { it > 0 }?.let(OutsideTempSpec::toCelsius))
             CarGroup.MODES -> s.copy(
-                driveMode = one(Item.DRIVE_MODE)?.let { code -> DriveMode.entries.find { it.code == code } },
+                driveModeCode = one(Item.DRIVE_MODE)?.takeIf { it != NO_MODE },
                 evPlus = one(Item.POWER_MODE)?.let { it == 3 },
                 batteryMode = kept(Item.BATTERY_MODE, s.batteryMode, BatteryMode::fromStatus),
                 holdTarget = kept(Item.HOLD_TARGET, s.holdTarget) { v -> v.takeIf { it in HOLD_RANGE } },

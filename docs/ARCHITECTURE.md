@@ -220,19 +220,30 @@ the car's quirks. Both apps can be installed together: never clear Trip B, never
 - `CarInfoProxy.init()` on the main thread. A wrong id reads 0, so use the nullable reads. No subscribe: poll (2 s while shown).
 - Climate writes use the "set" items, one step for each command, and the close-panel watch, as QuickSettings does.
 - Regeneration needs no interlock.
-- One bus for the process (`DeckApp`). The gear and the camera are read by `CarSignals`, for the rule that hides the deck; everything
-  else by `CarRepository`, which takes the gear from there.
+- One bus connection for the process (`DeckApp`). The gear and the camera are read by `CarSignals`, for the rule that hides the deck;
+  everything else by `CarRepository`, which shows the gear from there and reads it itself only at a tap whose gate needs it. The
+  repository makes its own calls one at a time; the reads of `CarSignals` are not in that queue.
 - **Reading.** A card or bar collects `car.watch(groups)` with its lifecycle, and only those groups are polled. Panes have a lifecycle of
   their own, stopped while the deck is hidden (`PaneHost`), so nothing is read then. Null is "the car gave no value": a failed read, a
   car not connected, no answer for 12 s. Where 0 is a real value (regeneration, recirculation, drive mode) an item the car never sent
   cannot be told from it.
-- **Writing.** Each control is one function of `CarRepository`. It reads the car again, asks a pure gate (`Gates.kt`) and answers
-  `Allowed`, `Confirm` (tap again) or `Refused` with a reason to show. The asked value shows until the car says the same, or for 4 s.
-  Taps on a stepper add up. A write that could not go out within 5 s of its tap is dropped, never sent later.
-- The speed is the higher of items 0 and 119: on the J7 item 0 reads 0 on the move. QuickSettings also holds the GPS speed against the
-  10 km/h gate; the deck has no location yet.
-- Drive mode, which QuickSettings does not have, is gated as in the stock settings: ignition on, and only Eco in EV+ (**unverified**).
-  So is the windscreen defrost's item (**unverified**). No trip meter is ever written.
+- **Writing.** Each control is one function of `CarRepository`. It asks a pure gate (`Gates.kt`) and answers `Allowed`,
+  `Confirm` (tap again) or `Refused` with a reason to show. Before the write the car is read again, and the gate must pass on that
+  reading itself, not only on an asked value laid over it. A stepper answers the tap from the last poll, adds up taps, and then reads
+  again: if its gate refuses by then (the zones were joined, the value is gone) the move is dropped.
+  The asked value shows until the car says the same, or for 4 s. A write that could not go out within 5 s of its tap is dropped, never
+  sent later.
+- **Second tap.** What counts as one is decided in `car` (`SecondTap`), not by a card: the same control, at least 0.6 s after the question
+  so that a double tap does not confirm, and at most 5 s after it (`CONFIRM_MS`). A card only shows "tap again" for that time.
+- **Below 10 km/h** must be proven: by item 119, the speed on the display, or by the gear in P read at the tap. Item 0 reads 0 on the
+  move, so it can only refuse. Item 119 has no reading at a stop: standing in D is refused as well, and the driver is told to use P.
+  QuickSettings also holds the GPS speed against this gate; the deck has no location yet.
+- Drive mode, which QuickSettings does not have, is gated as in the stock settings: ignition on, and in EV+ no way
+  out of Eco. Snow, mud, sand and off-road are not offered, but Eco, Normal and Sport can be chosen from them, as on the stock page.
+  Which modes this car has is not known; only Eco was seen. **Unverified**, as is the windscreen defrost's item.
+- A change of drive mode, from anywhere, makes the car's settings app show its own full-screen picker over everything, the deck included,
+  until 5 s without a touch (static finding, **unverified**: the owner should look for it). So no button that cycles the modes.
+- Tyre pressures were seen right on the car in QuickSettings; the warning per wheel is **unverified**. No trip meter is ever written.
 
 ## Look and size
 

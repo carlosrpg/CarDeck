@@ -2,6 +2,7 @@ package com.carlosrpg.cardeck.car
 
 import app.jconfig.carbus.carinfo.BatteryMode
 import app.jconfig.carbus.carinfo.FcwLevel
+import app.jconfig.carbus.carinfo.Gear
 import app.jconfig.carbus.carinfo.RegenLevel
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
@@ -19,7 +20,8 @@ class DecodeTest {
     @Test
     fun `the simulated car gives every value`() {
         val s = decode(CarState(), read(MockCar()), all)
-        Item.entries.forEach { assertThat(it.value(s)).isNotNull() }
+        // Parked: the display has no speed then.
+        (Item.entries - Item.DISPLAY_SPEED).forEach { assertThat(it.value(s)).isNotNull() }
         assertThat(s.speedKmh).isEqualTo(0)
         assertThat(s.outsideTempC).isEqualTo(14)
         assertThat(s.regen).isEqualTo(RegenLevel.MEDIUM)
@@ -38,12 +40,17 @@ class DecodeTest {
         val before = decode(CarState(), read(MockCar()), all)
         assertThat(decode(before, emptyMap(), all)).isEqualTo(CarState())
         // A failed read of an array arrives as a single 0.
-        assertThat(decode(before, read(MockCar().apply { silent = true }), all)).isEqualTo(CarState())
+        // The mock keeps its gear.
+        val silent = decode(before, read(MockCar().apply { silent = true }), all)
+        assertThat(silent.copy(gear = Gear.UNKNOWN)).isEqualTo(CarState())
     }
 
     @Test
     fun `the speed is the higher of the two items, and the display's has no reading at a stop`() {
         assertThat(decode(Item.SPEED to listOf(0), Item.DISPLAY_SPEED to listOf(0, 84)).speedKmh).isEqualTo(84)
+        assertThat(decode(Item.SPEED to listOf(0), Item.DISPLAY_SPEED to listOf(0, 84)).displaySpeedKmh).isEqualTo(84)
+        assertThat(decode(Item.SPEED to listOf(0), Item.DISPLAY_SPEED to listOf(0)).displaySpeedKmh).isNull()
+        assertThat(decode(Item.SPEED to listOf(0), Item.DISPLAY_SPEED to listOf(0xFF, 0xFF)).displaySpeedKmh).isNull()
         assertThat(decode(Item.SPEED to listOf(90), Item.DISPLAY_SPEED to listOf(0, 84)).speedKmh).isEqualTo(90)
         assertThat(decode(Item.SPEED to listOf(0), Item.DISPLAY_SPEED to listOf(0xFF, 0xFF)).speedKmh).isEqualTo(0)
         assertThat(decode(Item.SPEED to listOf(0), Item.DISPLAY_SPEED to listOf(0)).speedKmh).isEqualTo(0)
@@ -63,6 +70,9 @@ class DecodeTest {
     fun `an unknown drive mode is no value`() {
         assertThat(decode(Item.DRIVE_MODE to listOf(2)).driveMode).isEqualTo(DriveMode.SPORT)
         assertThat(decode(Item.DRIVE_MODE to listOf(4)).driveMode).isNull()
+        assertThat(decode(Item.DRIVE_MODE to listOf(4)).driveModeCode).isEqualTo(4)
+        assertThat(decode(Item.DRIVE_MODE to listOf(0xFF)).driveModeCode).isNull()
+        assertThat(listOf(15, 16, 30, 31).map(::temperatureText)).containsExactly("LO", "16 °C", "30 °C", "HI").inOrder()
     }
 
     @Test

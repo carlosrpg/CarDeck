@@ -185,4 +185,17 @@
     <string name="mock_silent">Carro sem valores</string>
     <string name="mock_answers">Carro volta a responder</string>
     <string name="mock_sent">Enviado</string>
+    <string name="refused_not_parked">Sem leitura de velocidade: coloque o carro em P</string>
+    <string name="drive_eco">Eco</string>
+    <string name="drive_normal">Normal</string>
+    <string name="drive_sport">Sport</string>
+    <string name="battery_initial">Inicial</string>
+    <string name="battery_smart">Inteligente</string>
+    <string name="battery_forced">Forçado</string>
+    <string name="regen_low">Baixa</string>
+    <string name="regen_medium">Média</string>
+    <string name="regen_high">Alta</string>
+    <string name="warning_near">Perto</string>
+    <string name="warning_standard">Padrão</string>
+    <string name="warning_far">Longe</string>
 </resources>

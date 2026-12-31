@@ -3,6 +3,7 @@ package com.carlosrpg.cardeck.car
 import app.jconfig.carbus.carinfo.BatteryMode
 import app.jconfig.carbus.carinfo.CarBus
 import app.jconfig.carbus.carinfo.ClimateSwitch
+import app.jconfig.carbus.carinfo.FcwLevel
 import app.jconfig.carbus.carinfo.Gear
 import app.jconfig.carbus.carinfo.RegenLevel
 import com.google.common.truth.Truth.assertThat
@@ -33,6 +34,8 @@ class CarRepositoryTest {
         /** Raised by a climate write, as the car may do. */
         @Volatile var raisesPanel = false
         @Volatile var panel = 0
+        /** What the car says now; null: no answer. */
+        @Volatile var gear: Gear? = Gear.D
 
         override fun isServiceConnected() = connected
 
@@ -50,6 +53,7 @@ class CarRepositoryTest {
         override fun getItemValueOrNull(module: Int, id: Int): Int? {
             if (module == HVAC && id == PANEL) return panel
             read += module * 1000 + id
+            if (module == Item.GEAR.module && id == Item.GEAR.id) return GEARS[gear]
             return car.getItemValueOrNull(module, id)
         }
 
@@ -60,7 +64,8 @@ class CarRepositoryTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val bus = Bus()
     private var hides = 0
-    private val repo = CarRepository(bus, scope, { Gear.D }, { hides++ }, { System.nanoTime() / 1_000_000 + bus.clock })
+    @Volatile private var lastGear = Gear.D
+    private val repo = CarRepository(bus, scope, { lastGear }, { hides++ }, { System.nanoTime() / 1_000_000 + bus.clock })
 
     @AfterEach
     fun stop() = scope.cancel()
@@ -171,18 +176,116 @@ class CarRepositoryTest {
         show(CarGroup.ASSIST, CarGroup.DRIVE)
         until { it.aeb == true }
         bus.car.setSpeed(60)
-        assertThat(repo.setAssist(Assist.AEB, on = false, confirmed = true)).isEqualTo(Verdict.Refused(Reason.TOO_FAST))
-        bus.car.setSpeed(0)
+        assertThat(repo.setAssist(Assist.AEB, on = false)).isEqualTo(Verdict.Refused(Reason.TOO_FAST))
+        bus.car.setSpeed(9)
         bus.car.setIgnition(false)
         assertThat(repo.setAssist(Assist.LANE, on = true)).isEqualTo(Verdict.Refused(Reason.IGNITION_OFF))
         bus.car.setIgnition(true)
         assertThat(repo.setAssist(Assist.AEB, on = false)).isEqualTo(Verdict.Confirm)
+        // A double tap, and one that starts the pause again.
+        assertThat(repo.setAssist(Assist.AEB, on = false)).isEqualTo(Verdict.Confirm)
+        bus.clock += CONFIRM_MS + 1
+        assertThat(repo.setAssist(Assist.AEB, on = false)).isEqualTo(Verdict.Confirm)
         assertThat(bus.sent).isEmpty()
-        assertThat(repo.setAssist(Assist.AEB, on = false, confirmed = true)).isEqualTo(Verdict.Allowed())
+        bus.clock += SecondTap.PAUSE_MS
+        assertThat(repo.setAssist(Assist.AEB, on = false)).isEqualTo(Verdict.Allowed())
         assertThat(repo.state.value.aeb).isFalse()
         assertThat(bus.sent).containsExactly(listOf(Item.AEB.module, Item.AEB.id, 2))
         bus.car.silent = true
         assertThat(repo.setAssist(Assist.AEB, on = true)).isEqualTo(Verdict.Refused(Reason.NO_VALUE))
+    }
+
+    /** Taps "off" and then again as a driver would. */
+    private suspend fun switchOff(assist: Assist): Verdict {
+        val first = repo.setAssist(assist, on = false)
+        if (first != Verdict.Confirm) return first
+        bus.clock += SecondTap.PAUSE_MS
+        return repo.setAssist(assist, on = false)
+    }
+
+    @Test
+    fun `no speed on the display - only a P read at the tap lets braking and the warning be switched`() = runBlocking {
+        // As in motion when item 119 fails: a single 0, and the other item at 0.
+        bus.car.put(Item.DISPLAY_SPEED, 0)
+        // What CarSignals said last was P: it is in the state, and must not count.
+        lastGear = Gear.P
+        show(CarGroup.ASSIST, CarGroup.DRIVE)
+        until { it.gear == Gear.P && it.aeb == true && it.speedKmh == 0 }
+        val refused = Verdict.Refused(Reason.NOT_PARKED)
+        listOf(Gear.D, Gear.R, Gear.N, null).forEach { gear ->
+            bus.gear = gear
+            bus.car.put(Item.AEB, 1)
+            assertThat(switchOff(Assist.AEB)).isEqualTo(refused)
+            bus.car.put(Item.AEB, 2)
+            assertThat(repo.setAssist(Assist.AEB, on = true)).isEqualTo(refused)
+        }
+        assertThat(bus.sent).isEmpty()
+        // Standard, Far, and round to Near instead of Off.
+        assertThat(repo.cycleCollisionWarning()).isEqualTo(Verdict.Allowed())
+        until { it.collisionWarning == FcwLevel.FAR }
+        delay(CarRepository.SETTLE_MS + 300)
+        assertThat(repo.cycleCollisionWarning()).isEqualTo(Verdict.Allowed(Reason.NOT_PARKED))
+        assertThat(bus.sent.map { it.drop(1) }).containsExactly(listOf(36, 1, 3), listOf(36, 1, 2)).inOrder()
+
+        bus.gear = Gear.P
+        bus.car.put(Item.AEB, 1)
+        assertThat(switchOff(Assist.AEB)).isEqualTo(Verdict.Allowed())
+    }
+
+    @Test
+    fun `an asked value does not hide that the car gives none`() = runBlocking {
+        show(CarGroup.MODES)
+        until { it.regen != null }
+        bus.deaf = true
+        assertThat(repo.setRegen(RegenLevel.LOW)).isEqualTo(Verdict.Allowed())
+        bus.car.silent = true
+        assertThat(repo.state.value.regen).isEqualTo(RegenLevel.LOW)
+        assertThat(repo.setRegen(RegenLevel.HIGH)).isEqualTo(Verdict.Refused(Reason.NO_VALUE))
+        assertThat(bus.sent).hasSize(1)
+    }
+
+    @Test
+    fun `the passenger's zone moves on its own item, and the switches send their own codes`() = runBlocking {
+        show(CarGroup.CLIMATE)
+        until { it.passengerTempC == 24 }
+        repo.stepPassengerTemp(1)
+        quiet()
+        assertThat(bus.sentTo(78)).containsExactly(10)
+        assertThat(bus.sentTo(76)).isEmpty()
+        assertThat(repo.state.value.cabinTempC).isEqualTo(22)
+        bus.sent.clear()
+        listOf(ClimateSwitch.AUTO to 4, ClimateSwitch.SYNC to 3, ClimateSwitch.POWER to 18).forEach { (switch, id) ->
+            repo.setClimate(switch, true)
+            repo.setClimate(switch, false)
+            assertThat(bus.sentTo(id)).containsExactly(switch.command(true), switch.command(false)).inOrder()
+        }
+    }
+
+    @Test
+    fun `a step is dropped when its gate refuses after the fresh read`() = runBlocking {
+        show(CarGroup.CLIMATE)
+        until { it.passengerTempC == 24 && it.sync == false }
+        // Joined from the deck, before the car says so.
+        bus.deaf = true
+        assertThat(repo.stepPassengerTemp(1)).isEqualTo(Verdict.Allowed())
+        repo.setClimate(ClimateSwitch.SYNC, true)
+        quiet()
+        assertThat(bus.sentTo(78)).isEmpty()
+        assertThat(repo.state.value.passengerTempC).isEqualTo(24)
+        until { it.sync == false }
+
+        // Joined on the car's own panel since the last poll.
+        assertThat(repo.stepPassengerTemp(1)).isEqualTo(Verdict.Allowed())
+        bus.car.put(Item.SYNC, ClimateSwitch.SYNC.command(true))
+        quiet()
+        assertThat(bus.sentTo(78)).isEmpty()
+
+        // The value is gone.
+        assertThat(repo.stepTemp(1)).isEqualTo(Verdict.Allowed())
+        bus.car.silent = true
+        quiet()
+        assertThat(bus.sentTo(76)).isEmpty()
+        assertThat(repo.state.value.cabinTempC).isNull()
     }
 
     @Test
@@ -242,6 +345,7 @@ class CarRepositoryTest {
 
     private companion object {
         val HVAC = Item.TEMP.module
+        val GEARS = (0..255).associateBy { Gear.fromCode(it) }
         const val PANEL = 9
     }
 }

@@ -2,6 +2,7 @@ package com.carlosrpg.cardeck.car
 
 import app.jconfig.carbus.carinfo.BatteryMode
 import app.jconfig.carbus.carinfo.FcwLevel
+import app.jconfig.carbus.carinfo.Gear
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 
@@ -9,8 +10,9 @@ class GatesTest {
     private val sent = Verdict.Allowed()
     private fun no(reason: Reason) = Verdict.Refused(reason)
     private val car = CarState(
-        speedKmh = 0, ignitionOn = true, aeb = true, autoHold = true, laneKeep = true, collisionWarning = FcwLevel.FAR,
-        driveMode = DriveMode.ECO, evPlus = false, batteryMode = BatteryMode.FORCED, holdTarget = 50, passengerTempC = 22, sync = false,
+        speedKmh = 0, displaySpeedKmh = 0, gear = Gear.D, ignitionOn = true, aeb = true, autoHold = true, laneKeep = true,
+        collisionWarning = FcwLevel.FAR, driveModeCode = DriveMode.ECO.code, evPlus = false, batteryMode = BatteryMode.FORCED, holdTarget = 50,
+        passengerTempC = 22, sync = false,
     )
 
     @Test
@@ -18,7 +20,8 @@ class GatesTest {
         assertThat(assistGate(Assist.AEB, on = true, confirmed = false, car.copy(speedKmh = 9))).isEqualTo(sent)
         assertThat(assistGate(Assist.AEB, on = true, confirmed = false, car.copy(speedKmh = 10))).isEqualTo(no(Reason.TOO_FAST))
         assertThat(assistGate(Assist.AEB, on = false, confirmed = true, car.copy(speedKmh = 10))).isEqualTo(no(Reason.TOO_FAST))
-        assertThat(assistGate(Assist.AEB, on = false, confirmed = true, car.copy(speedKmh = null))).isEqualTo(no(Reason.NO_VALUE))
+        assertThat(assistGate(Assist.AEB, on = false, confirmed = true, car.copy(speedKmh = 10, gear = Gear.P)))
+            .isEqualTo(no(Reason.TOO_FAST))
         assertThat(assistGate(Assist.LANE, on = true, confirmed = false, car.copy(speedKmh = 120))).isEqualTo(sent)
     }
 
@@ -53,17 +56,51 @@ class GatesTest {
         assertThat(warningGate(fast)).isEqualTo(Verdict.Allowed(Reason.TOO_FAST))
         assertThat(warningGate(fast.copy(collisionWarning = FcwLevel.NEAR))).isEqualTo(sent)
         assertThat(warningGate(fast.copy(collisionWarning = FcwLevel.OFF))).isEqualTo(no(Reason.TOO_FAST))
-        assertThat(warningAfter(car.copy(speedKmh = null))).isEqualTo(FcwLevel.NEAR)
-        assertThat(warningGate(car.copy(speedKmh = null, collisionWarning = FcwLevel.OFF))).isEqualTo(no(Reason.NO_VALUE))
     }
 
     @Test
-    fun `the drive mode needs the ignition, and EV+ only takes Eco`() {
+    fun `without the display's speed only P proves that the car is slow, whatever the other item says`() {
+        Gear.entries.forEach { gear ->
+            // As on the J7 in motion: item 0 says 0.
+            val blind = car.copy(speedKmh = 0, displaySpeedKmh = null, gear = gear)
+            val parked = gear == Gear.P
+            val expected = if (parked) sent else no(Reason.NOT_PARKED)
+            assertThat(assistGate(Assist.AEB, on = false, confirmed = true, blind)).isEqualTo(expected)
+            assertThat(assistGate(Assist.AEB, on = true, confirmed = false, blind)).isEqualTo(expected)
+            assertThat(assistGate(Assist.LANE, on = false, confirmed = true, blind)).isEqualTo(sent)
+            assertThat(warningGate(blind.copy(collisionWarning = FcwLevel.OFF))).isEqualTo(expected)
+            assertThat(warningGate(blind)).isEqualTo(if (parked) sent else Verdict.Allowed(Reason.NOT_PARKED))
+            assertThat(warningAfter(blind)).isEqualTo(if (parked) FcwLevel.OFF else FcwLevel.NEAR)
+        }
+    }
+
+    @Test
+    fun `a second tap counts after a pause, for a while, and for the same thing`() {
+        val tap = SecondTap()
+        assertThat(tap.confirms(Assist.AEB, 1_000)).isFalse()
+        tap.ask(Assist.AEB, 1_000)
+        // Tapped before the question was on the screen, or as part of a double tap.
+        assertThat(tap.confirms(Assist.AEB, 900)).isFalse()
+        assertThat(tap.confirms(Assist.AEB, 1_000 + SecondTap.PAUSE_MS - 1)).isFalse()
+        assertThat(tap.confirms(Assist.AEB, 1_000 + SecondTap.PAUSE_MS)).isTrue()
+        assertThat(tap.confirms(Assist.LANE, 1_000 + SecondTap.PAUSE_MS)).isFalse()
+        assertThat(tap.confirms(Assist.AEB, 1_000 + CONFIRM_MS)).isTrue()
+        assertThat(tap.confirms(Assist.AEB, 1_001 + CONFIRM_MS)).isFalse()
+        tap.forget()
+        assertThat(tap.confirms(Assist.AEB, 1_000 + SecondTap.PAUSE_MS)).isFalse()
+    }
+
+    @Test
+    fun `the drive mode needs the ignition, and does not leave Eco in EV+`() {
+        // Snow, mud, off-road, sand: not offered, but there is a way back.
+        (3..7).forEach { code ->
+            DriveMode.entries.forEach { assertThat(driveModeGate(it, car.copy(driveModeCode = code, evPlus = true))).isEqualTo(sent) }
+        }
         assertThat(driveModeGate(DriveMode.SPORT, car.copy(speedKmh = 100))).isEqualTo(sent)
         assertThat(driveModeGate(DriveMode.SPORT, car.copy(ignitionOn = false))).isEqualTo(no(Reason.IGNITION_OFF))
         assertThat(driveModeGate(DriveMode.SPORT, car.copy(evPlus = true))).isEqualTo(no(Reason.ECO_ONLY))
-        assertThat(driveModeGate(DriveMode.ECO, car.copy(evPlus = true, driveMode = DriveMode.NORMAL))).isEqualTo(sent)
-        assertThat(driveModeGate(DriveMode.ECO, car.copy(driveMode = null))).isEqualTo(no(Reason.NO_VALUE))
+        assertThat(driveModeGate(DriveMode.ECO, car.copy(evPlus = true, driveModeCode = 1))).isEqualTo(sent)
+        assertThat(driveModeGate(DriveMode.ECO, car.copy(driveModeCode = null))).isEqualTo(no(Reason.NO_VALUE))
     }
 
     @Test

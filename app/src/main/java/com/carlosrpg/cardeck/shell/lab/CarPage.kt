@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.jconfig.carbus.carinfo.BatteryMode
 import app.jconfig.carbus.carinfo.ClimateSwitch
+import app.jconfig.carbus.carinfo.FcwLevel
 import app.jconfig.carbus.carinfo.RegenLevel
 import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.car.Assist
@@ -25,6 +26,7 @@ import com.carlosrpg.cardeck.car.DriveMode
 import com.carlosrpg.cardeck.car.Item
 import com.carlosrpg.cardeck.car.MockCar
 import com.carlosrpg.cardeck.car.Verdict
+import com.carlosrpg.cardeck.car.label
 import com.carlosrpg.cardeck.car.shown
 import com.carlosrpg.cardeck.theme.BigButton
 import com.carlosrpg.cardeck.theme.DeckTheme
@@ -38,10 +40,9 @@ internal fun CarValues(car: CarRepository) = Column(verticalArrangement = spaced
     val raw by car.raw.collectAsStateWithLifecycle()
     Words(stringResource(R.string.car_title), size = 26, bold = true)
     Words(stringResource(R.string.car_check), size = 20)
-    Line(stringResource(R.string.car_gear), state.gear.name, "")
     // R, E, H, S: the module (read-only, energy, climate, settings), then the item.
     Item.entries.forEach { item ->
-        val value = text(item.value(state))?.let { "$it ${item.unit}" } ?: "–"
+        val value = text(item.value(state))?.let { "$it ${item.unit}".trim() } ?: "–"
         Line(stringResource(item.label), value, "${MODULES[item.module]}${item.id} ${raw[item]?.joinToString(" ") ?: "–"}")
     }
 }
@@ -60,6 +61,10 @@ private fun Line(label: String, value: String, raw: String) = Row(horizontalArra
 private fun text(value: Any?): String? = when (value) {
     null -> null
     is Boolean -> stringResource(if (value) R.string.active else R.string.inactive)
+    is DriveMode -> stringResource(value.label)
+    is BatteryMode -> stringResource(value.label)
+    is RegenLevel -> stringResource(value.label)
+    is FcwLevel -> stringResource(value.label)
     is Double -> "%.1f".format(value)
     is List<*> -> value.map { text(it) ?: "–" }.joinToString("  ")
     else -> value.toString()
@@ -70,7 +75,6 @@ private fun text(value: Any?): String? = when (value) {
 internal fun MockCarButtons(mock: MockCar, car: CarRepository) = Column(verticalArrangement = spacedBy(8.dp)) {
     val scope = rememberCoroutineScope()
     var said by remember { mutableStateOf<Verdict?>(null) }
-    var asking by remember { mutableStateOf<Assist?>(null) }
     val on = stringResource(R.string.active)
     val off = stringResource(R.string.inactive)
     val last = when (val v = said) {
@@ -125,19 +129,14 @@ internal fun MockCarButtons(mock: MockCar, car: CarRepository) = Column(vertical
         Try(on) { car.setDefrost(true) }
         Try(off) { car.setDefrost(false) }
     }
-    Group(R.string.car_drive_mode) { DriveMode.entries.forEach { m -> Try(m.name) { car.setDriveMode(m) } } }
-    Group(R.string.car_battery_mode) { BatteryMode.entries.forEach { m -> Try(m.name) { car.setBatteryMode(m) } } }
-    Group(R.string.car_regen) { RegenLevel.entries.forEach { l -> Try(l.name) { car.setRegen(l) } } }
+    Group(R.string.car_drive_mode) { DriveMode.entries.forEach { m -> Try(stringResource(m.label)) { car.setDriveMode(m) } } }
+    Group(R.string.car_battery_mode) { BatteryMode.entries.forEach { m -> Try(stringResource(m.label)) { car.setBatteryMode(m) } } }
+    Group(R.string.car_regen) { RegenLevel.entries.forEach { l -> Try(stringResource(l.label)) { car.setRegen(l) } } }
     Group(R.string.car_hold_target) { listOf(30, 50, 80).forEach { p -> Try("$p%") { car.setHoldTarget(p) } } }
     Assist.entries.forEach { assist ->
         Group(assist.item.label) {
             Try(on) { car.setAssist(assist, true) }
-            // A second tap on the same one confirms, as a card would do it.
-            Try(off) {
-                val verdict = car.setAssist(assist, false, confirmed = asking == assist)
-                asking = assist.takeIf { verdict == Verdict.Confirm }
-                verdict
-            }
+            Try(off) { car.setAssist(assist, false) }
         }
     }
     Group(R.string.car_collision_warning) { Try("→") { car.cycleCollisionWarning() } }
