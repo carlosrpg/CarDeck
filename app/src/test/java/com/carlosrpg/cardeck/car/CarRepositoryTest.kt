@@ -1,0 +1,247 @@
+package com.carlosrpg.cardeck.car
+
+import app.jconfig.carbus.carinfo.BatteryMode
+import app.jconfig.carbus.carinfo.CarBus
+import app.jconfig.carbus.carinfo.ClimateSwitch
+import app.jconfig.carbus.carinfo.Gear
+import app.jconfig.carbus.carinfo.RegenLevel
+import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+
+/** In real time, as the timings are part of what is tested; waits are for a condition, because a CI machine can be slow. */
+class CarRepositoryTest {
+    /** Notes what is read and written. A write in [deaf] is not taken by the car. */
+    private class Bus(val car: MockCar = MockCar()) : CarBus by car {
+        val sent = CopyOnWriteArrayList<List<Int>>()
+        val read = CopyOnWriteArrayList<Int>()
+        @Volatile var deaf = false
+        @Volatile var connected = true
+        @Volatile var clock = 0L
+        /** Raised by a climate write, as the car may do. */
+        @Volatile var raisesPanel = false
+        @Volatile var panel = 0
+
+        override fun isServiceConnected() = connected
+
+        override fun sendItemValue(module: Int, id: Int, value: Int) {
+            sent += listOf(module, id, value)
+            if (module == HVAC && id == PANEL) panel = if (value == 1) 1 else 0 else if (module == HVAC && raisesPanel) panel = 1
+            if (!deaf) car.sendItemValue(module, id, value)
+        }
+
+        override fun sendItemValues(module: Int, id: Int, values: IntArray) {
+            sent += listOf(module, id) + values.toList()
+            if (!deaf) car.sendItemValues(module, id, values)
+        }
+
+        override fun getItemValueOrNull(module: Int, id: Int): Int? {
+            if (module == HVAC && id == PANEL) return panel
+            read += module * 1000 + id
+            return car.getItemValueOrNull(module, id)
+        }
+
+        fun reads(item: Item) = read.count { it == item.module * 1000 + item.id }
+        fun sentTo(id: Int) = sent.filter { it[0] == HVAC && it[1] == id }.map { it[2] }
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val bus = Bus()
+    private var hides = 0
+    private val repo = CarRepository(bus, scope, { Gear.D }, { hides++ }, { System.nanoTime() / 1_000_000 + bus.clock })
+
+    @AfterEach
+    fun stop() = scope.cancel()
+
+    private fun show(vararg groups: CarGroup): Job = scope.launch { repo.watch(*groups).collect {} }
+
+    private suspend fun until(what: (CarState) -> Boolean) = withTimeout(10_000) { repo.state.first(what) }
+
+    private suspend fun quiet() = delay(CarRepository.DEBOUNCE_MS + CarRepository.SETTLE_MS + CarRepository.PANEL_WATCH_MS)
+
+    @Test
+    fun `only what is shown is read, and nothing once it is gone`() = runBlocking {
+        delay(200)
+        assertThat(bus.read).isEmpty()
+        val strip = show(CarGroup.OUTSIDE)
+        val card = show(CarGroup.OUTSIDE, CarGroup.MODES)
+        val s = until { it.regen != null && it.gear == Gear.D }
+        assertThat(s.outsideTempC).isEqualTo(14)
+        assertThat(s.batterySoc).isNull()
+        assertThat(bus.reads(Item.SOC)).isEqualTo(0)
+
+        card.cancelAndJoin()
+        delay(200)
+        val modes = bus.reads(Item.REGEN)
+        val outside = bus.reads(Item.OUTSIDE)
+        delay(CarRepository.POLL_MS + 300)
+        assertThat(bus.reads(Item.REGEN)).isEqualTo(modes)
+        assertThat(bus.reads(Item.OUTSIDE)).isGreaterThan(outside)
+
+        strip.cancelAndJoin()
+        delay(200)
+        val all = bus.read.size
+        delay(CarRepository.POLL_MS + 300)
+        assertThat(bus.read).hasSize(all)
+    }
+
+    @Test
+    fun `nothing is written without a tap - at start, when shown again, on reconnect`() = runBlocking {
+        bus.connected = false
+        val everything = CarGroup.entries.toTypedArray()
+        val first = show(*everything)
+        delay(300)
+        // Before the car's service connects a 0 would decode as regeneration High.
+        assertThat(repo.state.value.copy(gear = Gear.UNKNOWN)).isEqualTo(CarState())
+        bus.connected = true
+        until { it.regen != null }
+        first.cancelAndJoin()
+        show(*everything)
+        delay(CarRepository.POLL_MS + 300)
+        bus.car.silent = true
+        until { it.regen == null }
+        bus.car.silent = false
+        until { it.regen != null }
+        assertThat(bus.sent).isEmpty()
+    }
+
+    @Test
+    fun `a tap refused by the disconnected car is not sent when it comes back`() = runBlocking {
+        show(CarGroup.MODES, CarGroup.CLIMATE)
+        until { it.regen != null }
+        repo.stepTemp(1)
+        bus.connected = false
+        assertThat(repo.setRegen(RegenLevel.HIGH)).isEqualTo(Verdict.Refused(Reason.NOT_CONNECTED))
+        delay(CarRepository.DEBOUNCE_MS + 300)
+        bus.connected = true
+        delay(CarRepository.POLL_MS + CarRepository.ANSWER_MS)
+        assertThat(bus.sent).isEmpty()
+        assertThat(repo.state.value.cabinTempC).isEqualTo(22)
+    }
+
+    @Test
+    fun `taps on a stepper add up and go out as single steps on the set item`() = runBlocking {
+        show(CarGroup.CLIMATE)
+        until { it.fanLevel != null }
+        repeat(5) { repo.stepTemp(1) }
+        repeat(2) { repo.stepTemp(-1) }
+        repo.setFan(5)
+        // At once, before the car knows.
+        assertThat(repo.state.value.cabinTempC).isEqualTo(25)
+        assertThat(repo.state.value.fanLevel).isEqualTo(5)
+        assertThat(bus.sent).isEmpty()
+        quiet()
+        assertThat(bus.sentTo(76)).containsExactly(8, 9, 10).inOrder()
+        // 77 sets the level quietly; a write on 12, where it is read, raises the car's panel.
+        assertThat(bus.sentTo(77)).containsExactly(4, 5).inOrder()
+        assertThat(bus.sentTo(12)).isEmpty()
+        assertThat(repo.state.value.cabinTempC).isEqualTo(25)
+    }
+
+    @Test
+    fun `the asked value shows until the car answers or the time is up`() = runBlocking {
+        show(CarGroup.MODES)
+        until { it.regen != null }
+        assertThat(repo.setRegen(RegenLevel.HIGH)).isEqualTo(Verdict.Allowed())
+        until { it.regen == RegenLevel.HIGH }
+
+        bus.deaf = true
+        assertThat(repo.setRegen(RegenLevel.LOW)).isEqualTo(Verdict.Allowed())
+        assertThat(repo.state.value.regen).isEqualTo(RegenLevel.LOW)
+        delay(CarRepository.POLL_MS + 300)
+        assertThat(repo.state.value.regen).isEqualTo(RegenLevel.LOW)
+        until { it.regen == RegenLevel.HIGH }
+        assertThat(bus.sent).hasSize(2)
+    }
+
+    @Test
+    fun `a gate is checked against the car as it is now, not the last poll`() = runBlocking {
+        show(CarGroup.ASSIST, CarGroup.DRIVE)
+        until { it.aeb == true }
+        bus.car.setSpeed(60)
+        assertThat(repo.setAssist(Assist.AEB, on = false, confirmed = true)).isEqualTo(Verdict.Refused(Reason.TOO_FAST))
+        bus.car.setSpeed(0)
+        bus.car.setIgnition(false)
+        assertThat(repo.setAssist(Assist.LANE, on = true)).isEqualTo(Verdict.Refused(Reason.IGNITION_OFF))
+        bus.car.setIgnition(true)
+        assertThat(repo.setAssist(Assist.AEB, on = false)).isEqualTo(Verdict.Confirm)
+        assertThat(bus.sent).isEmpty()
+        assertThat(repo.setAssist(Assist.AEB, on = false, confirmed = true)).isEqualTo(Verdict.Allowed())
+        assertThat(repo.state.value.aeb).isFalse()
+        assertThat(bus.sent).containsExactly(listOf(Item.AEB.module, Item.AEB.id, 2))
+        bus.car.silent = true
+        assertThat(repo.setAssist(Assist.AEB, on = true)).isEqualTo(Verdict.Refused(Reason.NO_VALUE))
+    }
+
+    @Test
+    fun `every other control writes its own command and reads back`() = runBlocking {
+        show(CarGroup.CLIMATE, CarGroup.MODES, CarGroup.ASSIST)
+        until { it.acOn == true && it.driveMode != null && it.autoHold != null }
+        repo.setClimate(ClimateSwitch.AC, false)
+        repo.setClimate(ClimateSwitch.RECIRCULATION, true)
+        repo.setDefrost(true)
+        repo.setDriveMode(DriveMode.SPORT)
+        repo.setHoldTarget(95)
+        repo.setBatteryMode(BatteryMode.SMART)
+        repo.setAssist(Assist.AUTO_HOLD, on = false)
+        repo.cycleCollisionWarning()
+        assertThat(bus.sent.map { it.drop(1) }).containsExactly(
+            listOf(1, 2), listOf(8, 1), listOf(24, 1), listOf(4, 2), listOf(92, 80), listOf(55, 2), listOf(153, 2), listOf(36, 1, 3),
+        ).inOrder()
+        delay(CarRepository.ANSWER_MS + 500)
+        val s = repo.state.value
+        assertThat(listOf(s.acOn, s.recirculation, s.defrost, s.autoHold)).containsExactly(false, true, true, false).inOrder()
+        assertThat(s.driveMode).isEqualTo(DriveMode.SPORT)
+        assertThat(s.holdTarget).isEqualTo(80)
+        assertThat(s.batteryMode).isEqualTo(BatteryMode.SMART)
+    }
+
+    @Test
+    fun `a panel the write raised is closed, one the driver had open is not`() = runBlocking {
+        show(CarGroup.CLIMATE)
+        until { it.acOn != null }
+        bus.raisesPanel = true
+        repo.setClimate(ClimateSwitch.AC, false)
+        // Another write while the panel is up from the first one.
+        repo.setClimate(ClimateSwitch.AUTO, true)
+        delay(500)
+        assertThat(bus.panel).isEqualTo(0)
+        assertThat(hides).isAtLeast(1)
+        assertThat(bus.sentTo(9)).contains(2)
+        quiet()
+
+        bus.sent.clear()
+        bus.panel = 1
+        repo.setClimate(ClimateSwitch.AC, true)
+        quiet()
+        assertThat(bus.panel).isEqualTo(1)
+        assertThat(bus.sentTo(9)).isEmpty()
+    }
+
+    @Test
+    fun `a tap that had to wait too long is dropped`() = runBlocking {
+        show(CarGroup.CLIMATE)
+        until { it.cabinTempC != null }
+        repo.stepTemp(1)
+        bus.clock = CarRepository.LATE_MS + 1
+        delay(CarRepository.DEBOUNCE_MS + 500)
+        assertThat(bus.sent).isEmpty()
+    }
+
+    private companion object {
+        val HVAC = Item.TEMP.module
+        const val PANEL = 9
+    }
+}

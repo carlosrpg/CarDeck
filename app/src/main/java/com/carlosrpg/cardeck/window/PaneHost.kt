@@ -14,7 +14,10 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.Density
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
@@ -32,11 +35,17 @@ class PaneHost<T>(private val owner: T, private val onFailure: (Throwable) -> Un
 
     private val panes = LinkedHashMap<String, Pane>()
 
+    /** Stopped while [hidden], so that what the panes collect with the lifecycle, the car's values above all, is not read then. */
+    private val onScreen = object : LifecycleOwner {
+        override val lifecycle = LifecycleRegistry(this).apply { currentState = Lifecycle.State.CREATED }
+    }
+
     /** Off the screen at once, kept for later: no touch, no drawing. */
     var hidden = true
         set(value) {
             field = value
             panes.values.forEach(::setVisibility)
+            onScreen.lifecycle.currentState = if (value) Lifecycle.State.CREATED else Lifecycle.State.RESUMED
         }
 
     /**
@@ -49,7 +58,9 @@ class PaneHost<T>(private val owner: T, private val onFailure: (Throwable) -> Un
         content: @Composable () -> Unit,
     ) {
         if (bounds.width <= 0 || bounds.height <= 0) return remove(id)
-        val drawn: @Composable () -> Unit = { CompositionLocalProvider(LocalDensity provides Density(unit, 1f), content = content) }
+        val drawn: @Composable () -> Unit = {
+            CompositionLocalProvider(LocalDensity provides Density(unit, 1f), LocalLifecycleOwner provides onScreen, content = content)
+        }
         guarded {
             val old = panes[id]
             if (old != null && old.bar == bar) {

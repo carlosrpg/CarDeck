@@ -139,7 +139,9 @@ A page that stays in the app (`shell/lab`), for the owner to run in the car by h
 asks what the eyes see; the gear and the camera are logged with times. Results are on the page and in a text file in the app's external
 files folder. The test of the car's bars comes first and starts between them, so that the answers can be seen. If the deck may not show
 (gear, camera), the test ends without an answer and the page says why; the page itself never opens over the camera or a projection.
-It writes nothing to the car. In the mock build it also flips the simulated gear and camera, "no value" included.
+It also lists every value read from the car with its raw number, to hold against the car's display. It writes nothing to the car. In the
+mock build it also flips the simulated gear and camera, "no value" included, moves the simulated car (speed, ignition, no value at
+all) and tries every control against it.
 
 ## Packages (`com.carlosrpg.cardeck`)
 
@@ -149,7 +151,7 @@ It writes nothing to the car. In the mock build it also flips the simulated gear
 | `theme` | Six skins x dark/light, gauges, wallpapers, shared Compose controls | `model` |
 | `window` | `WindowEngine` (app windows), `PaneHost` (overlays), geometry, accessibility service, visibility rules | `model` |
 | `apps` | Installed apps, icons, running list, launching | `model`, `window` |
-| `car` | `CarRepository` (climate, energy, assist, speed, gear, tyres...), mock and CarInfo sources | carbus |
+| `car` | `CarRepository` (climate, energy, assist, speed, tyres...), its gates, the simulated car | carbus |
 | `media`, `nav`, `weather`, `trip`, `messages`, `notifications`, `cluster` | One feed each, as `StateFlow` | `car` where needed |
 | `cards` | One composable per card type; reads feeds, draws with `theme` | all feeds |
 | `shell` | Deck service, controller (single source of UI state), bars, pages, sheets | everything |
@@ -216,8 +218,21 @@ the car's quirks. Both apps can be installed together: never clear Trip B, never
 - Reads and writes go through jconfig-carbus (`app/libs`). **Nothing writes to the car on its own**: every write starts from a tap or a
   released slider. Keep QuickSettings' gates (ignition on, emergency braking below 10 km/h, second tap to turn a safety function off).
 - `CarInfoProxy.init()` on the main thread. A wrong id reads 0, so use the nullable reads. No subscribe: poll (2 s while shown).
-- Climate writes use the "set" items and the close-panel watch, as QuickSettings does.
+- Climate writes use the "set" items, one step for each command, and the close-panel watch, as QuickSettings does.
 - Regeneration needs no interlock.
+- One bus for the process (`DeckApp`). The gear and the camera are read by `CarSignals`, for the rule that hides the deck; everything
+  else by `CarRepository`, which takes the gear from there.
+- **Reading.** A card or bar collects `car.watch(groups)` with its lifecycle, and only those groups are polled. Panes have a lifecycle of
+  their own, stopped while the deck is hidden (`PaneHost`), so nothing is read then. Null is "the car gave no value": a failed read, a
+  car not connected, no answer for 12 s. Where 0 is a real value (regeneration, recirculation, drive mode) an item the car never sent
+  cannot be told from it.
+- **Writing.** Each control is one function of `CarRepository`. It reads the car again, asks a pure gate (`Gates.kt`) and answers
+  `Allowed`, `Confirm` (tap again) or `Refused` with a reason to show. The asked value shows until the car says the same, or for 4 s.
+  Taps on a stepper add up. A write that could not go out within 5 s of its tap is dropped, never sent later.
+- The speed is the higher of items 0 and 119: on the J7 item 0 reads 0 on the move. QuickSettings also holds the GPS speed against the
+  10 km/h gate; the deck has no location yet.
+- Drive mode, which QuickSettings does not have, is gated as in the stock settings: ignition on, and only Eco in EV+ (**unverified**).
+  So is the windscreen defrost's item (**unverified**). No trip meter is ever written.
 
 ## Look and size
 

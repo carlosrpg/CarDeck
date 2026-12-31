@@ -2,16 +2,18 @@ package com.carlosrpg.cardeck.shell
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.util.Log
 import app.jconfig.carbus.carinfo.CarBus
 import app.jconfig.carbus.carinfo.CarInfoProxy
 import app.jconfig.carbus.carinfo.TelemetryIds
 import app.jconfig.carbus.carinfo.VDEventCarInfo
 import app.jconfig.carbus.mock.MockBus
-import app.jconfig.carbus.mock.MockCarBus
 import app.jconfig.carbus.mock.MockCarEventTransport
 import app.jconfig.carbus.vdbus.CarEventClient
 import com.carlosrpg.cardeck.BuildConfig
+import com.carlosrpg.cardeck.car.CarRepository
+import com.carlosrpg.cardeck.car.MockCar
 import com.carlosrpg.cardeck.model.ConfigStore
 import com.carlosrpg.cardeck.model.DeckConfig
 import com.carlosrpg.cardeck.shell.lab.Lab
@@ -32,6 +34,7 @@ import kotlinx.coroutines.launch
 class DeckApp : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     lateinit var signals: CarSignals private set
+    lateinit var car: CarRepository private set
 
     /** The simulated car of the emulator build; null in the car. */
     val mock = if (BuildConfig.USE_MOCK) MockSignals() else null
@@ -51,11 +54,27 @@ class DeckApp : Application() {
             null.also { Log.w(TAG, "no VDBus", e) }
         }
         signals = CarSignals(bus, events)
+        car = CarRepository(bus, scope, signals::gear, ::hideClimatePanel)
         config = scope.async(Dispatchers.IO) { ConfigStore(File(filesDir, "deck.json")).load() }
         scope.launch {
             // Time for the system to bind the service itself: forcing it would cut off one that is just connecting.
             delay(BIND_GRACE_MS)
             DeckAccessibilityService.enable(this@DeckApp)
+        }
+    }
+
+    /**
+     * Asks the car's climate app to hide its panel now, as the car's own settings app does; the close request on HVAC item 9 that
+     * follows keeps it from coming back. Best effort: the service may refuse a third-party app.
+     */
+    private fun hideClimatePanel() {
+        try {
+            startService(
+                Intent().setClassName("com.desaysv.svhvac", "com.desaysv.svhvac.service.HvacService")
+                    .putExtra("type", "com.desaysv.svhvac.CLOSE_PANEL"),
+            )
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "climate panel", e)
         }
     }
 
@@ -67,9 +86,9 @@ class DeckApp : Application() {
 
 val Context.deck get() = applicationContext as DeckApp
 
-/** The gear and the camera of a car that is not there. */
+/** A car that is not there: its values and its camera. */
 class MockSignals {
-    val bus = MockCarBus()
+    val bus = MockCar()
     val events = MockBus()
 
     init {
