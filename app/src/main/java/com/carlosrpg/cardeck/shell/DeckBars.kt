@@ -186,7 +186,8 @@ fun Dock(service: DeckService, state: DeckState) = OnWallpaper {
             onLess = { service.tell { repo.stepFan(-1) } }, onMore = { service.tell { repo.stepFan(1) } },
         )
         Stepper(
-            "", stringResource(R.string.label_volume), if (wide) Modifier.weight(232f).padding(horizontal = 6.dp) else Modifier, DeckIcon.VOLUME,
+            "", stringResource(R.string.label_volume), if (wide) Modifier.weight(232f).padding(horizontal = 6.dp) else Modifier,
+            DeckIcon.VOLUME,
             onLess = { service.stepVolume(AudioManager.ADJUST_LOWER) }, onMore = { service.stepVolume(AudioManager.ADJUST_RAISE) },
         )
         if (opener && state.config.driverSide == DriverSide.RIGHT) rail()
