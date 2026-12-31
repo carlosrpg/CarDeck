@@ -70,7 +70,7 @@ class BackdropActivity : ComponentActivity() {
                 window.setFlags(if (floats) WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE else 0, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
             }
         }
-        if (savedInstanceState == null) opened(intent)
+        if (savedInstanceState == null) opened(intent) else DeckService.start(this, DeckService.ACTION_RETURN)
     }
 
     override fun onNewIntent(intent: Intent) {

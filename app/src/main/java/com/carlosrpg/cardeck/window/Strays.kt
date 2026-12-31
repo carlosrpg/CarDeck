@@ -20,8 +20,8 @@ class Strays {
             decided = false
             return false
         }
-        // An owner that is not known yet: decided at the next look.
-        if (reason == HideReason.OTHER_APP && windows.any { it.packageName == null }) return false
+        // The windows, or the owner of one, are not known yet: decided at the next look.
+        if (reason == HideReason.SCREEN_UNKNOWN || reason == HideReason.OTHER_APP && windows.any { it.packageName == null }) return false
         alone = alone && reason == HideReason.OTHER_APP &&
             windows.all { w -> w.packageName in placed || placed.values.any { it.holds(w.bounds) } }
         if (!alone || decided) return false

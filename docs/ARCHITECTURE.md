@@ -90,8 +90,21 @@ three times, then waits for the user, and never writes the list when it could no
 
 The car's Home button starts the stock launcher and then sends the permission-free broadcast
 `com.desaysv.systemui.ACTION_CLICK_HOME_MENU_KEY`; the deck answers by showing the current layout (setting, on by default). It also starts
-with the car (setting, on by default). "Leave CarDeck" in the settings closes it until it is opened again or the car starts. If the system
-restarts the service by itself, perhaps after a crash, the deck waits for the user.
+with the car (setting, on by default). "Leave CarDeck" in the settings closes it until it is opened again or the car starts.
+
+**After its process is killed** the deck comes back by itself, the layout as in the configuration, without the page or the app of the
+centre. The service keeps two facts in its own small file: whether the deck is open, and whether it had the screen (an app that the user
+put in front gives no). The system starts the service again with no intent, or Android restores the backdrop first; both do the same, and
+the second one nothing. The pure `Past.comeBack` decides:
+- the user had closed it: nothing;
+- an app of the user was in front: open, but behind it;
+- otherwise in front, as soon as the gear, the camera, a phone projection and the accessibility service allow, like any other time that
+  the deck comes up. If the user has meanwhile opened another app over the whole screen, or a page of ours is open, it stays behind
+  (`mayCover`);
+- the fourth time within ten minutes: it stays closed until the user opens it, because the drawing itself may be what kills it.
+
+While the deck is open and its accessibility service is not there, the service of the deck asks for it again, up to the three times above.
+Coming back sends nothing to the car.
 
 ### App windows
 

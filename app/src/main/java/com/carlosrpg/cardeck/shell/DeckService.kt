@@ -124,7 +124,19 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
 
     /** The backdrop has to come in front of what is there, as soon as the car and the permissions allow. */
     private var raise = false
+
+    /** Nobody asked for [raise]: the process was killed, and the deck comes back by itself. */
+    private var unasked = false
     private var keyboard = false
+
+    private val store by lazy { getSharedPreferences("past", MODE_PRIVATE) }
+    private var past = Past()
+        set(value) {
+            if (value == field) return
+            field = value
+            store.edit().putBoolean("open", value.open).putBoolean("front", value.front)
+                .putString("returns", value.returns.joinToString(",")).apply()
+        }
 
     private val _arranged = MutableStateFlow<List<AppReport>?>(null)
     /** What became of each app of the scene; null: not all are placed yet. */
@@ -171,7 +183,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             if (instead != null) return instead()
             lifecycleScope.launch {
                 controller.ready()
-                if (config.answerHome) open(front = true, DeckEvent.Home)
+                if (config.answerHome) openAsked(DeckEvent.Home)
             }
         }
     }
@@ -183,6 +195,8 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         engine = WindowEngine(this, BackdropActivity::class.java, DeckAccessibilityService::current, Tasks(this, lifecycleScope))
         panes = PaneHost(this) { stopFloating() }
         measure()
+        val returns = store.getString("returns", null).orEmpty().split(',').mapNotNull(String::toLongOrNull)
+        past = Past(store.getBoolean("open", false), store.getBoolean("front", false), returns)
         registerReceiver(home, IntentFilter(ACTION_HOME))
         deck.signals.start(lifecycleScope)
         lifecycleScope.launch { controller.state.collect { if (following && !changing && it !== drawn) open() } }
@@ -203,6 +217,13 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
                 withTimeoutOrNull(CHECK_MS) { DeckAccessibilityService.screen.first { it !== seen } }
             }
         }
+        lifecycleScope.launch {
+            // After a kill the one try of the start may not be enough. The backdrop also tries, but it stays behind without the service.
+            while (true) {
+                delay(ENABLE_MS)
+                if (scene != null) DeckAccessibilityService.enable(this@DeckService)
+            }
+        }
         // At once when the gear or the camera changes, too.
         lifecycleScope.launch { deck.signals.raw.collect { check() } }
         running.value = this
@@ -213,18 +234,22 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         when (intent?.action) {
             ACTION_SHOW -> lifecycleScope.launch {
                 controller.ready()
-                open(front = true)
+                openAsked()
             }
             ACTION_BOOT -> lifecycleScope.launch {
                 controller.ready()
                 if (config.startWithCar) {
-                    open(front = true)
+                    openAsked()
                 } else if (!_state.value.wanted) {
+                    past = Past()
                     stopSelf()
                 }
             }
-            // Restarted by the system, perhaps after a crash: wait for the user instead of taking the screen again.
-            else -> Unit
+            // The process was killed. The system starts the service again with no intent, or the backdrop comes first: whichever it is.
+            ACTION_RETURN, null -> lifecycleScope.launch {
+                controller.ready()
+                comeBack()
+            }
         }
         return START_STICKY
     }
@@ -244,6 +269,24 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         // Android has moved the apps with the screen. Out of their cells they look like other apps, and the deck may have hidden for them.
         val front = turned && (!panes.hidden || strays.alone)
         if (following) open(front) else show(if (turned) now.again() else now, front)
+    }
+
+    /** By the user, or because the car has started: whatever happened before no longer counts. */
+    private fun openAsked(event: DeckEvent? = null) {
+        past = past.copy(returns = emptyList())
+        unasked = false
+        open(front = true, event)
+    }
+
+    /** What stays away from the camera, a projection and an unknown car is [check], as whenever the deck comes up. */
+    private fun comeBack() {
+        if (scene != null) return
+        val (what, next) = past.comeBack(SystemClock.elapsedRealtime())
+        Log.i(TAG, "after a kill: $what")
+        past = next
+        if (what == ComeBack.NO) return
+        unasked = true
+        open(front = what == ComeBack.FRONT)
     }
 
     /** The user's deck, as [controller] has it after [event]. [front]: other apps may be in front of it now, so it has to come up. */
@@ -273,6 +316,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         scene = new
         measure()
         _state.value = _state.value.copy(wanted = true)
+        if (following) past = past.copy(open = true, front = past.front || front)
         if (front) {
             asked = null
             interrupt()
@@ -404,6 +448,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
 
     /** Closes the deck until it is opened again, and gives the screen back to the car's launcher. */
     fun leave() {
+        past = Past()
         stopFloating()
         controller.send(DeckEvent.Home)
         startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -420,6 +465,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         scene = null
         following = false
         raise = false
+        unasked = false
         panes.removeAll()
         panes.hidden = true
         engine.release()
@@ -450,17 +496,33 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             interrupt()
             asked = null
         }
+        val apps = screen?.apps.orEmpty()
         // The camera or a phone projection stays in front; the deck comes up when it is over.
         if (raise && !missing && reason !in STAY_AWAY) {
-            raise = false
-            engine.showBackdrop()
+            val may = when {
+                !unasked -> true
+                reason == HideReason.OWN_PAGE -> false
+                else -> screen?.let { mayCover(apps, frame.usable, launcher) }
+            }
+            if (may != null) {
+                raise = false
+                unasked = false
+            }
+            if (may == true) engine.showBackdrop()
         }
         val now = SystemClock.elapsedRealtime()
-        val apps = screen?.apps.orEmpty()
         // Both have to see every look, so neither may be skipped.
         val late = leftovers.toCover(reason, apps, engine.placed.value, now)
-        val stray = strays.toReturn(reason, apps, engine.placed.value, now)
+        // Also those of steps that were cut short, which the engine does not know in their places.
+        val cells = scene?.apps.orEmpty().entries.associate { (app, cell) -> app.substringBefore('/') to frame.window(cell) }
+        val stray = strays.toReturn(reason, apps, cells + engine.placed.value, now)
         if (onPurpose) strays.forget()
+        // For a new process. While the deck still waits to come up, what is in front is not what the user put over it.
+        if (following && !raise) when (reason) {
+            null -> past = past.copy(front = true)
+            HideReason.OTHER_APP -> past = past.copy(front = strays.alone)
+            else -> Unit
+        }
         if (late || stray && !onPurpose) engine.showBackdrop()
         if (reason != null) return
         if ((screen?.keyboard != null) != keyboard) {
@@ -584,6 +646,10 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         frame = DeckFrame(screen, bars, coverOverride ?: config.coverBars, config.driverSide, config.showRail || !following, caption)
     }
 
+    private val launcher by lazy {
+        packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)?.activityInfo?.packageName
+    }
+
     private fun notification(): Notification {
         getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.app_name), NotificationManager.IMPORTANCE_MIN))
@@ -597,6 +663,8 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         private const val NOTIFICATION_ID = 1
         private const val CHANNEL = "deck"
         private const val CHECK_MS = 250L
+        /** Longer than the system takes to bind the service itself, which another try would cut off. */
+        private const val ENABLE_MS = 5_000L
         /**
          * The title bar that Android 11 draws on a freeform window: 57 pixels on the emulator. **Not yet seen on the car**, where the
          * diagnostics ask for it. For a car that draws none, 0 is the only change needed: no gap is left over the window.
@@ -615,6 +683,8 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         private val STAY_AWAY = IN_FRONT + HideReason.CAR_UNKNOWN
         const val ACTION_SHOW = "show"
         const val ACTION_BOOT = "boot"
+        /** After the process was killed: open again if it was open. */
+        const val ACTION_RETURN = "return"
         /** Only up and listening. */
         const val ACTION_IDLE = "idle"
 
