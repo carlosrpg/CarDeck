@@ -14,11 +14,10 @@ class DeckConfigTest {
         save(change(edit(source, Grid.PORTRAIT)!!), slot, name).value
 
     @Test
-    fun `next and previous wrap`() {
-        assertThat(config.currentLayout.id).isEqualTo("duo")
-        assertThat(config.turn(1).currentLayout.id).isEqualTo("navegar")
-        assertThat(config.turn(-1).currentLayout.id).isEqualTo("painel")
-        assertThat(config.turn(1).turn(1).turn(1)).isEqualTo(config)
+    fun `the next and the previous layout go around`() {
+        assertThat(config.slotAfter(1)).isEqualTo(1)
+        assertThat(config.slotAfter(-1)).isEqualTo(2)
+        assertThat(config.copy(selected = 2).slotAfter(1)).isEqualTo(0)
     }
 
     @Test

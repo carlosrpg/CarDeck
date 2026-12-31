@@ -391,26 +391,35 @@ fun Stepper(
     }
 }
 
-/** The layout switch of the dock: arrows, the name, and a dot for each of [count]. [onName]: a tap on the name. */
+/**
+ * The switch of the dock: arrows, each off when nothing comes on its side, the name, and a dot for each of [count]. [onName]: a tap on
+ * the name.
+ */
 @Composable
 fun Pager(name: String, count: Int, selected: Int, modifier: Modifier = Modifier, onName: () -> Unit, onTurn: (Int) -> Unit) {
     val colors = DeckTheme.colors
     Row(modifier.size(244.dp, 72.dp).background(colors.button, DeckTheme.style.button), verticalAlignment = Alignment.CenterVertically) {
         val end = Modifier.width(58.dp).fillMaxHeight()
-        IconButton(DeckIcon.CHEVRON_LEFT, stringResource(R.string.previous_layout), end, fill = Color.Transparent) { onTurn(-1) }
+        IconButton(DeckIcon.CHEVRON_LEFT, stringResource(R.string.dock_previous), end, enabled = selected > 0, fill = Color.Transparent) {
+            onTurn(-1)
+        }
         Column(
             Modifier.weight(1f).fillMaxHeight().press(DeckTheme.style.button, Color.Transparent, onClick = onName),
             spacedBy(8.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
         ) {
             Words(name, size = 17, bold = true, maxLines = 1)
-            Row(horizontalArrangement = spacedBy(7.dp)) {
+            val dot = if (count > 5) 6.dp else 9.dp
+            Row(horizontalArrangement = spacedBy(if (count > 5) 4.dp else 7.dp)) {
                 repeat(count) { i ->
                     val on = i == selected
-                    Spacer(Modifier.size(if (on) 22.dp else 9.dp, 9.dp).background(if (on) colors.accent else colors.track, CircleShape))
+                    Spacer(Modifier.size(if (on) dot * 2.5f else dot, dot).background(if (on) colors.accent else colors.track, CircleShape))
                 }
             }
         }
-        IconButton(DeckIcon.CHEVRON_RIGHT, stringResource(R.string.next_layout), end, fill = Color.Transparent) { onTurn(1) }
+        val more = selected < count - 1
+        IconButton(DeckIcon.CHEVRON_RIGHT, stringResource(R.string.dock_next), end, enabled = more, fill = Color.Transparent) {
+            onTurn(1)
+        }
     }
 }
 

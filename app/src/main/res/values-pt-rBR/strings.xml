@@ -81,8 +81,8 @@
     <string name="unavailable">Indisponível</string>
     <string name="less">Diminuir %1$s</string>
     <string name="more">Aumentar %1$s</string>
-    <string name="previous_layout">Layout anterior</string>
-    <string name="next_layout">Próximo layout</string>
+    <string name="dock_previous">Anterior</string>
+    <string name="dock_next">Próximo</string>
     <string name="skin_aurora">Aurora</string>
     <string name="skin_chrono">Cronógrafo</string>
     <string name="skin_horizon">Horizonte</string>
@@ -263,6 +263,7 @@
     <string name="enlarge">Ampliar</string>
     <string name="reduce">Voltar ao layout</string>
     <string name="back_to_layout">Voltar ao layout</string>
+    <string name="video_again">Mostrar o vídeo</string>
     <string name="video_quiet">Só áudio com o carro andando</string>
     <string name="apps_title">Apps</string>
     <string name="apps_none">Nenhum app com esse nome.</string>

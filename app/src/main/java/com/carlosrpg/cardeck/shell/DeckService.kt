@@ -49,6 +49,7 @@ import com.carlosrpg.cardeck.window.Tasks
 import com.carlosrpg.cardeck.window.Tiles
 import com.carlosrpg.cardeck.window.WindowEngine
 import com.carlosrpg.cardeck.window.cut
+import com.carlosrpg.cardeck.window.cutShort
 import com.carlosrpg.cardeck.window.hideReason
 import com.carlosrpg.cardeck.window.near
 import com.carlosrpg.cardeck.window.text
@@ -62,6 +63,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
@@ -254,6 +256,19 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
                 // A finger in the editor, or a name being typed, changes it many times in a second.
                 if (drawn?.let { old -> it?.differsInDraft(old) } != true) open()
             } }
+        lifecycleScope.launch {
+            // The dock offers the apps that are open outside the layouts until they end.
+            combine(controller.state, _state) { deck, s ->
+                deck.takeIf { s.wanted && s.hidden == null }?.run { outside - setOfNotNull(centre) }
+            }
+                .distinctUntilChanged().collectLatest { apps ->
+                    while (!apps.isNullOrEmpty()) {
+                        delay(GONE_MS)
+                        val gone = apps - engine.running().orEmpty().toSet().ifEmpty { continue }
+                        if (gone.isNotEmpty()) controller.send(DeckEvent.Ended(gone.toSet()))
+                    }
+                }
+        }
         lifecycleScope.launch {
             // Only while the deck can be seen. What is not known yet right after it comes back must not flash a warning.
             _state.map { it.wanted && it.hidden == null }.distinctUntilChanged().collectLatest { visible ->
@@ -681,8 +696,12 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         }
         // It only keeps the deck where it is: one that is hidden waits until the screen is known.
         val known = lastSeen.look(screen, !missing && !panes.hidden && engine.isMoving(now), now)
+        // Also those of steps that were cut short, which the engine does not know in their places.
+        val cells = (beneath ?: scene)?.apps.orEmpty().entries.associate { (app, cell) -> app.substringBefore('/') to frame.window(cell) }
         val reason = if (missing) HideReason.SCREEN_UNKNOWN else hideReason(
-            deck.signals.gear(), deck.signals.camera(), known, waited + engine.placed.value, engine.arranging.value,
+            deck.signals.gear(), deck.signals.camera(), known,
+            known?.apps.orEmpty().cutShort(cells, past.whole, frame.usable) + waited + engine.placed.value,
+            engine.arranging.value,
             ownPage.value || question.isInFront(screen?.apps.orEmpty(), now),
         )
         if (reason != _state.value.hidden) Log.i(TAG, "hidden: $reason ${screen?.apps?.map { "${it.packageName} ${it.bounds.text()}" }}")
@@ -695,8 +714,6 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             asked = null
         }
         val apps = screen?.apps.orEmpty()
-        // Also those of steps that were cut short, which the engine does not know in their places.
-        val cells = (beneath ?: scene)?.apps.orEmpty().entries.associate { (app, cell) -> app.substringBefore('/') to frame.window(cell) }
         // The camera or a phone projection stays in front; the deck comes up when it is over.
         if (raise && !missing && reason !in STAY_AWAY) {
             val may = when {
@@ -939,6 +956,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         private const val FULL_SCREEN_MS = 5_000L
         private const val COVERED_MS = 1_000L
         private const val ENDED_MS = 2_500L
+        private const val GONE_MS = 30_000L
         /** Said right after the start, when the driver may not be looking yet. */
         private const val LOST_CONFIG_MS = 15_000L
         private const val ACTION_HOME = "com.desaysv.systemui.ACTION_CLICK_HOME_MENU_KEY"

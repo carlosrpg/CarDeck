@@ -81,6 +81,8 @@ data class DeckState(
     val centre: String? = null,
     val zoom: AppCardId? = null,
     val closed: Set<String> = emptySet(),
+    /** Apps opened over the whole centre that may still be open, in the order they came: the newest [MOST_LOOSE]. */
+    val loose: List<String> = emptyList(),
     val moving: Boolean = false,
     /** Until the car stops. Null: not asked yet. */
     val video: VideoAnswer? = null,
@@ -94,14 +96,27 @@ data class DeckState(
     val ask: Ask? = null,
 ) {
     /** The active layout, in reading order. One window for each app: the first card that comes to it keeps it. */
-    private val layout: List<Spot> by lazy {
+    private val layout: List<Spot> by lazy { spotsOf(config.currentLayout) }
+
+    private fun spotsOf(layout: Layout): List<Spot> {
         val taken = mutableSetOf<String>()
-        config.cards(config.currentLayout, grid).entries.sortedWith(compareBy({ it.value.row }, { it.value.col })).map { (id, cell) ->
+        return config.cards(layout, grid).entries.sortedWith(compareBy({ it.value.row }, { it.value.col })).map { (id, cell) ->
             val app = (id as? AppCardId)?.let(config::appCard)?.appToShow { it !in taken && it in installed }
             app?.let(taken::add)
             Spot(id, cell, app)
         }
     }
+
+    /** The open apps that no active layout shows. The dock's arrows come to them after the layouts. */
+    val outside: List<String> by lazy {
+        if (loose.isEmpty()) return@lazy emptyList()
+        val inLayouts = config.active.mapNotNull(config::layout).flatMap(::spotsOf).map { it.app }.toSet()
+        loose.filter { it == centre || it in installed && it !in inLayouts }
+    }
+
+    /** How many places the dock's arrows go through, and which of them is on the screen. */
+    val stops get() = config.active.size + outside.size
+    val stop get() = centre?.let { config.active.size + outside.indexOf(it) } ?: config.selected
 
     /** What is on the screen, under a page or a sheet too. */
     val spots: List<Spot> by lazy {
@@ -156,7 +171,7 @@ sealed interface DeckEvent {
     data object Home : Leaves
     data object Back : DeckEvent
 
-    /** By the dock's arrows. */
+    /** By the dock's arrows, through the layouts and then the apps [DeckState.outside] them; it stops at both ends. */
     data class Turn(val by: Int) : Leaves
     data class ShowLayout(val slot: Int) : Leaves
 
@@ -192,10 +207,16 @@ sealed interface DeckEvent {
     data object LeaveCentre : DeckEvent
     data class Closed(val apps: Set<String>) : DeckEvent
     data class Reopen(val app: String) : DeckEvent
+
+    /** Apps that are not open any more, seen by the deck itself: the dock stops offering them. */
+    data class Ended(val apps: Set<String>) : DeckEvent
     data class Moving(val on: Boolean) : DeckEvent
 
     /** [silent]: do not ask again, at the user's own risk. */
     data class Video(val answer: VideoAnswer, val silent: Boolean) : DeckEvent
+
+    /** The question again, after "only audio". */
+    data object AskVideo : DeckEvent
 
     /** Any setting. */
     data class Configure(val change: (DeckConfig) -> DeckConfig) : DeckEvent
@@ -229,6 +250,9 @@ sealed interface DeckEvent {
     /** Changes the app card [id], or creates one (null) and puts it in the layout being edited. */
     data class SaveAppCard(val id: String?, val name: String, val apps: List<String>) : DeckEvent
 }
+
+/** More dots would not fit in the dock. */
+private const val MOST_LOOSE = 5
 
 /** [back]: nothing of the deck was open, so Back is for the app in use. */
 data class Step(val state: DeckState, val back: Boolean = false)
@@ -266,7 +290,9 @@ fun DeckState.on(event: DeckEvent): Step {
             page != null -> copy(page = null, detail = null)
             else -> return Step(this, back = true)
         }
-        is DeckEvent.Turn -> layout.copy(config = config.turn(event.by))
+        is DeckEvent.Turn -> (stop + event.by).coerceIn(0, stops - 1).let { to ->
+            outside.getOrNull(to - config.active.size)?.let { layout.copy(centre = it) } ?: layout.copy(config = config.copy(selected = to))
+        }
         is DeckEvent.ShowLayout -> layout.copy(config = config.copy(selected = event.slot.coerceIn(config.active.indices)))
         is DeckEvent.Toggle -> copy(page = event.page.takeIf { it != page }, detail = null, sheet = null, form = null, ask = null)
         is DeckEvent.Open -> copy(page = event.page, detail = event.detail, sheet = null, form = null, ask = null)
@@ -274,14 +300,18 @@ fun DeckState.on(event: DeckEvent): Step {
         is DeckEvent.OfferUpdate -> if (moving || covered) this else copy(sheet = Sheet.Update(event.version))
         DeckEvent.CloseSheet -> copy(sheet = null)
         DeckEvent.PanesGone -> copy(sheet = sheet.takeUnless { it == Sheet.Voice })
-        is DeckEvent.OpenApp -> layout.copy(centre = event.app, closed = closed - event.app)
+        is DeckEvent.OpenApp -> layout.copy(
+            centre = event.app, closed = closed - event.app,
+            loose = (loose - event.app + event.app).takeLast(MOST_LOOSE),
+        )
         is DeckEvent.AskFullScreen -> copy(fullScreen = event.app)
         is DeckEvent.Choose -> if (!canShow(event.card, event.app)) this else {
             copy(config = config.chooseApp(event.card.id, event.app), sheet = null, closed = closed - event.app)
         }
         is DeckEvent.Zoom -> copy(zoom = event.card.takeIf { it != zoom }, sheet = null)
         DeckEvent.LeaveCentre -> copy(centre = null, zoom = null, sheet = null)
-        is DeckEvent.Closed -> copy(closed = closed + event.apps, centre = centre.takeIf { it !in event.apps })
+        is DeckEvent.Closed -> copy(closed = closed + event.apps, centre = centre.takeIf { it !in event.apps }, loose = loose - event.apps)
+        is DeckEvent.Ended -> copy(loose = loose.filter { it == centre || it !in event.apps })
         is DeckEvent.Reopen -> copy(closed = closed - event.app)
         // The answer is for one drive: the next time the car moves it asks again.
         is DeckEvent.Moving -> copy(
@@ -293,6 +323,7 @@ fun DeckState.on(event: DeckEvent): Step {
             video = if (fullScreen != null && event.answer == VideoAnswer.AUDIO) video else event.answer, fullScreen = null,
             config = if (event.silent) config.copy(videoWarning = false) else config,
         )
+        DeckEvent.AskVideo -> copy(video = null, sheet = null)
         is DeckEvent.Configure -> event.change(config).let { new ->
             copy(config = new, sheet = sheet.takeUnless { it == Sheet.Rail && new.showRail })
         }

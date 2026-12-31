@@ -26,7 +26,8 @@ fun DeckApp.obey(said: String): String {
     controller.send(
         when (command) {
             is Command.Show -> DeckEvent.ShowLayout(command.slot)
-            is Command.Turn -> DeckEvent.Turn(command.by)
+            // Only the layouts, around: a voice does not see where they end.
+            is Command.Turn -> DeckEvent.ShowLayout(config?.slotAfter(command.by) ?: 0)
             is Command.Go -> DeckEvent.Open(command.page, null)
             else -> DeckEvent.Home
         },
