@@ -59,6 +59,9 @@ class WindowEngine(
         private set
     private var last = emptySet<String>()
 
+    /** The packages that the last [arrange] had to start. */
+    private var started = emptySet<String>()
+
     /**
      * Makes the screen show exactly these apps. [targets]: package name, or `package/class`, to pixels; they must not overlap. For a
      * zoomed card, or an app opened in the centre, ask for that one app over the centre; to return, ask for the layout again.
@@ -116,6 +119,8 @@ class WindowEngine(
                 (app?.let { listOf(steps.getValue(it)) } ?: steps.values).forEach { it += line }
                 _placed.value = outcomeBounds()
             }
+            outcomeBounds().forEach { (p, at) -> refit(p, at) }
+            started = ways.filterValues { it == Way.INTENT }.keys.toSet()
         } finally {
             _placed.value = outcomeBounds()
             _arranging.value = emptyMap()
@@ -129,6 +134,11 @@ class WindowEngine(
                 else -> AppReport(app, target, plan.outcome(p), plan.boundsOf(p), steps.getValue(p))
             }
         }
+    }
+
+    /** For apps that were only just started: their real screen may come after [arrange], and its layout is the one that counts. */
+    suspend fun refitStarted() = one.withLock {
+        _placed.value.filterKeys(started::contains).forEach { (p, at) -> refit(p, at) }
     }
 
     /** An app over everything, the car's bars too if it wants: one that cannot have a window, or a phone projection. Null, or the error. */
@@ -182,6 +192,16 @@ class WindowEngine(
         val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         ComponentName.unflattenFromString(app)?.let { query.component = it } ?: query.setPackage(app)
         return context.packageManager.queryIntentActivities(query, 0).firstOrNull()?.activityInfo?.let { ComponentName(it.packageName, it.name) }
+    }
+
+    /**
+     * Android can leave an app that was moved without its title bar's inset: its first line is then under our header, and asking for the
+     * same bounds again changes nothing. One line shorter and back makes it lay out anew.
+     */
+    private suspend fun refit(p: String, at: PxRect) {
+        val id = taskOf(p) ?: return
+        if (!isInPlace(look()?.apps, p, at)) return
+        if (moveTask(id, at.copy(bottom = at.bottom - 1)) == null) moveTask(id, at)
     }
 
     /** By the app's task when it has one that can be known. [ways] keeps what was used for each package: [again] takes the other. */

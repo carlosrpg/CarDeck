@@ -221,13 +221,21 @@ class CarRepository(
         return verdict
     }
 
-    suspend fun cycleCollisionWarning() = tap(CarGroup.ASSIST, CarGroup.DRIVE, CarGroup.GEAR, gate = ::warningGate) { seen ->
-        val next = warningAfter(seen)
-        val item = Item.COLLISION_WARNING
-        Order(Control.WARNING, CarGroup.ASSIST, item.module, item.id, *next.command(seen.collisionWarning)) {
-            it.copy(collisionWarning = next)
+    suspend fun cycleCollisionWarning(): Verdict {
+        val verdict = tap(CarGroup.ASSIST, CarGroup.DRIVE, CarGroup.GEAR, gate = ::warningGate) { seen ->
+            val next = warningAfter(seen)
+            val item = Item.COLLISION_WARNING
+            Order(Control.WARNING, CarGroup.ASSIST, item.module, item.id, *next.command(seen.collisionWarning)) {
+                it.copy(collisionWarning = next)
+            }
         }
+        // Its answer takes the place of the question on the card.
+        forgetQuestion()
+        return verdict
     }
+
+    /** "Tap again" can no longer be seen: the next tap has to ask again. */
+    fun forgetQuestion() = secondTap.forget()
 
     // How
 

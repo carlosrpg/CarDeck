@@ -56,6 +56,7 @@ class DeckApp : Application() {
         car = CarRepository(bus, scope, signals::gear, ::hideClimatePanel)
         controller = DeckController(ConfigStore(File(filesDir, "deck.json")), scope).apply { start(apps::packages) }
         apps.start { controller.send(DeckEvent.Installed(it)) }
+        scope.launch { DeckAccessibilityService.running.collect { if (it != null) DeckService.startAgain(this@DeckApp) } }
         scope.launch {
             // Time for the system to bind the service itself: forcing it would cut off one that is just connecting.
             delay(BIND_GRACE_MS)

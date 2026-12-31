@@ -14,6 +14,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.jconfig.carbus.carinfo.BatteryMode
+import app.jconfig.carbus.carinfo.CabinTempSpec
 import app.jconfig.carbus.carinfo.ClimateSwitch
 import app.jconfig.carbus.carinfo.FcwLevel
 import app.jconfig.carbus.carinfo.RegenLevel
@@ -26,6 +27,7 @@ import com.carlosrpg.cardeck.car.DriveMode
 import com.carlosrpg.cardeck.car.Item
 import com.carlosrpg.cardeck.car.MockCar
 import com.carlosrpg.cardeck.car.Verdict
+import com.carlosrpg.cardeck.car.degrees
 import com.carlosrpg.cardeck.car.label
 import com.carlosrpg.cardeck.car.shown
 import com.carlosrpg.cardeck.theme.BigButton
@@ -104,6 +106,11 @@ internal fun MockCarButtons(mock: MockCar, car: CarRepository) = Column(vertical
     Row(horizontalArrangement = spacedBy(8.dp)) {
         BigButton(stringResource(R.string.mock_silent)) { mock.silent = true }
         BigButton(stringResource(R.string.mock_answers)) { mock.silent = false }
+    }
+    Row(horizontalArrangement = spacedBy(8.dp)) {
+        BigButton(stringResource(R.string.mock_tyre_warning)) { mock.put(Item.TYRE_WARNING, 0b0001) }
+        BigButton(stringResource(R.string.mock_tyres_right)) { mock.put(Item.TYRE_WARNING, 0) }
+        listOf(CabinTempSpec.LOW, CabinTempSpec.HIGH).forEach { BigButton(degrees(it)) { mock.setTemperature(it) } }
     }
     Words(last, size = 24, bold = true, color = DeckTheme.colors.accent2Text)
     listOf<Triple<Int, () -> Verdict, () -> Verdict>>(

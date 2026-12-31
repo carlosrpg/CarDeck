@@ -9,7 +9,8 @@ import com.carlosrpg.cardeck.model.DeckConfig
 import com.carlosrpg.cardeck.model.Grid
 import app.jconfig.carbus.carinfo.Gear
 
-enum class Page { APPS, OPEN_APPS, SETTINGS }
+/** [FAVOURITES]: the page of the apps, where a tap puts one among the favourites or takes it out. */
+enum class Page { APPS, FAVOURITES, OPEN_APPS, SETTINGS }
 
 /** Over the cards or a page, closed by a tap outside it. */
 sealed interface Sheet {

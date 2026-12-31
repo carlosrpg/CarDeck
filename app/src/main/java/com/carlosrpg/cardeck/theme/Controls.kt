@@ -88,7 +88,9 @@ import kotlin.math.roundToInt
 // null value, or NaN for a share: the car does not say): full contrast, a dash for the value, takes no touch.
 
 private const val FADED = .4f
-private const val DASH = "–"
+
+/** What is written where the car gave no value: never a 0. */
+internal const val NONE = "–"
 
 /** What every touchable thing does: its [shape] and [fill], the pressed look, and what a screen reader needs. */
 @Composable
@@ -133,9 +135,11 @@ fun DeckCard(
             verticalArrangement = spacedBy(8.dp),
         ) {
             if (title != null) {
-                Row(horizontalArrangement = spacedBy(8.dp)) {
-                    Words(title, Modifier.weight(1f).semantics { heading() }, TextSize.LABEL, color = colors.muted, maxLines = 1)
-                    trailing?.let { Words(it, size = TextSize.LABEL, color = colors.muted, maxLines = 1) }
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                    FittedWords(title, Modifier.weight(1f, fill = false).semantics { heading() }, color = colors.muted)
+                    trailing?.let {
+                        FittedWords(it, Modifier.weight(1.6f, fill = false).padding(start = 8.dp), color = colors.muted, align = TextAlign.End)
+                    }
                 }
             }
             content()
@@ -235,35 +239,38 @@ fun IconButton(
 }
 
 /**
- * A button of the rail. The [fixed] ones look different, and so does the one whose page is open. Its [text] is never cut inside a word.
+ * A button of the rail. The [fixed] ones look different, and so does the one whose page is open. Its [text] is never cut.
+ * [onCard]: a button of a card, for a choice or something that is [on] or off. [alike]: the texts of its row, for letters of one size.
  * [picture], an app's own icon, takes the place of [icon].
  */
 @Composable
 fun RailButton(
     icon: DeckIcon, text: String, modifier: Modifier = Modifier, on: Boolean = false, fixed: Boolean = false, enabled: Boolean = true,
-    picture: ImageBitmap? = null, onClick: () -> Unit,
+    picture: ImageBitmap? = null, onCard: Boolean = false, alike: List<String> = emptyList(), onClick: () -> Unit,
 ) {
     val colors = DeckTheme.colors
     val (fill, ink) = when {
         on && fixed -> colors.text to colors.background
         on -> colors.accent to colors.onAccent
-        else -> (if (fixed) colors.solid else colors.card) to colors.text
+        else -> (if (fixed) colors.solid else if (onCard) colors.button else colors.card) to colors.text
     }
     Ink(ink) {
         BoxWithConstraints(
             modifier.faded(enabled).sizeIn(minWidth = Space.touch, minHeight = Space.touch)
                 .press(DeckTheme.style.button, fill, enabled, selected = on, onClick = onClick)
-                .border(1.dp, colors.line, DeckTheme.style.button).padding(horizontal = 2.dp),
+                .border(1.dp, if (onCard) Color.Transparent else colors.line, DeckTheme.style.button).padding(horizontal = 2.dp),
             Alignment.Center,
         ) {
             // Ten buttons on a landscape screen are 66 high, and two lines of text take 38 of them.
             val low = maxHeight < 76.dp
+            val size = if (low) 25 else 30
+            val gap = if (low) 2.dp else 6.dp
             // Not from edge to edge.
             val width = with(LocalDensity.current) { (maxWidth - 8.dp).roundToPx() }
-            Column(verticalArrangement = spacedBy(if (low) 2.dp else 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                val size = if (low) 25 else 30
+            val height = with(LocalDensity.current) { (maxHeight - size.dp - gap).roundToPx() }
+            Column(verticalArrangement = spacedBy(gap), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (picture == null) Glyph(icon, size = size) else Image(picture, null, Modifier.size(size.dp))
-                FittedWords(text, width)
+                FittedWords(text, width, height, alike = alike)
             }
         }
     }
@@ -301,9 +308,9 @@ fun Segments(options: List<String>, selected: Int, modifier: Modifier = Modifier
                 Box(
                     Modifier.weight(1f).heightIn(min = Space.touch)
                         .press(DeckTheme.style.button, fill, enabled, Role.RadioButton, on) { onSelect(i) }
-                        .padding(horizontal = 6.dp, vertical = 8.dp),
+                        .padding(horizontal = 6.dp),
                     Alignment.Center,
-                ) { Words(option, size = TextSize.LABEL, bold = true, align = TextAlign.Center, maxLines = 1) }
+                ) { FittedWords(option, Modifier, bold = true, align = TextAlign.Center, alike = options) }
             }
         }
     }
@@ -340,7 +347,7 @@ fun Stepper(
             spacedBy(6.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
         ) {
             icon?.let { Glyph(it, size = if (narrow) 26 else 20) }
-            if (!narrow) Numeral(value ?: DASH, 36)
+            if (!narrow) Numeral(value ?: NONE, 36)
         }
         IconButton(
             DeckIcon.PLUS, stringResource(R.string.more, label), end, enabled = works && canMore, fill = Color.Transparent,
@@ -383,17 +390,21 @@ fun ProgressLine(value: Float?, modifier: Modifier = Modifier) {
 
 /**
  * A value set by a tap or a drag, 0..1. [onRelease] is called once, when the finger leaves: a write to the car must not follow every
- * move of it. A vertical swipe that starts here changes nothing. After the release it shows [value] again: a caller that polls the car
- * must pass the asked value until the car answers, or the knob jumps back.
+ * move of it; [onMove] is only for what is shown beside it, and gets null when the finger has left. A vertical swipe that starts here
+ * changes nothing. After the release it shows [value] again: a caller that polls the car must pass the asked value until the car
+ * answers, or the knob jumps back.
  */
 @Composable
-fun DeckSlider(value: Float?, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onRelease: (Float) -> Unit) {
+fun DeckSlider(
+    value: Float?, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onMove: (Float?) -> Unit = {},
+    onRelease: (Float) -> Unit,
+) {
     val colors = DeckTheme.colors
     var held by remember { mutableStateOf<Float?>(null) }
     val shown = held ?: value.share()
     Spacer(
         modifier.faded(enabled).fillMaxWidth().height(Space.touch)
-            .slide(shown, label, enabled && value.share() != null, 0, onMove = { held = it }, onRelease)
+            .slide(shown, label, enabled && value.share() != null, 0, onMove = { held = it; onMove(it) }, onRelease)
             .drawBehind {
                 val line = 10.dp.toPx()
                 val knob = 16.dp.toPx()
@@ -494,20 +505,18 @@ private fun Modifier.slide(
     })
 }
 
-/** On, off, or a dash when the car does not say. */
+/** On, off, or a dash when the car does not say. [text] in place of the usual words. [alike]: as in [FittedWords]. */
 @Composable
-fun Flag(on: Boolean?, modifier: Modifier = Modifier) {
+fun Flag(
+    on: Boolean?, modifier: Modifier = Modifier, text: String = stringResource(if (on == true) R.string.active else R.string.inactive),
+    alike: List<String> = emptyList(),
+) {
     val colors = DeckTheme.colors
-    val text = stringResource(when (on) {
-        true -> R.string.active
-        false -> R.string.inactive
-        null -> R.string.unavailable
-    })
-    Words(
-        if (on == null) DASH else text,
+    FittedWords(
+        if (on == null) NONE else text,
         modifier.background(if (on == true) colors.accent else colors.track, DeckTheme.style.flag)
             .padding(horizontal = 12.dp, vertical = 6.dp).clearAndSetSemantics { },
-        TextSize.LABEL, color = if (on == true) colors.onAccent else colors.text, maxLines = 1,
+        TextSize.LABEL, color = if (on == true) colors.onAccent else colors.text, alike = alike,
     )
 }
 

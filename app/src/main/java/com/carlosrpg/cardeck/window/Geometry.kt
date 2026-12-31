@@ -22,7 +22,8 @@ private const val SLACK = 4
  * Where everything goes, from the prototype's 900-unit wide drawing ([unit] is one of its pixels). [cover]: the strip and the dock lie
  * over the car's bars, and are at least as tall; otherwise all is inside the bars. Bars on the sides are never covered.
  * [showRail] false: the rail has no width, and the centre has it. [caption]: the height of the title bar that Android draws inside an
- * app's window, which the app's header has to cover; 0: it draws none, and the header has a place of its own above the window.
+ * app's window, 0 when it draws none. The app's header covers it and ends where it ends, so that nothing of the app itself is hidden:
+ * the part of the header that is higher is above the window.
  */
 class DeckFrame(
     val screen: PxRect, bars: Bars, val cover: Boolean, side: DriverSide, showRail: Boolean = true, private val caption: Int = 0,
@@ -64,13 +65,12 @@ class DeckFrame(
     val headerHeight = maxOf(u(48), caption)
 
     /** Where the window of the app in this cell goes. */
-    fun window(rect: CellRect) = cell(rect).let { if (caption > 0) it else it.copy(top = it.top + headerHeight) }
+    fun window(rect: CellRect) = cell(rect).let { it.copy(top = it.top + headerHeight - caption) }
 
     /** Our header of an app's [window]. */
-    fun header(window: PxRect) =
-        (if (caption > 0) window.top else window.top - headerHeight).let { window.copy(top = it, bottom = it + headerHeight) }
+    fun header(window: PxRect) = (window.top + caption).let { window.copy(top = it - headerHeight, bottom = it) }
 
-    /** What no pane and no app covers, except [eye]: the gaps, for untitled touchable panes. */
+    /** What no pane, their headers included, and no app covers, except [eye]: the gaps, for untitled touchable panes. */
     fun fillers(apps: Collection<PxRect>, panes: Collection<PxRect>): List<PxRect> = usable.without(apps + panes + eye)
 
     private fun u(units: Int) = (units * unit).toInt()

@@ -15,9 +15,13 @@ class GeometryTest {
 
     private fun area(r: PxRect) = r.width.toLong() * r.height
 
-    private fun checkTiles(frame: DeckFrame, apps: List<PxRect>, cards: List<PxRect>, what: String) {
+    /** [headed]: the apps have a header, which may be partly above the window. */
+    private fun checkTiles(frame: DeckFrame, apps: List<PxRect>, cards: List<PxRect>, what: String, headed: Boolean = false) {
         val panes = cards + listOf(frame.strip, frame.rail, frame.dock).filter { it.width > 0 }
-        val parts = apps + panes + frame.fillers(apps, panes)
+        val headers = if (headed) apps.map(frame::header) else emptyList()
+        // An app and its header are one place: they overlap each other, and nothing else.
+        val places = apps.mapIndexed { i, app -> headers.getOrNull(i)?.let { app.copy(top = minOf(app.top, it.top)) } ?: app }
+        val parts = places + panes + frame.fillers(apps, panes + headers)
         parts.forEachIndexed { i, a ->
             assertWithMessage(what).that(frame.usable.holds(a, slack = 0)).isTrue()
             assertWithMessage("$what: $a over the eye").that(a.overlaps(frame.eye)).isFalse()
@@ -26,6 +30,15 @@ class GeometryTest {
         assertWithMessage(what).that(area(frame.eye)).isEqualTo(1)
         // Inside, and nothing overlaps: so exactly the eye is open.
         assertWithMessage(what).that(parts.sumOf(::area)).isEqualTo(area(frame.usable) - 1)
+    }
+
+    @Test
+    fun `no gap lies over a header, whatever the height of Android's title bar`() {
+        for (screen in screens) for (caption in listOf(0, 57, 100)) for (preset in Preset.entries) {
+            val frame = DeckFrame(screen, bars[0], cover = true, DriverSide.LEFT, caption = caption)
+            val (apps, cards) = DeckConfig().cards(preset.layout, frame.grid).entries.partition { it.key is AppCardId }
+            checkTiles(frame, apps.map { frame.window(it.value) }, cards.map { frame.cell(it.value) }, "$preset $caption", headed = true)
+        }
     }
 
     @Test
@@ -94,16 +107,15 @@ class GeometryTest {
     }
 
     @Test
-    fun `an app's header covers Android's title bar, or is above the window when there is none, always inside the cell`() {
+    fun `an app's header fills the top of its cell and ends where Android's title bar ends, so it hides nothing of the app`() {
         for (caption in listOf(57, 100, 0)) {
             val frame = DeckFrame(screens[0], bars[0], cover = true, DriverSide.LEFT, caption = caption)
             val whole = frame.grid.whole
-            val header = frame.header(frame.window(whole))
+            val window = frame.window(whole)
+            val header = frame.header(window)
             assertThat(header.height).isAtLeast(76)
-            assertThat(header.height).isAtLeast(caption)
-            assertThat(header).isEqualTo(frame.cell(whole).copy(bottom = header.bottom))
-            assertThat(frame.window(whole).overlaps(header)).isEqualTo(caption > 0)
-            assertThat(frame.window(whole).bottom).isEqualTo(frame.cell(whole).bottom)
+            assertThat(header).isEqualTo(frame.cell(whole).copy(bottom = window.top + caption))
+            assertThat(window.bottom).isEqualTo(frame.cell(whole).bottom)
         }
     }
 }

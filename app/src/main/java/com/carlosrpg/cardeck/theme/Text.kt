@@ -1,15 +1,18 @@
 package com.carlosrpg.cardeck.theme
 
 import androidx.compose.foundation.layout.Arrangement.spacedBy
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -45,25 +48,48 @@ fun Words(
     fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium, textAlign = align, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
 )
 
-/** A bold name on one or two lines, no wider than [width] pixels and never cut inside a word: long ones get narrower, smaller letters. */
+/**
+ * Text that is never cut: one too long for [width] and [height], in pixels, gets narrower and then smaller letters. [alike]: the texts of
+ * the buttons beside it, which have the same space, so that all get the letters of the longest.
+ */
 @Composable
-internal fun FittedWords(text: String, width: Int) {
+internal fun FittedWords(
+    text: String, width: Int, height: Int, size: Int = TextSize.SMALL, maxLines: Int = 2, bold: Boolean = true,
+    color: Color = LocalContentColor.current, align: TextAlign = TextAlign.Center, alike: List<String> = emptyList(),
+) {
     val measurer = rememberTextMeasurer()
     val font = DeckTheme.style.font
-    val style = remember(text, width, font) {
+    val style = remember(text, alike, width, height, size, maxLines, bold, align, font) {
         fun style(size: Int, family: FontFamily) = TextStyle(
-            fontSize = size.sp, lineHeight = (size * 1.25f).sp, fontFamily = family, fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
+            fontSize = size.sp, lineHeight = (size * 1.25f).sp, fontFamily = family, textAlign = align, fontFeatureSettings = TABULAR,
+            fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium,
         )
-        val narrow = (TextSize.SMALL downTo 10).map { style(it, Condensed) }
-        (listOf(style(TextSize.SMALL, font)) + narrow).firstOrNull {
-            val measured = measurer.measure(text, it, constraints = Constraints(maxWidth = width))
-            measured.lineCount <= 2 && measured.multiParagraph.minIntrinsicWidth <= width
+        val narrow = (size downTo SMALLEST).map { style(it, Condensed) }
+        (listOf(style(size, font)) + narrow).firstOrNull { style ->
+            (alike + text).all {
+                val measured = measurer.measure(it, style, constraints = Constraints(maxWidth = width))
+                measured.lineCount <= maxLines && measured.size.height <= height && measured.multiParagraph.minIntrinsicWidth <= width
+            }
         } ?: narrow.last()
     }
     val widest = with(LocalDensity.current) { width.toDp() }
-    Text(text, Modifier.widthIn(max = widest), style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Text(text, Modifier.widthIn(max = widest), color, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 }
+
+/** The same in the space the [modifier] leaves it. */
+@Composable
+fun FittedWords(
+    text: String, modifier: Modifier, size: Int = TextSize.LABEL, maxLines: Int = 1, bold: Boolean = false,
+    color: Color = LocalContentColor.current, align: TextAlign = TextAlign.Start, alike: List<String> = emptyList(),
+) = BoxWithConstraints(modifier, if (align == TextAlign.Center) Alignment.Center else Alignment.CenterStart) {
+    FittedWords(text, constraints.maxWidth, constraints.maxHeight, size, maxLines, bold, color, align, alike)
+}
+
+/** Smaller letters cannot be read at a glance. */
+private const val SMALLEST = 13
+
+/** Digits of one width, or a value would move what is beside it at each change. */
+private const val TABULAR = "tnum"
 
 /** A title. */
 @Composable
@@ -92,6 +118,7 @@ fun Numeral(
     Text(
         text, modifier, color, fontSize = size.sp, lineHeight = (size * 1.05f).sp, fontFamily = style.font, fontWeight = style.number,
         letterSpacing = style.numberSpacing.em, maxLines = 1, softWrap = false,
+        style = LocalTextStyle.current.copy(fontFeatureSettings = TABULAR),
     )
 }
 

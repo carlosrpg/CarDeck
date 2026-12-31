@@ -195,6 +195,32 @@ class CarRepositoryTest {
         assertThat(repo.setAssist(Assist.AEB, on = true)).isEqualTo(Verdict.Refused(Reason.NO_VALUE))
     }
 
+    @Test
+    fun `a question that is no longer on the screen does not count as a first tap`() = runBlocking {
+        bus.car.put(Item.LANE, 1)
+        bus.gear = Gear.P
+        show(CarGroup.ASSIST, CarGroup.DRIVE)
+        until { it.aeb == true && it.laneKeep == true && it.collisionWarning != null }
+        val gone: List<suspend () -> Any?> = listOf(
+            { repo.cycleCollisionWarning() }, { repo.setAssist(Assist.AUTO_HOLD, on = true) }, { repo.forgetQuestion() },
+        )
+        for (assist in listOf(Assist.AEB, Assist.LANE)) for (other in gone) {
+            assertThat(repo.setAssist(assist, on = false)).isEqualTo(Verdict.Confirm)
+            other()
+            bus.clock += SecondTap.PAUSE_MS
+            assertThat(repo.setAssist(assist, on = false)).isEqualTo(Verdict.Confirm)
+            bus.clock += CONFIRM_MS + 1
+        }
+        // Nor does the question of the one confirm the other.
+        assertThat(repo.setAssist(Assist.AEB, on = false)).isEqualTo(Verdict.Confirm)
+        bus.clock += SecondTap.PAUSE_MS
+        assertThat(repo.setAssist(Assist.LANE, on = false)).isEqualTo(Verdict.Confirm)
+        bus.clock += SecondTap.PAUSE_MS
+        assertThat(repo.setAssist(Assist.AEB, on = false)).isEqualTo(Verdict.Confirm)
+        val off = listOf(Item.AEB, Item.LANE).map { listOf(it.module, it.id, 2) }
+        assertThat(bus.sent.filter { it in off }).isEmpty()
+    }
+
     /** Taps "off" and then again as a driver would. */
     private suspend fun switchOff(assist: Assist): Verdict {
         val first = repo.setAssist(assist, on = false)

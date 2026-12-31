@@ -1,6 +1,7 @@
 package com.carlosrpg.cardeck.shell
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,10 +17,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.carlosrpg.cardeck.R
+import com.carlosrpg.cardeck.car.Verdict
 import com.carlosrpg.cardeck.cards.CardActions
 import com.carlosrpg.cardeck.cards.CardContent
 import com.carlosrpg.cardeck.model.AppCardId
@@ -42,7 +43,7 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
         state.grid,
         apps = state.windows,
         panes = state.spots.filter { it.app == null || it.app in state.closed }.associate { key(it) to it.cell },
-        focus = Scene.SHEET.takeIf { state.page == Page.APPS },
+        focus = Scene.SHEET.takeIf { state.page == Page.APPS || state.page == Page.FAVOURITES },
         strip = { Strip(service, state) },
         // Under a page the windows stay where they were when a setting moves the rail: they must not show behind it.
         rail = { OnWallpaper { Rail(service, state) } },
@@ -55,8 +56,16 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
         again = { DeckScene(service, state).scene() },
     )
 
+    override val car get() = service.deck.car
+    override val apps get() = service.deck.apps.installed
+    override val favourites get() = config.favourites
+    override val driver get() = config.driverSide
+    override fun chooseFavourites() {
+        service.controller.send(DeckEvent.Toggle(Page.FAVOURITES))
+    }
+
     override fun openApp(packageName: String) = service.openApp(packageName)
-    override fun say(text: String) = service.say(text)
+    override fun tell(control: suspend () -> Verdict) = service.tell(control)
 
     private fun key(spot: Spot) = spot.card?.key ?: "centre"
 
@@ -73,7 +82,7 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
     @Composable
     private fun Centre() = Box(Modifier.fillMaxSize()) {
         when (state.page) {
-            Page.APPS -> AppsPage(service, state)
+            Page.APPS, Page.FAVOURITES -> AppsPage(service, state)
             Page.OPEN_APPS -> OpenAppsPage(service, state)
             Page.SETTINGS -> SettingsPage(config, service)
             null -> Unit

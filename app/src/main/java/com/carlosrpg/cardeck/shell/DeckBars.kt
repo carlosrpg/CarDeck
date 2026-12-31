@@ -32,12 +32,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import app.jconfig.carbus.carinfo.CabinTempSpec
 import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.car.CarGroup
 import com.carlosrpg.cardeck.car.FAN_RANGE
 import com.carlosrpg.cardeck.car.TEMP_RANGE
+import com.carlosrpg.cardeck.car.degrees
 import com.carlosrpg.cardeck.car.shown
+import com.carlosrpg.cardeck.cards.dateText
+import com.carlosrpg.cardeck.cards.now
+import com.carlosrpg.cardeck.cards.timeText
 import com.carlosrpg.cardeck.model.DriverSide
 import com.carlosrpg.cardeck.model.Grid
 import com.carlosrpg.cardeck.model.Layout
@@ -51,13 +54,11 @@ import com.carlosrpg.cardeck.theme.Pager
 import com.carlosrpg.cardeck.theme.RailButton
 import com.carlosrpg.cardeck.theme.Stepper
 import com.carlosrpg.cardeck.theme.Words
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.delay
 
 /** What the strip asks Android for, every few seconds. */
-private class Status(val time: String, val date: String, val phone: Boolean, val wifi: Boolean)
+private class Status(val phone: Boolean, val wifi: Boolean)
 
 @Composable
 fun Strip(service: DeckService, state: DeckState) = OnWallpaper {
@@ -70,6 +71,7 @@ fun Strip(service: DeckService, state: DeckState) = OnWallpaper {
             }
         }
     }
+    val now = now()
     val car = service.deck.car.shown(CarGroup.DRIVE, CarGroup.OUTSIDE)
     val message by service.message.collectAsStateWithLifecycle()
     val left = state.config.driverSide == DriverSide.LEFT
@@ -82,12 +84,12 @@ fun Strip(service: DeckService, state: DeckState) = OnWallpaper {
             ) { service.controller.send(DeckEvent.Configure { it.copy(showRail = !shown) }) }
         }
         if (left) rail()
-        Words(status.time, size = 21, bold = true, maxLines = 1)
+        Words(timeText(now, DateFormat.is24HourFormat(service), Locale.getDefault()), size = 21, bold = true, maxLines = 1)
         val words = message
         if (words != null) {
             Words(words, Modifier.weight(1f), bold = true, color = DeckTheme.colors.accent2Text, maxLines = 1)
         } else {
-            Words(status.date, Modifier.weight(1f), size = 16, bold = true, maxLines = 1)
+            Words(dateText(now, "EEE, d MMM", Locale.getDefault()), Modifier.weight(1f), size = 16, bold = true, maxLines = 1)
             car.speedKmh?.let { Words(stringResource(R.string.strip_speed, it), size = 16, bold = true, maxLines = 1) }
             car.outsideTempC?.let { Words(stringResource(R.string.strip_outside, it), size = 16, bold = true, maxLines = 1) }
             if (status.phone) Glyph(DeckIcon.BLUETOOTH, label = stringResource(R.string.strip_phone), size = 22)
@@ -101,13 +103,9 @@ fun Strip(service: DeckService, state: DeckState) = OnWallpaper {
 private fun Modifier.mirrored(state: DeckState) = scale(if (state.config.driverSide == DriverSide.LEFT) 1f else -1f, 1f)
 
 private fun statusOf(context: Context): Status {
-    val now = LocalDateTime.now()
-    val locale = Locale.getDefault()
-    val hours = if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm"
-    val date = DateTimeFormatter.ofPattern("EEE, d MMM", locale).format(now).replace(".", "").replaceFirstChar { it.titlecase(locale) }
     val network = context.getSystemService(ConnectivityManager::class.java)
     val wifi = network.getNetworkCapabilities(network.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
-    return Status(DateTimeFormatter.ofPattern(hours, locale).format(now), date, phoneConnected(context), wifi)
+    return Status(phoneConnected(context), wifi)
 }
 
 /** The car is the headset of the phone, in profiles that Android 11 does not name. Not yet seen on the car. */
@@ -145,8 +143,9 @@ fun Rail(service: DeckService, state: DeckState) {
             Triple(Page.APPS, DeckIcon.APPS, R.string.rail_apps), Triple(Page.OPEN_APPS, DeckIcon.OPEN_APPS, R.string.rail_open),
             Triple(Page.SETTINGS, DeckIcon.SETTINGS, R.string.rail_settings),
         ).forEach { (page, icon, name) ->
-            RailButton(icon, stringResource(name), button, state.page == page, fixed = true, onClick = leaving {
-                controller.send(DeckEvent.Toggle(page))
+            val open = state.page == page || page == Page.APPS && state.page == Page.FAVOURITES
+            RailButton(icon, stringResource(name), button, open, fixed = true, onClick = leaving {
+                controller.send(DeckEvent.Toggle(if (open) state.page!! else page))
             })
         }
         quick.forEach {
@@ -203,12 +202,6 @@ fun Dock(service: DeckService, state: DeckState) = OnWallpaper {
 
 /** As the wheel's buttons: a stream's own volume is fixed on Android Automotive. The car moves what is playing, and shows its own bar. */
 private fun Context.stepVolume(direction: Int) = getSystemService(AudioManager::class.java).adjustVolume(direction, 0)
-
-private fun degrees(celsius: Int) = when {
-    celsius < CabinTempSpec.MIN -> "LO"
-    celsius > CabinTempSpec.MAX -> "HI"
-    else -> "$celsius°"
-}
 
 @Composable
 fun Layout.title() = name ?: when (Preset.of(id)) {

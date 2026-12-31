@@ -85,4 +85,16 @@ class VisibilityTest {
         assertThat(reason(screen = screen(AppWindow("login", all), AppWindow("map", cell)))).isEqualTo(HideReason.OTHER_APP)
         assertThat(reason(screen = screen(AppWindow("map", cell)))).isNull()
     }
+
+    @Test
+    fun `an app is moved again only where it is still seen`() {
+        val map = AppWindow("map", cell)
+        assertThat(isInPlace(listOf(AppWindow("video", below), map, AppWindow("launcher", all)), "map", cell)).isTrue()
+        assertThat(isInPlace(listOf(AppWindow("launcher", all)), "map", cell)).isFalse()
+        assertThat(isInPlace(emptyList(), "map", cell)).isFalse()
+        assertThat(isInPlace(listOf(AppWindow("map", all)), "map", cell)).isFalse()
+        assertThat(isInPlace(listOf(AppWindow("login", PxRect(300, 200, 900, 600)), map), "map", cell)).isFalse()
+        assertThat(isInPlace(listOf(AppWindow(null, cell), map), "map", cell)).isFalse()
+        assertThat(isInPlace(null, "map", cell)).isFalse()
+    }
 }

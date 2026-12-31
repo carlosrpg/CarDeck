@@ -44,6 +44,8 @@ class DeckAccessibilityService : AccessibilityService() {
      */
     private val owners = ConcurrentHashMap<Int, String>()
     private val asked = ConcurrentHashMap.newKeySet<Int>()
+    private var freshAt = 0L
+    @Volatile private var eventAt = 0L
 
     override fun onServiceConnected() {
         attempts = 0
@@ -70,6 +72,7 @@ class DeckAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        eventAt = SystemClock.elapsedRealtime()
         val owner = event.packageName?.toString()
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && owner != null && event.windowId >= 0) {
             owners[event.windowId] = owner
@@ -90,8 +93,21 @@ class DeckAccessibilityService : AccessibilityService() {
 
     fun back() = performGlobalAction(GLOBAL_ACTION_BACK)
 
+    /**
+     * The list comes from a cache in this process that only an event empties, so one read at the wrong moment can stay for good, and not
+     * every change sends an event. To set the service's info again is the only call of Android 11 that empties it.
+     */
+    private fun freshen() {
+        if (!wanted) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - freshAt < if (now - eventAt < BUSY_MS) POLL_MS else IDLE_MS) return
+        serviceInfo = serviceInfo ?: return
+        freshAt = now
+    }
+
     /** Null: the system gave nothing, so nothing is known. */
     private fun read(): ScreenState? {
+        freshen()
         val windows = windows
         if (windows.isEmpty()) return null
         val apps = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && !it.isInPictureInPictureMode }.map {
@@ -100,7 +116,8 @@ class DeckAccessibilityService : AccessibilityService() {
             AppWindow(owner, it.bounds())
         }
         return ScreenState(
-            apps.filter { it.packageName != packageName },
+            // One that has no size yet, as while an app starts again after a move, covers nothing.
+            apps.filter { it.packageName != packageName && it.bounds.width > 0 && it.bounds.height > 0 },
             windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }?.bounds(),
         )
     }
@@ -126,6 +143,9 @@ class DeckAccessibilityService : AccessibilityService() {
     companion object {
         private const val TAG = "DeckAccess"
         private const val POLL_MS = 500L
+        /** How long after an event the list may still be changing, and how old it may get when nothing happens. */
+        private const val BUSY_MS = 3_000L
+        private const val IDLE_MS = 2_000L
         private const val STALE_MS = 3_000L
 
         private val _running = MutableStateFlow<DeckAccessibilityService?>(null)
@@ -138,6 +158,10 @@ class DeckAccessibilityService : AccessibilityService() {
 
         @Volatile
         private var readAt = 0L
+
+        /** The deck is open. Otherwise nothing depends on the list, and to keep it fresh is work for the system too. */
+        @Volatile
+        var wanted = false
 
         fun current() = _screen.value.takeIf { SystemClock.elapsedRealtime() - readAt < STALE_MS }
 
@@ -152,12 +176,15 @@ class DeckAccessibilityService : AccessibilityService() {
             attempts = 0
         }
 
+        fun mayEnable(context: Context) =
+            context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
+
         /**
          * With the owner's one-time adb grant the app switches this service on itself, keeping every other service listed. A
          * force-stop takes it off the list, and Android 11 binds a service again only after it was off the list for a moment.
          */
         suspend fun enable(context: Context) = enabling.withLock {
-            if (context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) != PackageManager.PERMISSION_GRANTED) return@withLock
+            if (!mayEnable(context)) return@withLock
             if (_running.value != null || attempts == MAX_ATTEMPTS) return@withLock
             // Left between its two writes, the service would stay off the list.
             withContext(NonCancellable) { write(context) }

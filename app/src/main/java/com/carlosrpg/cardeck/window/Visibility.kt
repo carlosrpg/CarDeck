@@ -42,5 +42,14 @@ fun hideReason(
     }
 }
 
+/**
+ * Whether [app] is still seen where the deck put it, at [at]. To move an app also brings it to the front, so one that the user has sent
+ * away, or that has another window over it, must be left alone. [windows]: topmost first; null: unknown.
+ */
+fun isInPlace(windows: List<AppWindow>?, app: String, at: PxRect): Boolean {
+    val top = windows?.firstOrNull { it.bounds.overlaps(at) } ?: return false
+    return top.packageName == app && top.bounds.near(at)
+}
+
 /** CarPlay and Android Auto on this head unit. */
 internal val PROJECTIONS = setOf("com.desaysv.vehicle.carplayapp", "com.google.android.projection.sink")

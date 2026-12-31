@@ -23,10 +23,15 @@ class DeckController(private val store: ConfigStore, private val scope: Coroutin
     /** Null until the stored configuration is read. */
     val state: StateFlow<DeckState?> = _state.asStateFlow()
 
+    /** The stored configuration could not be used and the defaults took its place, which the user has not been told yet. */
+    var lostConfig = false
+
     /** [installed] reads the packages that can be opened. */
     fun start(installed: suspend () -> Set<String>) {
         scope.launch {
             val stored = withContext(Dispatchers.IO) { store.load() }
+            store.damage?.let { Log.w("DeckController", "configuration: $it, kept as .bad") }
+            lostConfig = store.damage?.lost == true
             _state.value = DeckState(stored, installed())
             withContext(Dispatchers.IO) {
                 // Not "all but the first": the user may have changed it by now.

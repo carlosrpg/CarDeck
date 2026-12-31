@@ -41,7 +41,7 @@ class StraysTest {
 
     @Test
     fun `never over the camera or a projection, or after it`() {
-        for (reason in HideReason.entries - HideReason.OTHER_APP) {
+        for (reason in HideReason.entries - HideReason.OTHER_APP - HideReason.SCREEN_UNKNOWN) {
             strays.visible()
             assertThat(returns(1_000, large, reason = reason)).isFalse()
             assertThat(returns(1_250, large)).isFalse()
@@ -49,7 +49,8 @@ class StraysTest {
     }
 
     @Test
-    fun `an owner not known yet is waited for`() {
+    fun `windows or an owner not known yet are waited for`() {
+        assertThat(returns(750, reason = HideReason.SCREEN_UNKNOWN)).isFalse()
         assertThat(returns(1_000, AppWindow(null, all))).isFalse()
         assertThat(returns(1_250, large)).isTrue()
     }

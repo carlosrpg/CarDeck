@@ -3,6 +3,7 @@ package com.carlosrpg.cardeck.model
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import java.io.File
+import java.io.IOException
 import kotlin.random.Random
 import org.json.JSONException
 import org.json.JSONObject
@@ -186,6 +187,41 @@ class ConfigStoreTest {
         file.writeText(text)
         assertThat(ConfigStore(file).load().layouts).hasSize(1)
         assertThat(bad.readText()).isEqualTo(text)
+    }
+
+    @Test
+    fun `a file without a newer field or button is whole, and leaves no copy`() {
+        file.parentFile!!.mkdirs()
+        val older = JSONObject(full.toJson()).apply {
+            remove("showRail")
+            getJSONArray("quick").remove(4)
+        }
+        file.writeText(older.toString(2))
+        val store = ConfigStore(file)
+        store.load()
+        assertThat(store.damage).isNull()
+        assertThat(bad.exists()).isFalse()
+        file.writeText(older.put("favourites", listOf("a", "", "b")).toString())
+        assertThat(store.load().favourites).containsExactly("a", "b")
+        assertThat(store.damage).isEqualTo(Damage.IN_PART)
+        assertThat(bad.exists()).isTrue()
+    }
+
+    @Test
+    fun `an error that passes costs nothing, one that stays sets the file aside`() {
+        ConfigStore(file).save(full)
+        var errors = 1
+        val store = ConfigStore(file) { if (errors-- > 0) throw IOException("Too many open files") else it.readText() }
+        assertThat(store.load()).isEqualTo(full)
+        assertThat(store.damage).isNull()
+        assertThat(file.exists()).isTrue()
+        errors = 2
+        assertThat(store.load()).isEqualTo(DeckConfig())
+        assertThat(store.damage).isEqualTo(Damage.UNREADABLE)
+        assertThat(deckConfigFromJson(bad.readText())).isEqualTo(full)
+        file.writeText("not json")
+        store.load()
+        assertThat(store.damage).isEqualTo(Damage.NOT_JSON)
     }
 
     @Test
