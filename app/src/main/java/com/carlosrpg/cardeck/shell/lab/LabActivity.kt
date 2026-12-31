@@ -95,6 +95,8 @@ class LabActivity : ComponentActivity() {
                     BigButton(stringResource(R.string.lab_run_all), Modifier.weight(2f), main = true, size = 28) { run(Check.entries) }
                     BigButton(stringResource(R.string.open_deck), Modifier.weight(1f), size = 24) {
                         startActivity(Intent(this@LabActivity, BackdropActivity::class.java))
+                        // Left open, it would come up over the deck when the process is started again.
+                        finishAndRemoveTask()
                     }
                     BigButton(stringResource(R.string.leave), Modifier.weight(1f), size = 24) {
                         DeckService.running.value?.leave()

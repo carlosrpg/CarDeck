@@ -69,6 +69,10 @@ class RouteTest {
         assertThat(listOf(80, 1_240, 123_400).map { metres(it, pt) }).containsExactly("80 m", "1,2 km", "123 km").inOrder()
         assertThat(listOf("12 min", "1 h 5 min", "2 hr", "1 hora e 20 minutos").map(::minutesOf)).containsExactly(12, 65, 120, 80).inOrder()
         assertThat(minutesOf("soon")).isNull()
+        assertThat(listOf("99999999999 min", "2147483647 h", "1 h 99999999999 min", "99999 min").mapNotNull(::minutesOf)).isEmpty()
+        val absurd = routeText(listOf("99999999999999999999 m", "Rua ${"9".repeat(400)}"), "99999999999 min · 99999999999999 km")
+        assertThat(absurd.duration).isEqualTo("99999999999 min")
+        assertThat(absurd.distance).isEqualTo("99999999999999999999 m")
     }
 
     @Test

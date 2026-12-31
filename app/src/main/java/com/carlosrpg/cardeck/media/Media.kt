@@ -39,12 +39,12 @@ internal fun Track.positionAt(now: Long): Long? = positionMs?.let {
 }
 
 /**
- * The session to show: one that plays, in the system's order, which has the latest first; else the one already on the screen, so that a
- * pause does not bring up another app; else any. One that neither plays nor has a title has nothing to show.
+ * The session to show: one that plays, in the system's order, which has the latest first; else one that is about to; else the one already
+ * on the screen, so that a pause does not bring up another app; else any. One that neither plays nor has a title has nothing to show.
  */
-internal fun <T> chosenSession(all: List<T>, shown: T?, plays: (T) -> Boolean, titled: (T) -> Boolean): T? {
-    val real = all.filter { plays(it) || titled(it) }
-    return real.firstOrNull(plays) ?: shown?.takeIf { it in real } ?: real.firstOrNull()
+internal fun <T> chosenSession(all: List<T>, shown: T?, plays: (T) -> Boolean, loads: (T) -> Boolean, titled: (T) -> Boolean): T? {
+    val real = all.filter { plays(it) || loads(it) || titled(it) }
+    return real.firstOrNull(plays) ?: real.firstOrNull(loads) ?: shown?.takeIf { it in real } ?: real.firstOrNull()
 }
 
 /**
@@ -55,6 +55,23 @@ internal fun showsCar(app: Boolean, appPlays: Boolean, car: Boolean, carStatus: 
     !car || appPlays -> false
     carStatus == CarPlayStatus.PLAYING || carStatus == CarPlayStatus.LOADING -> true
     else -> !app || carShown
+}
+
+/**
+ * Whether the car's own source has the card, and not an app. [shown]: now. [kept]: who gets it back when neither plays, also after a
+ * restart. [source]: the last one that the car named.
+ */
+internal data class CarPlace(val shown: Boolean, val kept: Boolean = shown, val source: CarMediaSource? = null)
+
+/**
+ * Null [car]: it has none, or could not be asked. That may last a moment, so it takes the place from nobody: only an app that plays does,
+ * and the source is compared with the one before the gap. Another source is the driver's choice, and may be the radio, which never says
+ * that it plays.
+ */
+internal fun CarPlace.next(app: Boolean, appPlays: Boolean, car: CarMediaSource?, status: CarPlayStatus?): CarPlace {
+    val changed = car != null && source != null && car != source
+    val shows = showsCar(app, appPlays, car != null, status, kept || changed)
+    return CarPlace(shows, if (shows || appPlays) shows else kept, car ?: source)
 }
 
 /** How much smaller a picture is decoded: the power of two that leaves its larger side at [limit] or just above. */

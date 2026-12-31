@@ -40,6 +40,7 @@ import com.carlosrpg.cardeck.shell.lab.LabActivity
 import com.carlosrpg.cardeck.theme.BigButton
 import com.carlosrpg.cardeck.theme.DeckCard
 import com.carlosrpg.cardeck.theme.DeckTheme
+import com.carlosrpg.cardeck.theme.FittedWords
 import com.carlosrpg.cardeck.theme.SheetFrame
 import com.carlosrpg.cardeck.theme.Space
 import com.carlosrpg.cardeck.theme.Wallpaper
@@ -49,7 +50,10 @@ import com.carlosrpg.cardeck.window.HideReason
 import com.carlosrpg.cardeck.window.RvcSignal
 import com.carlosrpg.cardeck.window.WindowEngine
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -58,6 +62,9 @@ import kotlinx.coroutines.launch
  * is there whatever happens to the deck.
  */
 class BackdropActivity : ComponentActivity() {
+    /** How often the deck has brought this page in front of an app. */
+    private val covers = MutableStateFlow(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setDecorFitsSystemWindows(false)
@@ -65,11 +72,12 @@ class BackdropActivity : ComponentActivity() {
         // With no app open Back comes here, and closing this page would take the deck with it.
         val stay = onBackPressedDispatcher.addCallback(this, enabled = false) {}
         lifecycleScope.launch {
-            DeckService.state.collectLatest {
+            combine(DeckService.state, covers) { state, _ -> state }.collectLatest {
                 stay.isEnabled = it.wanted
                 val floats = it.wanted && it.hidden == null
                 window.setFlags(if (floats) WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE else 0, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
-                // With many windows opening at once the graphics can keep back the last picture of this one until it draws another.
+                // The graphics can keep back what this window drew while many opened at once, or while an app covered it ("Opening
+                // Waze..." gone, but still seen when the app goes), until it draws again once it is seen.
                 for (wait in REDRAW_MS) {
                     delay(wait)
                     window.decorView.invalidate()
@@ -86,7 +94,7 @@ class BackdropActivity : ComponentActivity() {
 
     /** By the user, or by the deck itself, which only wants it in front. */
     private fun opened(intent: Intent) {
-        if (intent.action == WindowEngine.ACTION_COVER) return
+        if (intent.action == WindowEngine.ACTION_COVER) return covers.update { it + 1 }
         DeckAccessibilityService.retry()
         DeckService.start(this, DeckService.ACTION_SHOW)
     }
@@ -157,7 +165,7 @@ class BackdropActivity : ComponentActivity() {
     }
 }
 
-private val REDRAW_MS = listOf(2_000L, 8_000L)
+private val REDRAW_MS = listOf(400L, 1_600L, 8_000L)
 private const val QUIET_MS = 1_500L
 private const val MEND_MS = 12_000L
 
@@ -181,7 +189,10 @@ private fun Opening() {
 internal fun Commands(what: Permissions) = Column(verticalArrangement = spacedBy(8.dp)) {
     Words(stringResource(what.title), size = 24, bold = true)
     val field = Modifier.background(DeckTheme.colors.button, DeckTheme.style.tile).padding(16.dp)
-    remember { what.commands() }.forEach { Words(it, field, size = 26, color = DeckTheme.colors.accentText) }
+    remember { what.commands() }.forEach {
+        // Smaller where a name would not fit in a line, never cut.
+        FittedWords(toRead(it), field, size = 26, maxLines = 5, color = DeckTheme.colors.accentText)
+    }
 }
 
 internal val HideReason.text

@@ -27,7 +27,7 @@ enum class Permissions(@param:StringRes val title: Int, private vararg val asks:
     TASKS(R.string.need_tasks, grant("DUMP"), grant("PACKAGE_USAGE_STATS")),
 
     /** The apps' media sessions, and the route of the map app. */
-    NOTIFICATIONS(R.string.need_notifications, "cmd notification allow_listener com.carlosrpg.cardeck/$LISTENER USER"),
+    NOTIFICATIONS(R.string.need_notifications, "cmd notification allow_listener $LISTENER USER"),
 
     /**
      * For the weather and the GPS speed. A forecast needs no more than an area, but the car may have no other source of a position than
@@ -63,7 +63,11 @@ enum class Permissions(@param:StringRes val title: Int, private vararg val asks:
     }
 }
 
-private const val LISTENER = "com.carlosrpg.cardeck.notifications.DeckNotificationListener"
+/** Short, as the shell takes it, and as [DeckNotificationListener] is called. */
+private const val LISTENER = "com.carlosrpg.cardeck/.notifications.DeckNotificationListener"
 private const val UIDS_PER_USER = 100_000
+
+/** The [command] as the screen shows it: a line ends only at a space or after a slash, or half a name would pass for the whole one. */
+internal fun toRead(command: String) = command.replace("-", "-\u2060").replace("/", "/\u200B")
 
 private fun grant(permission: String) = "pm grant --user USER com.carlosrpg.cardeck android.permission.$permission"

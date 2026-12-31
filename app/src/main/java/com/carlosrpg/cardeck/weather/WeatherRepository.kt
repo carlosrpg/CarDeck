@@ -50,7 +50,7 @@ class WeatherRepository(private val context: Context, scope: CoroutineScope, pri
             emit(now())
             if (SystemClock.elapsedRealtime() >= next) {
                 problem = fetch()
-                tries = if (problem == null) 0 else tries + 1
+                tries = failures(tries, problem)
                 next = SystemClock.elapsedRealtime() + when (problem) {
                     null -> FRESH_MS
                     // Nothing was sent: it is only waiting for the owner to type the command.

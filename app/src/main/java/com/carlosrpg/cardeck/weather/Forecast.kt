@@ -57,6 +57,12 @@ internal fun Forecast.usable(now: Long, today: LocalDate): Forecast? =
 
 private const val USABLE_MS = 6 * 3_600_000L
 
+/** How often it has failed in a row. Without the permission nothing was asked: the first try after the grant is a first one. */
+internal fun failures(before: Int, problem: WeatherProblem?) = when (problem) {
+    null, WeatherProblem.NO_PERMISSION -> 0
+    else -> before + 1
+}
+
 /** 15 s, 30 s, 1 min, 2 min, 4 min, then every 5 min. */
 internal fun retryMs(tries: Int): Long = minOf(15_000L shl tries.coerceAtMost(5), 300_000L)
 

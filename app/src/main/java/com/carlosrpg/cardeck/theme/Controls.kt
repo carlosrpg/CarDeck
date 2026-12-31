@@ -95,8 +95,7 @@ internal const val NONE = "–"
 /** What every touchable thing does: its [shape] and [fill], the pressed look, and what a screen reader needs. */
 @Composable
 fun Modifier.press(
-    shape: Shape, fill: Color, enabled: Boolean = true, role: Role = Role.Button, selected: Boolean? = null,
-    onClick: () -> Unit,
+    shape: Shape, fill: Color, enabled: Boolean = true, role: Role = Role.Button, selected: Boolean? = null, onClick: () -> Unit,
 ): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()

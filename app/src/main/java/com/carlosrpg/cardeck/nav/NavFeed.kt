@@ -47,7 +47,7 @@ class NavFeed(private val context: Context, private val scope: CoroutineScope) {
         val guides = n.category == Notification.CATEGORY_NAVIGATION || sbn.packageName in MAP_APPS && sbn.isOngoing
         change {
             // Without directions, or not a map's any more: the route has ended.
-            val route = if (guides) read(sbn) else null
+            val route = if (guides) guarded("route") { read(sbn) } else null
             if (route == null) routes -= sbn.key else routes[sbn.key] = route
         }
     }
@@ -100,18 +100,23 @@ class NavFeed(private val context: Context, private val scope: CoroutineScope) {
 
     private fun Bundle.metres(key: String) = getInt(key, 0).takeIf { it > 0 }
 
-    private fun shape(arrow: Drawable): ImageBitmap? = try {
+    /** What another app wrote or drew can be wrong in any way, and must not take the deck with it. */
+    private fun <T> guarded(what: String, read: () -> T?): T? = try {
+        read()
+    } catch (e: RuntimeException) {
+        null.also { Log.w(TAG, what, e) }
+    }
+
+    private fun shape(arrow: Drawable): ImageBitmap? = guarded("arrow") {
         val bitmap = arrow.toBitmap(ARROW_PX, ARROW_PX, Bitmap.Config.ARGB_8888)
         val pixels = IntArray(ARROW_PX * ARROW_PX)
         bitmap.getPixels(pixels, 0, ARROW_PX, 0, 0, ARROW_PX, ARROW_PX)
         if (!toShape(pixels, ARROW_PX)) null else createBitmap(ARROW_PX, ARROW_PX)
             .apply { setPixels(pixels, 0, ARROW_PX, 0, 0, ARROW_PX, ARROW_PX) }.asImageBitmap()
-    } catch (e: RuntimeException) {
-        null.also { Log.w(TAG, "arrow", e) }
     }
 
     /** The texts from top to bottom and the largest picture of a layout of the app's own, which leaves the usual fields empty. */
-    private fun ownLayout(n: Notification): Pair<List<String>, Drawable?>? = try {
+    private fun ownLayout(n: Notification): Pair<List<String>, Drawable?>? = guarded("layout") {
         @Suppress("DEPRECATION") val views = n.bigContentView ?: n.contentView
         val texts = mutableListOf<String>()
         val pictures = mutableListOf<Drawable>()
@@ -127,9 +132,6 @@ class NavFeed(private val context: Context, private val scope: CoroutineScope) {
             walk(it.apply(context, FrameLayout(context)))
             texts to pictures.maxByOrNull { p -> p.intrinsicWidth * p.intrinsicHeight }
         }
-    } catch (e: RuntimeException) {
-        // It belongs to another app, and may not open here.
-        null.also { Log.w(TAG, "layout", e) }
     }
 
     private companion object {

@@ -140,10 +140,14 @@ internal fun metres(metres: Int, locale: Locale): String = when {
     else -> "${(metres / 1_000f).roundToInt()} km"
 }
 
-/** "1 h 20 min" is 80. */
-internal fun minutesOf(duration: String): Int? =
-    Regex("(\\d+)\\s*(h?)", RegexOption.IGNORE_CASE).findAll(duration)
-        .map { it.groupValues[1].toInt() * if (it.groupValues[2].isEmpty()) 1 else 60 }.toList().takeIf { it.isNotEmpty() }?.sum()
+/** "1 h 20 min" is 80. Another app wrote it: null for more than a route can take. */
+internal fun minutesOf(duration: String): Int? {
+    val parts = Regex("(\\d+)\\s*(h?)", RegexOption.IGNORE_CASE).findAll(duration).toList().ifEmpty { return null }
+    return parts.sumOf { (it.groupValues[1].toIntOrNull()?.toLong() ?: return null) * if (it.groupValues[2].isEmpty()) 1 else 60 }
+        .takeIf { it <= LONGEST_MIN }?.toInt()
+}
+
+private const val LONGEST_MIN = 7 * 24 * 60
 
 /**
  * The arrow of an app, whatever its colours, as the shape of what is bright in it (or dark, for one made for a light background): so

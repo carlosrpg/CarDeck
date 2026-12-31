@@ -59,8 +59,8 @@ class MediaRepository(private val context: Context, private val scope: Coroutine
     /** An app's session. Its data, with a picture, is read again only when the app says that it changed. */
     private inner class Session(val controller: MediaController) : MediaController.Callback() {
         @Volatile private var data: MediaMetadata? = null
-        private var pictured: MediaMetadata? = null
-        private var picture: ImageBitmap? = null
+        @Volatile private var pictured: MediaMetadata? = null
+        @Volatile private var picture: ImageBitmap? = null
 
         init {
             controller.registerCallback(this, main)
@@ -83,19 +83,33 @@ class MediaRepository(private val context: Context, private val scope: Coroutine
             wake.trySend(Unit)
         }
 
-        fun track(state: PlaybackState?): Track {
-            val data = data
-            if (data !== pictured) {
-                picture = ART_KEYS.firstNotNullOfOrNull { data?.getBitmap(it) }?.bounded()
-                    ?: ART_URI_KEYS.firstNotNullOfOrNull { data?.getString(it) }?.let(::fromUri)
-                pictured = data
+        /** By URI it comes from another app's provider, which cannot be cut short: one at a time, and the card does not wait long for it. */
+        private suspend fun look(data: MediaMetadata?) {
+            val bitmap = ART_KEYS.firstNotNullOfOrNull { data?.getBitmap(it) }
+            val uri = if (bitmap == null) ART_URI_KEYS.firstNotNullOfOrNull { data?.getString(it) } else null
+            picture = bitmap?.bounded()
+            // Looked for again at the next read.
+            if (uri != null && loading?.isActive == true) return
+            pictured = data
+            if (uri == null) return
+            val load = scope.launch(Dispatchers.IO) {
+                val art = fromUri(uri)
+                if (pictured === data) picture = art
+                wake.trySend(Unit)
             }
+            loading = load
+            withTimeoutOrNull(COVER_MS) { load.join() }
+        }
+
+        suspend fun track(state: PlaybackState?): Track {
+            val data = data
+            if (data !== pictured) look(data)
             return Track(
                 nameOf(controller.packageName), controller.packageName, title,
                 data.text(
                     MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE,
                 ),
-                picture, state.plays, state?.position?.takeIf { it >= 0 }, state?.lastPositionUpdateTime?.takeIf { it > 0 } ?: now(),
+                picture, state.plays || state.loads, state?.position?.takeIf { it >= 0 }, state?.lastPositionUpdateTime?.takeIf { it > 0 } ?: now(),
                 state?.playbackSpeed ?: 1f, data?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.takeIf { it > 0 },
                 takes(state?.actions ?: 0),
             )
@@ -105,7 +119,11 @@ class MediaRepository(private val context: Context, private val scope: Coroutine
     // These are only touched by the one reader of [state].
     private val known = LinkedHashMap<MediaSession.Token, Session>()
     private var listening = false
-    private var shown: Session? = null
+    private var loading: Job? = null
+
+    /** The app's session that was chosen last. Its data goes with [release], but not its place. */
+    private var shown: MediaController? = null
+    private var place: CarPlace? = null
     private var carArt: Pair<Any, ImageBitmap?>? = null
 
     /** A read of the car that timed out may still be blocked in its service: wait on it, don't stack more. */
@@ -130,11 +148,12 @@ class MediaRepository(private val context: Context, private val scope: Coroutine
         }
     }.flowOn(Dispatchers.IO.limitedParallelism(1)).stateIn(scope, SharingStarted.WhileSubscribed(KEEP_MS), MediaState())
 
-    /** From a tap. One at a time: a call into the car's service may never return, and taps must not pile up behind it. */
+    /** From a tap. To the car one at a time: a call into its service may never return, and taps must not pile up behind it. */
     fun send(command: MediaCommand) {
         val target = target
-        if (sending?.isActive == true) return
-        sending = scope.launch(Dispatchers.IO) {
+        val toCar = target is CarMediaState
+        if (toCar && sending?.isActive == true) return
+        val job = scope.launch(Dispatchers.IO) {
             when (target) {
                 is MediaController -> target.transportControls.run {
                     when (command) {
@@ -151,21 +170,24 @@ class MediaRepository(private val context: Context, private val scope: Coroutine
                 wake.trySend(Unit)
             }
         }
+        if (toCar) sending = job
     }
 
     private suspend fun read(): MediaState {
         val all = activeSessions()
         val states = all.associateWith { it.state }
-        val session = chosenSession(all, shown, { states[it].plays }, { it.title != null })
+        val last = all.find { it.controller.sessionToken == shown?.sessionToken }
+            ?: (shown?.packageName ?: prefs.getString(KEY_APP, null)).let { app -> all.find { it.controller.packageName == app } }
+        val session = chosenSession(all, last, { states[it].plays }, { states[it].loads }, { it.title != null })
         val plays = states[session].plays
-        // An app that plays always has the card, so the car is not asked then.
+        // An app that plays always has the card, so the car is not asked then. One that only loads may do so for ever, without a network.
         val (source, art) = (if (plays) null else readCar()) ?: (null to null)
-        val carShown = prefs.getBoolean(KEY_CAR, true)
-        val showCar = showsCar(session != null, plays, source != null, source?.status, carShown)
-        if (showCar != carShown && (session != null || source != null)) prefs.edit { putBoolean(KEY_CAR, showCar) }
-        shown = session
-        target = if (showCar) source else session?.controller
-        val track = if (showCar) track(source!!, art) else session?.track(states[session])
+        val before = place ?: CarPlace(prefs.getBoolean(KEY_CAR, true))
+        val at = before.next(session != null, plays, source?.source, source?.status).also { place = it }
+        if (at.kept != before.kept) prefs.edit { putBoolean(KEY_CAR, at.kept) }
+        if (session != null) shown = session.controller
+        target = if (at.shown) source else session?.controller
+        val track = if (at.shown) track(source!!, art) else session?.track(states[session])
         track?.app?.let { if (it != prefs.getString(KEY_APP, null)) prefs.edit { putString(KEY_APP, it) } }
         // It is still connecting right after the start.
         val silent = stuck || car?.connected != true && now() - startedAt > CONNECT_MS
@@ -194,7 +216,6 @@ class MediaRepository(private val context: Context, private val scope: Coroutine
         listening = false
         known.values.forEach { it.controller.unregisterCallback(it) }
         known.clear()
-        shown = null
     }
 
     /** The car's source with its cover, which may come from another app's provider: neither call can be cut short, only given up. */
@@ -261,7 +282,8 @@ class MediaRepository(private val context: Context, private val scope: Coroutine
 
     private fun MediaMetadata?.text(vararg keys: String) = keys.firstNotNullOfOrNull { this?.getString(it)?.ifBlank { null } }
 
-    private val PlaybackState?.plays get() = this?.state == PlaybackState.STATE_PLAYING || this?.state == PlaybackState.STATE_BUFFERING
+    private val PlaybackState?.plays get() = this?.state == PlaybackState.STATE_PLAYING
+    private val PlaybackState?.loads get() = this?.state == PlaybackState.STATE_BUFFERING
 
     /** An app that declares nothing may still take them all. */
     private fun takes(actions: Long): Set<MediaCommand> = MediaCommand.entries.filterTo(HashSet()) {
@@ -285,6 +307,7 @@ class MediaRepository(private val context: Context, private val scope: Coroutine
         /** Over a change of layout. */
         const val KEEP_MS = 1_000L
         const val READ_TIMEOUT_MS = 3_000L
+        const val COVER_MS = 500L
         const val CONNECT_MS = 10_000L
         /** The car's source takes a moment to say what a command did. */
         const val SETTLE_MS = 400L

@@ -46,10 +46,16 @@ import com.carlosrpg.cardeck.theme.press
 @Composable
 internal fun NavigationCard(actions: CardActions) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val shown by actions.route.collectAsStateWithLifecycle()
-    val route = shown ?: return@BoxWithConstraints DeckCard(Modifier.fillMaxSize(), BuiltinCard.NAVIGATION) { NoRoute(actions) }
+    val route = shown ?: return@BoxWithConstraints DeckCard(Modifier.fillMaxSize(), BuiltinCard.NAVIGATION) {
+        NoRoute(actions, small = this@BoxWithConstraints.maxHeight < 200.dp && this@BoxWithConstraints.maxWidth < 500.dp)
+    }
+    val apps by actions.apps.collectAsStateWithLifecycle()
     val open = stringResource(R.string.navigation_open)
-    val card = Modifier.fillMaxSize().semantics { onClick(open, null) }
-        .press(DeckTheme.style.card, Color.Transparent) { actions.openApp(route.app) }
+    val card = Modifier.fillMaxSize().then(
+        if (apps.none { it.packageName == route.app }) Modifier else {
+            Modifier.semantics { onClick(open, null) }.press(DeckTheme.style.card, Color.Transparent) { actions.openApp(route.app) }
+        },
+    )
     val narrow = maxWidth < 200.dp
     DeckCard(card, BuiltinCard.NAVIGATION, padding = PaddingValues(if (narrow) 12.dp else Space.card)) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -60,7 +66,7 @@ internal fun NavigationCard(actions: CardActions) = BoxWithConstraints(Modifier.
                     Arrow(route, high)
                     Column(Modifier.weight(1f)) {
                         Distance(route, 64)
-                        Street(route, 24, 1)
+                        Street(route, 24, 2)
                     }
                     if (route.arrival != null) {
                         Spacer(Modifier.width(1.dp).fillMaxHeight(.8f).background(DeckTheme.colors.track))
@@ -76,7 +82,7 @@ internal fun NavigationCard(actions: CardActions) = BoxWithConstraints(Modifier.
                         Arrow(route, high - 34.dp)
                         Column(Modifier.weight(1f)) {
                             Distance(route, 44)
-                            Street(route, 20, 1)
+                            Street(route, 20, 2)
                         }
                     }
                     End(route)
@@ -139,9 +145,9 @@ private fun Rest(route: Route, short: Boolean = false) {
     if (text.isNotEmpty()) Words(text, size = 16, color = DeckTheme.colors.muted, maxLines = 1)
 }
 
-/** The user's map apps first, in the order of their card. */
+/** The user's map apps first, in the order of their card. A [small] card has no room for one beside the way to allow. */
 @Composable
-private fun NoRoute(actions: CardActions) {
+private fun NoRoute(actions: CardActions, small: Boolean) {
     val access by actions.notificationAccess.collectAsStateWithLifecycle()
     val apps by actions.apps.collectAsStateWithLifecycle()
     val maps = (actions.mapApps + MAP_APPS).distinct().mapNotNull { name -> apps.find { it.packageName == name } }.take(2)
@@ -149,7 +155,7 @@ private fun NoRoute(actions: CardActions) {
     val allow = Way(DeckIcon.SETTINGS, stringResource(R.string.how_to_allow), actions::showPermissions)
     Notice(
         DeckIcon.PIN, stringResource(if (access) R.string.navigation_none else R.string.navigation_no_access), actions,
-        *(if (access) ways else listOf(allow) + ways.take(1)).toTypedArray(),
+        *(if (access) ways else listOf(allow) + ways.take(if (small) 0 else 1)).toTypedArray(),
     )
 }
 

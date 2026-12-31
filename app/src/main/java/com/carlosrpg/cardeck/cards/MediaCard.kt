@@ -78,7 +78,7 @@ internal fun MediaCard(actions: CardActions) = BoxWithConstraints(Modifier.fillM
         maxHeight < 130.dp || maxHeight < 200.dp && maxWidth < 640.dp -> DeckCard(card, BuiltinCard.MEDIA, padding = PaddingValues(0.dp)) {
             val roomy = this@BoxWithConstraints.maxHeight >= 100.dp
             if (this@BoxWithConstraints.maxWidth < 440.dp) TwoLines(track, actions, Modifier.weight(1f)) else {
-                OneLine(track, actions, roomy, mine, Modifier.weight(1f))
+                OneLine(track, actions, roomy, mine, if (this@BoxWithConstraints.maxHeight >= 150.dp) 2 else 1, Modifier.weight(1f))
             }
             Progress(track)
         }
@@ -158,7 +158,7 @@ private fun Upright(track: Track, actions: CardActions, narrow: Boolean, mine: B
 
 /** The strip: thin, but its buttons are as high as it is. */
 @Composable
-private fun OneLine(track: Track, actions: CardActions, roomy: Boolean, mine: Boolean, modifier: Modifier) =
+private fun OneLine(track: Track, actions: CardActions, roomy: Boolean, mine: Boolean, lines: Int, modifier: Modifier) =
     Row(
         modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = if (roomy) 10.dp else 8.dp),
         spacedBy(14.dp), Alignment.CenterVertically,
@@ -170,7 +170,7 @@ private fun OneLine(track: Track, actions: CardActions, roomy: Boolean, mine: Bo
         if (mine) buttons() else art()
         Column(Modifier.weight(1f)) {
             if (roomy) Source(track)
-            Name(track, if (roomy) 24 else 20)
+            Name(track, if (roomy) 24 else 20, lines)
             Artist(track, withSource = !roomy)
         }
         if (mine) art() else buttons()

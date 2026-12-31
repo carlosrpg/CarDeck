@@ -50,6 +50,15 @@ class ForecastTest {
     }
 
     @Test
+    fun `the wait for the permission does not count as failures`() {
+        val waiting = (1..100).fold(0) { n, _ -> failures(n, WeatherProblem.NO_PERMISSION) }
+        val first = failures(waiting, WeatherProblem.NO_LOCATION)
+        assertThat(retryMs(first - 1)).isEqualTo(15_000)
+        assertThat(retryMs(failures(first, WeatherProblem.OFFLINE) - 1)).isEqualTo(30_000)
+        assertThat(failures(5, null)).isEqualTo(0)
+    }
+
+    @Test
     fun `the position that leaves the car is rounded`() {
         assertThat(rounded(-23.56137)).isEqualTo(-23.56)
         assertThat(rounded(-46.6)).isEqualTo(-46.6)

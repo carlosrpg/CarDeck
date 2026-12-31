@@ -47,7 +47,7 @@ either missing the deck does not float: `BackdropActivity` shows what is missing
 | `appops set --user 10 com.carlosrpg.cardeck SYSTEM_ALERT_WINDOW allow` | The panes, and starting apps from the background |
 | `pm grant --user 10 com.carlosrpg.cardeck android.permission.WRITE_SECURE_SETTINGS` | The app switches its own accessibility service on, and again after a force-stop; the other services stay in the list |
 | `pm grant --user 10 com.carlosrpg.cardeck android.permission.DUMP` and `... PACKAGE_USAGE_STATS` | Recommended: moving an app that is already open ("App windows"). Without them the deck floats, but such an app may be refused its card |
-| `cmd notification allow_listener com.carlosrpg.cardeck/com.carlosrpg.cardeck.notifications.DeckNotificationListener 10` | The media of the apps and the next turn. Without it: only the car's own media, and no route |
+| `cmd notification allow_listener com.carlosrpg.cardeck/.notifications.DeckNotificationListener 10` | The media of the apps and the next turn. Without it: only the car's own media, and no route |
 | `pm grant --user 10 com.carlosrpg.cardeck android.permission.ACCESS_COARSE_LOCATION`, the same with `ACCESS_FINE_LOCATION` and `ACCESS_BACKGROUND_LOCATION` | The weather, and the GPS speed as one more reason to refuse. Without them: neither |
 
 The car runs apps as user 10; the app writes the number of the user it runs as. What is missing is listed on the page of the backdrop (while
@@ -300,8 +300,10 @@ the room it gets and not by its name for a size; the gallery of the diagnostics 
 
 - **Media** (`MediaRepository`): the media sessions of the apps, and the car's own sources (Bluetooth, USB, CarPlay, Android Auto, radio)
   through `CarMedia`, polled every 2 s and only while no app plays. The one that plays has the card, an app before the car; when none does,
-  the one already on it stays, also after a restart (`chosenSession`, `showsCar`). A command goes out only from a tap, one at a time. A
-  car read that hangs is waited for, never repeated. Covers are decoded off the main thread at up to 512 px, again only when they change.
+  the one already on it stays, also after a restart (`chosenSession`, `CarPlace`). The car takes it from an app that does not play when its
+  source changes to another, because the radio never says that it plays. No answer from the car is not a change: it may be a read that failed.
+  An app that only loads has the card after one that plays, and the car is asked meanwhile. A command goes out only from a tap, to the car
+  one at a time. A car read that hangs, or an app's cover, is waited for, never repeated. Covers are decoded off the main thread at up to 512 px, again only when they change.
 - **Notifications** (`DeckNotificationListener`): the one listener of the app. It keeps nothing and passes each call on to the feeds, so a new
   feed is one more line in it. Its class name is in the adb command: renaming it takes the access away.
 - **Navigation** (`NavFeed`, pure rules in `Route.kt`): a notification of the navigation category, or an ongoing one of a known map app.
