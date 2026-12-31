@@ -199,6 +199,10 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
 
     val appsPlace = AppsPlace()
 
+    private val _clusterLost = MutableStateFlow(false)
+    /** Another app has taken the cluster from the deck, and the user has not been on its page since. */
+    val clusterLost: StateFlow<Boolean> = _clusterLost.asStateFlow()
+
     private val _message = MutableStateFlow<String?>(null)
     /** One line for the driver, for a moment, in the status strip: a toast would be under the panes. */
     val message: StateFlow<String?> = _message.asStateFlow()
@@ -284,6 +288,16 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
                     if (following && !keyboard) controller.send(DeckEvent.OfferUpdate(version))
                     controller.state.value?.sheet is Sheet.Update
                 }
+            }
+        }
+        lifecycleScope.launch {
+            deck.cluster.state.map { it.isLost }.distinctUntilChanged().collectLatest { lost ->
+                _clusterLost.value = lost && controller.state.value?.page != Page.CLUSTER
+                if (!_clusterLost.value) return@collectLatest
+                val by = deck.cluster.state.value.by
+                say(if (by == null) getString(R.string.cluster_lost_some) else getString(R.string.cluster_lost, nameOf(by)))
+                controller.state.first { it?.page == Page.CLUSTER }
+                _clusterLost.value = false
             }
         }
         lifecycleScope.launch {
@@ -585,7 +599,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         val job = lifecycleScope.launch {
             saying.withLock {
                 _message.value = text
-                delay(MESSAGE_MS)
+                delay(messageMs(text))
                 _message.value = standing
             }
         }
@@ -922,7 +936,6 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         private const val FULL_SCREEN_MS = 5_000L
         private const val COVERED_MS = 1_000L
         private const val ENDED_MS = 2_500L
-        private const val MESSAGE_MS = 4_000L
         /** Said right after the start, when the driver may not be looking yet. */
         private const val LOST_CONFIG_MS = 15_000L
         private const val ACTION_HOME = "com.desaysv.systemui.ACTION_CLICK_HOME_MENU_KEY"

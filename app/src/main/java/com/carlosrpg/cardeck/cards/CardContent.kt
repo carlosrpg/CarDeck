@@ -6,7 +6,6 @@ import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.apps.InstalledApp
 import com.carlosrpg.cardeck.car.CarGroup
 import com.carlosrpg.cardeck.car.CarRepository
-import com.carlosrpg.cardeck.car.Verdict
 import com.carlosrpg.cardeck.car.isMoving
 import com.carlosrpg.cardeck.car.shown
 import com.carlosrpg.cardeck.media.MediaCommand
@@ -38,9 +37,6 @@ interface CardActions {
 
     /** The app over the centre, or over the whole screen when it cannot be in a window. */
     fun openApp(packageName: String)
-
-    /** Runs a control of the car, and tells the driver in the status strip why it did not go through. */
-    fun tell(control: suspend () -> Verdict)
 
     val media: StateFlow<MediaState>
 

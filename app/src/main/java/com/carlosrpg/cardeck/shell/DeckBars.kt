@@ -11,6 +11,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.text.format.DateFormat
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,18 +21,28 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -47,6 +58,7 @@ import com.carlosrpg.cardeck.cards.Unread
 import com.carlosrpg.cardeck.cards.dateText
 import com.carlosrpg.cardeck.cards.now
 import com.carlosrpg.cardeck.cards.timeText
+import com.carlosrpg.cardeck.model.BuiltinAction
 import com.carlosrpg.cardeck.model.DriverSide
 import com.carlosrpg.cardeck.model.Grid
 import com.carlosrpg.cardeck.model.Layout
@@ -54,6 +66,7 @@ import com.carlosrpg.cardeck.model.Preset
 import com.carlosrpg.cardeck.theme.DeckBar
 import com.carlosrpg.cardeck.theme.DeckIcon
 import com.carlosrpg.cardeck.theme.DeckTheme
+import com.carlosrpg.cardeck.theme.FittedWords
 import com.carlosrpg.cardeck.theme.Glyph
 import com.carlosrpg.cardeck.theme.IconButton
 import com.carlosrpg.cardeck.theme.Pager
@@ -63,7 +76,10 @@ import com.carlosrpg.cardeck.theme.TextSize
 import com.carlosrpg.cardeck.theme.Words
 import com.carlosrpg.cardeck.update.UpdateDot
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** What the strip asks Android for, every few seconds. */
 private class Status(val phone: Boolean, val wifi: Boolean)
@@ -71,10 +87,11 @@ private class Status(val phone: Boolean, val wifi: Boolean)
 @Composable
 fun Strip(service: DeckService, state: DeckState) = OnWallpaper {
     val lifecycle = LocalLifecycleOwner.current
-    val status by produceState(remember(service) { statusOf(service) }, service) {
+    val status by produceState(Status(phone = false, wifi = false), service) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                value = statusOf(service)
+                // Android can take its time to answer.
+                value = withContext(Dispatchers.IO) { statusOf(service) }
                 delay(5_000)
             }
         }
@@ -95,7 +112,8 @@ fun Strip(service: DeckService, state: DeckState) = OnWallpaper {
         Words(timeText(now, DateFormat.is24HourFormat(service), Locale.getDefault()), size = 21, bold = true, maxLines = 1)
         val words = message
         if (words != null) {
-            Words(words, Modifier.weight(1f), bold = true, color = DeckTheme.colors.accent2Text, maxLines = 1)
+            val line = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }
+            FittedWords(words, line, maxLines = 2, bold = true, color = DeckTheme.colors.accent2Text)
         } else {
             Words(dateText(now, "EEE, d MMM", Locale.getDefault()), Modifier.weight(1f), size = 16, bold = true, maxLines = 1)
             car.speedKmh?.let { Words(stringResource(R.string.strip_speed, it), size = 16, bold = true, maxLines = 1) }
@@ -109,6 +127,9 @@ fun Strip(service: DeckService, state: DeckState) = OnWallpaper {
         if (!left) rail()
     }
 }
+
+/** How long a line of the strip stays: about what it takes to read it with the eyes on the road between two looks. */
+internal fun messageMs(text: String) = (text.length * 90L).coerceIn(4_000, 8_000)
 
 /** The notifications' page, and how many are new. It stays while a message takes the rest of the line. */
 @Composable
@@ -181,13 +202,22 @@ fun Rail(service: DeckService, state: DeckState) {
                 )
                 // On the open page the button has the mark's own colour.
                 if (!it.on) Unread(it.unread, Modifier.align(Alignment.TopEnd).padding(6.dp))
+                it.news?.let { text ->
+                    Box(
+                        Modifier.align(Alignment.TopEnd).padding(8.dp).size(16.dp).background(DeckTheme.colors.accent, CircleShape)
+                            .semantics { contentDescription = text },
+                    )
+                }
             }
         }
         Fixed(Page.SETTINGS, DeckIcon.SETTINGS, R.string.rail_settings)
     }
 }
 
-/** The layout, the temperature, the fan and the volume; with the rail hidden, also the button that opens it. */
+/**
+ * From the driver's end: the button that opens the rail while that is hidden, the layout, the temperature, the fan and the volume. A tap
+ * on the temperature offers to switch the climate on or off, one on the speaker mutes.
+ */
 @Composable
 fun Dock(service: DeckService, state: DeckState) = OnWallpaper {
     val repo = service.deck.car
@@ -206,35 +236,75 @@ fun Dock(service: DeckService, state: DeckState) = OnWallpaper {
                 controller.send(DeckEvent.ToggleSheet(Sheet.Rail))
             }
         }
-        if (opener && state.config.driverSide == DriverSide.LEFT) rail()
         val name = state.centre?.let { appName(it) } ?: state.zoom?.let(state.config::appCard)?.title()
             ?: state.config.currentLayout.title()
         val chosen = if (state.centre == null) state.config.selected else -1
         val pager = if (wide) Modifier.weight(380f).padding(horizontal = 6.dp) else if (opener) Modifier.width(210.dp) else Modifier
-        Pager(name, state.config.active.size, chosen, pager, { controller.send(DeckEvent.Home) }) { controller.send(DeckEvent.Turn(it)) }
+        val layouts = @Composable {
+            Pager(name, state.config.active.size, chosen, pager, { controller.send(DeckEvent.Home) }) {
+                controller.send(DeckEvent.Turn(it))
+            }
+        }
         val temperature = car.cabinTempC
-        Stepper(
-            temperature?.let(::degrees), stringResource(R.string.label_temperature), step,
-            canLess = (temperature ?: 0) > TEMP_RANGE.first, canMore = (temperature ?: 0) < TEMP_RANGE.last,
-            onLess = { service.tell { repo.stepTemp(-1) } }, onMore = { service.tell { repo.stepTemp(1) } },
-        )
+        val climate = @Composable {
+            Stepper(
+                temperature?.let(::degrees), stringResource(R.string.label_temperature), step,
+                canLess = (temperature ?: 0) > TEMP_RANGE.first, canMore = (temperature ?: 0) < TEMP_RANGE.last,
+                action = stringResource(R.string.climate_switch),
+                onValue = { controller.send(DeckEvent.ToggleSheet(Sheet.Choice(BuiltinAction.AC))) },
+                onLess = { service.tell { repo.stepTemp(-1) } }, onMore = { service.tell { repo.stepTemp(1) } },
+            )
+        }
         val fan = car.fanLevel
-        Stepper(
-            fan?.toString(), stringResource(R.string.label_fan), step, DeckIcon.FAN,
-            canLess = (fan ?: 0) > FAN_RANGE.first, canMore = (fan ?: 0) < FAN_RANGE.last,
-            onLess = { service.tell { repo.stepFan(-1) } }, onMore = { service.tell { repo.stepFan(1) } },
-        )
-        Stepper(
-            "", stringResource(R.string.label_volume), if (wide) Modifier.weight(232f).padding(horizontal = 6.dp) else Modifier,
-            DeckIcon.VOLUME,
-            onLess = { service.stepVolume(AudioManager.ADJUST_LOWER) }, onMore = { service.stepVolume(AudioManager.ADJUST_RAISE) },
-        )
-        if (opener && state.config.driverSide == DriverSide.RIGHT) rail()
+        val air = @Composable {
+            Stepper(
+                fan?.toString(), stringResource(R.string.label_fan), step, DeckIcon.FAN,
+                canLess = (fan ?: 0) > FAN_RANGE.first, canMore = (fan ?: 0) < FAN_RANGE.last,
+                onLess = { service.tell { repo.stepFan(-1) } }, onMore = { service.tell { repo.stepFan(1) } },
+            )
+        }
+        val sound = @Composable { Volume(service, if (wide) Modifier.weight(232f).padding(horizontal = 6.dp) else Modifier) }
+        val parts = listOfNotNull(rail.takeIf { opener }, layouts, climate, air, sound)
+        (if (state.config.driverSide == DriverSide.LEFT) parts else parts.reversed()).forEach { it() }
     }
 }
 
-/** As the wheel's buttons: a stream's own volume is fixed on Android Automotive. The car moves what is playing, and shows its own bar. */
-private fun Context.stepVolume(direction: Int) = getSystemService(AudioManager::class.java).adjustVolume(direction, 0)
+/**
+ * As the wheel's buttons: a stream's own volume is fixed on Android Automotive. The car moves what is playing, and shows its own bar.
+ * Whether it is muted is what Android says, also when something else did it.
+ */
+@Composable
+private fun Volume(context: Context, modifier: Modifier) {
+    val audio = remember(context) { context.getSystemService(AudioManager::class.java) }
+    val lifecycle = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
+    var muted by remember { mutableStateOf(false) }
+    suspend fun look() {
+        muted = withContext(Dispatchers.IO) { audio.isStreamMute(AudioManager.STREAM_MUSIC) }
+    }
+    LaunchedEffect(audio) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                look()
+                delay(2_000)
+            }
+        }
+    }
+    fun adjust(how: Int) {
+        audio.adjustVolume(how, 0)
+        scope.launch {
+            // The car's own audio service has the last word, a moment later.
+            delay(200)
+            look()
+        }
+    }
+    Stepper(
+        "", stringResource(R.string.label_volume), modifier, if (muted) DeckIcon.MUTE else DeckIcon.VOLUME,
+        action = stringResource(if (muted) R.string.volume_unmute else R.string.volume_mute),
+        onValue = { adjust(AudioManager.ADJUST_TOGGLE_MUTE) },
+        onLess = { adjust(AudioManager.ADJUST_LOWER) }, onMore = { adjust(AudioManager.ADJUST_RAISE) },
+    )
+}
 
 @Composable
 fun Layout.title() = name ?: Preset.of(id)?.let { stringResource(it.label) } ?: id

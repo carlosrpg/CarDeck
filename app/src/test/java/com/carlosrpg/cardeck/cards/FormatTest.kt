@@ -51,10 +51,11 @@ class FormatTest {
     fun `a refresh that brings no new forecast has failed`() = runBlocking<Unit> {
         val old = WeatherState(Forecast(23, Sky.CLEAR, true, emptyList(), at = 0))
         val weather = MutableStateFlow(old)
-        assertThat(refreshed(weather, 60_000) { weather.value = old.copy(problem = WeatherProblem.OFFLINE) }).isFalse()
-        // The same problem again is no news.
+        assertThat(refreshed(weather, 60_000) { weather.value = old.copy(problem = WeatherProblem.OFFLINE, triedAt = 1) }).isFalse()
+        // The same problem again.
+        assertThat(refreshed(weather, 60_000) { weather.value = weather.value.copy(triedAt = 2) }).isFalse()
         assertThat(refreshed(weather, 1) { }).isFalse()
-        assertThat(refreshed(weather, 60_000) { weather.value = WeatherState(old.forecast!!.copy(at = 1)) }).isTrue()
+        assertThat(refreshed(weather, 60_000) { weather.value = WeatherState(old.forecast!!.copy(at = 1), triedAt = 3) }).isTrue()
     }
 
     @Test

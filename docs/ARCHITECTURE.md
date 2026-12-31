@@ -170,6 +170,7 @@ The requests and their order are those of QuickSettings; CarDeck's own use of th
   front, has taken the cluster: the deck removes its widgets, asks the car nothing, does not come back by itself, and the page names the app
   and offers to show it again. A tap is carried out also when another app is there; the deck closes no window but Waze's. If that app stays in
   front for 15 s, the page says so and the cluster is left as it is.
+  When another app takes the cluster, the strip says it once, and the rail's Cluster button has a dot until its page is opened.
 - **What the deck asked for does not stay up empty.** Google Maps' window, for one, never talks to the car. So after stepping aside the deck
   goes on looking, and when no other app has had a window there for more than 3 s it asks for the car's own panel, once. Any visible window
   counts, also widgets alone: QuickSettings shows them there without a map while they are being placed. While its setting
@@ -425,7 +426,9 @@ Every card type of QuickSettings, with the same data and the same safety gates, 
 Sizes adapt: each card declares the sizes it supports and has a compact form for its smallest. A card is one function of `cards`, drawn by
 the room it gets and not by its name for a size; the gallery of the diagnostics page shows every size, with a car of its own.
 - What a card needs from the deck is `CardActions`. Assist, Climate and Car mode answer in the place that was touched
-  (`Answers`).
+  (`Answers`); the dock and the rail answer in the status strip (`DeckService.tell`).
+- A tap on the dock's temperature opens a sheet with Turn on and Turn off for the climate; it shows the state read back. A tap on the
+  speaker mutes. For a driver on the right the whole dock is mirrored.
 - A value the car did not give is a dash, and its scale is empty: never a 0. Digits have one width.
 - Buttons, and the first of two or more values side by side, are at the driver's end.
 - Climate: the fan is the same control as the temperature. The passenger's has its place while the zones are apart and there is room.
@@ -548,8 +551,6 @@ no hard-coded text. No binary fonts for now: system families only.
 ## Build and releases
 
 `-Pdeck.mock=true` (default) simulates the car for the emulator; `-Pdeck.mock=false` for the head unit.
-
-CI builds and tests every pull request and merge" with:
 
 CI builds and tests every pull request and merge with a key made for that run and no secret. After a merge to `main` (or by hand, there
 only), the job `version` picks the next patch; if nothing but `docs/`, `design/`, `scripts/`, `.github/` or Markdown changed since the last

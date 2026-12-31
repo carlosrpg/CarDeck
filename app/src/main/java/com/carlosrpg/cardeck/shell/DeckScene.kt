@@ -31,7 +31,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.carlosrpg.cardeck.R
-import com.carlosrpg.cardeck.car.Verdict
 import com.carlosrpg.cardeck.cards.CardActions
 import com.carlosrpg.cardeck.cards.CardContent
 import com.carlosrpg.cardeck.cluster.ClusterPage
@@ -93,7 +92,6 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
     }
 
     override fun openApp(packageName: String) = service.openApp(packageName)
-    override fun tell(control: suspend () -> Verdict) = service.tell(control)
 
     override val media get() = service.deck.media.state
     override fun command(command: MediaCommand) = service.deck.media.send(command)

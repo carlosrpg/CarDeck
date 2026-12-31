@@ -508,9 +508,11 @@ if (-not $appReady) {
             Write-Host ('   [' + (T 'St_APPLIED') + '] ' + $name) -ForegroundColor Green
             Add-Result $g.Id 'APPLIED'
         } else {
-            Write-Host ('   [' + (T 'St_FAILED') + '] ' + $name) -ForegroundColor Red
+            # Optional, and the car may refuse the command.
+            $status = if ($g.Id -eq 'ChkUpdates') { 'PENDING' } else { 'FAILED' }
+            Write-Host ('   [' + (T "St_$status") + '] ' + $name) -ForegroundColor $(if ($status -eq 'PENDING') { 'Yellow' } else { 'Red' })
             @($out) | Where-Object { $_ } | ForEach-Object { Write-Info "          $_" }
-            Add-Result $g.Id 'FAILED'
+            Add-Result $g.Id $status
         }
     }
     # It switches its accessibility service on when it is opened.

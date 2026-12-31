@@ -45,7 +45,6 @@ import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.apps.InstalledApp
 import com.carlosrpg.cardeck.car.CarRepository
 import com.carlosrpg.cardeck.car.MockCar
-import com.carlosrpg.cardeck.car.Verdict
 import com.carlosrpg.cardeck.cards.CardActions
 import com.carlosrpg.cardeck.cards.CardContent
 import com.carlosrpg.cardeck.cards.SkyArt
@@ -95,7 +94,6 @@ internal class Feeds(
 internal class SampleActions(
     override val car: CarRepository, override val apps: StateFlow<List<InstalledApp>>, private val feeds: Feeds, scope: CoroutineScope,
     private val side: () -> DriverSide = { DriverSide.LEFT }, private val go: (Page, String?) -> Unit = { _, _ -> },
-    private val said: (suspend () -> Verdict) -> Unit = {},
 ) : CardActions {
     override val alerts get() = feeds.alerts
     override val trips get() = feeds.trips
@@ -115,7 +113,6 @@ internal class SampleActions(
     override val driver get() = side()
     override fun chooseFavourites() = Unit
     override fun openApp(packageName: String) = Unit
-    override fun tell(control: suspend () -> Verdict) = said(control)
     override val media get() = feeds.media
     override fun command(command: MediaCommand) {
         val now = SystemClock.elapsedRealtime()

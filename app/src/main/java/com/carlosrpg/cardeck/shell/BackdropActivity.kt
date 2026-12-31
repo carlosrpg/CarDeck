@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -53,6 +54,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -104,12 +106,14 @@ class BackdropActivity : ComponentActivity() {
     private fun Page() {
         val state by DeckService.state.collectAsStateWithLifecycle()
         var missing by remember { mutableStateOf(Permissions.missing()) }
+        var asked by remember { mutableStateOf(false) }
         // Granted from a computer, with no callback to the app.
         LaunchedEffect(Unit) {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
                     withContext(Dispatchers.IO) { Permissions.ask(this@BackdropActivity) }
                     missing = Permissions.missing()
+                    asked = true
                     if (Permissions.ACCESSIBILITY in missing) DeckAccessibilityService.enable(this@BackdropActivity)
                     delay(1_000)
                 }
@@ -126,6 +130,8 @@ class BackdropActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 late = false
                 delay(if (mending) MEND_MS else QUIET_MS)
+                // At a slow start the first answer comes later, and until then every permission seems to be missing.
+                snapshotFlow { asked }.first { it }
                 late = true
             }
         }

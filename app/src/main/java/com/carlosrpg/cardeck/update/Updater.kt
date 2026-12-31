@@ -228,7 +228,7 @@ class Updater(
             // Android may have answered already.
             if (problem != null) {
                 // One that is not right has been deleted.
-                _state.value = UpdateState.Offer(update, problem, ready = file(update).exists())
+                _state.value = UpdateState.Offer(update, problem, ready = withContext(Dispatchers.IO) { isHere(update) })
                 refused(problem)
             }
         }
@@ -341,7 +341,9 @@ class Updater(
 
     /** Android's last word, when it is not a new process of the new version. */
     private fun answered(id: Int, status: Int) {
+        // An answer about an earlier one leaves the question that is open now.
         if (id != session) return
+        DeckService.question.answered()
         val update = (_state.value as? UpdateState.Asking)?.update ?: return
         // The user said no: that is no problem to report.
         _state.value = UpdateState.Offer(
@@ -403,10 +405,10 @@ class UpdateReceiver : BroadcastReceiver() {
                 return
             } catch (e: RuntimeException) {
                 Log.w("DeckUpdate", "question: $e")
+                DeckService.question.answered()
             }
         }
-        DeckService.question.answered()
-        onAnswer?.invoke(intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, 0), status)
+        onAnswer?.invoke(intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, 0), status) ?: DeckService.question.answered()
     }
 
     internal companion object {

@@ -37,6 +37,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -68,6 +70,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.selected
@@ -78,6 +81,8 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -345,12 +350,13 @@ fun Segments(
 
 /**
  * Less, the value, more: the same for temperature, fan and volume. [value] null: unavailable; empty: only the [icon], and narrower.
- * [label] names what it changes. [canLess] and [canMore] are false at the ends of the range.
+ * [label] names what it changes. [canLess] and [canMore] are false at the ends of the range. [onValue]: a tap on the value, also on one
+ * that is unavailable; [action] says what it does.
  */
 @Composable
 fun Stepper(
     value: String?, label: String, modifier: Modifier = Modifier, icon: DeckIcon? = null, enabled: Boolean = true, canLess: Boolean = true,
-    canMore: Boolean = true, onLess: () -> Unit, onMore: () -> Unit,
+    canMore: Boolean = true, action: String? = null, onValue: (() -> Unit)? = null, onLess: () -> Unit, onMore: () -> Unit,
 ) {
     val narrow = value?.isEmpty() == true
     val works = enabled && value != null
@@ -359,13 +365,17 @@ fun Stepper(
         modifier.size(if (narrow) 172.dp else 192.dp, 72.dp).background(DeckTheme.colors.button, DeckTheme.style.button),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val end = Modifier.weight(58f).fillMaxHeight()
+        // An icon alone gets as much as the buttons, to be touched.
+        val end = Modifier.weight(if (narrow) 1f else 58f).fillMaxHeight()
+        val tap = if (onValue == null) Modifier else {
+            Modifier.semantics { onClick(action, null) }.press(DeckTheme.style.button, Color.Transparent, onClick = onValue)
+        }
         IconButton(
             DeckIcon.MINUS, stringResource(R.string.less, label), end, enabled = works && canLess, fill = Color.Transparent,
             onClick = onLess,
         )
         Row(
-            Modifier.weight(if (narrow) 42f else 76f).faded(enabled).clearAndSetSemantics {
+            Modifier.weight(if (narrow) 1f else 76f).fillMaxHeight().faded(enabled).then(tap).clearAndSetSemantics {
                 contentDescription = label
                 stateDescription = value ?: unavailable
             },
@@ -651,16 +661,21 @@ fun AppHeader(
     }
 }
 
-/** One line of text to type in. */
+/** One line of text to type in. [onEnter]: the keyboard gets a key for a search. */
 @Composable
 fun TextLine(
-    text: String, label: String, modifier: Modifier = Modifier, icon: DeckIcon? = null, hint: String = label, onChange: (String) -> Unit,
+    text: String, label: String, modifier: Modifier = Modifier, icon: DeckIcon? = null, hint: String = label,
+    keyboard: KeyboardType = KeyboardType.Text, onEnter: (() -> Unit)? = null, onChange: (String) -> Unit,
 ) {
     val colors = DeckTheme.colors
     val shape = DeckTheme.style.tile
     BasicTextField(
         text, onChange, modifier, singleLine = true, cursorBrush = SolidColor(colors.accent),
         textStyle = TextStyle(colors.text, 20.sp, FontWeight.Medium, fontFamily = DeckTheme.style.font),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = keyboard, imeAction = if (onEnter == null) ImeAction.Default else ImeAction.Search,
+        ),
+        keyboardActions = KeyboardActions(onSearch = { onEnter?.invoke() }),
     ) { field ->
         Row(
             Modifier.fillMaxWidth().height(60.dp).background(colors.button, shape).border(1.dp, colors.line, shape)

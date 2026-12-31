@@ -3,6 +3,7 @@ package com.carlosrpg.cardeck.shell
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
@@ -39,6 +41,7 @@ import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -82,11 +85,15 @@ private fun knownName(app: String): String? {
 @Composable
 fun appName(app: String) = knownName(app) ?: stringResource(R.string.app_some)
 
+/** Without a name of its own, that of its first app that is installed. */
 @Composable
 fun AppCard.title() = name ?: when (id) {
     AppCardId.NAV.id -> stringResource(R.string.app_card_nav)
     AppCardId.VIDEO.id -> stringResource(R.string.app_card_video)
-    else -> stringResource(R.string.app_card)
+    else -> {
+        val all by LocalContext.current.deck.apps.installed.collectAsStateWithLifecycle()
+        apps.firstNotNullOfOrNull { app -> all.find { it.packageName == app }?.name } ?: stringResource(R.string.app_card)
+    }
 }
 
 /**
@@ -156,7 +163,10 @@ private fun Quiet() {
     }
 }
 
-/** The installed apps of [card] side by side under its header, then "full screen" and "close"; for the centre's only the ways back. */
+/**
+ * The installed apps of [card] side by side under its header, then "enlarge", which stays in place while more than fit scroll. A tap
+ * outside closes it.
+ */
 @Composable
 internal fun Switcher(service: DeckService, state: DeckState, card: AppCardId?) {
     val spot = state.spots.find { it.card == card } ?: return
@@ -164,11 +174,15 @@ internal fun Switcher(service: DeckService, state: DeckState, card: AppCardId?) 
     val apps = def?.apps?.filter { it in state.installed } ?: listOfNotNull(spot.app)
     val frame = service.frame
     val at = frame.cell(spot.cell)
-    val places = apps.size + 2
+    val places = apps.size + 1
     val centre = frame.centre
     // A narrow card has no space for the names: the strip may be wider than it.
     val width = maxOf(at.width / frame.unit - 20, places * 124f + 20).coerceAtMost(centre.width / frame.unit - 20)
     val left = ((at.left - centre.left) / frame.unit + 10).coerceAtMost(centre.width / frame.unit - 10 - width)
+    val each = maxOf((width - 20 - 8 * apps.size) / places, 116f)
+    // The app that is on may be one of those that do not fit.
+    val first = with(LocalDensity.current) { ((each + 8).dp * apps.indexOf(spot.app).coerceAtLeast(0)).roundToPx() }
+    val scroll = rememberScrollState(first)
     val colors = DeckTheme.window
     Row(
         Modifier.offset(left.dp, ((at.top - centre.top + frame.headerHeight) / frame.unit + 6).dp).width(width.dp)
@@ -177,12 +191,14 @@ internal fun Switcher(service: DeckService, state: DeckState, card: AppCardId?) 
     ) {
         val send = service.controller::send
         val height = if (apps.all { card == null || state.canShow(card, it) }) 88.dp else 108.dp
-        apps.forEach { app ->
-            val free = card == null || state.canShow(card, app)
-            Option(
-                appName(app), Modifier.weight(1f).height(height), app == spot.app, free,
-                if (free) null else stringResource(R.string.app_in_other_card), { AppIcon(app, 34) },
-            ) { if (card == null) send(DeckEvent.CloseSheet) else send(DeckEvent.Choose(card, app)) }
+        Row(Modifier.weight(1f).horizontalScroll(scroll), spacedBy(8.dp)) {
+            apps.forEach { app ->
+                val free = card == null || state.canShow(card, app)
+                Option(
+                    appName(app), Modifier.width(each.dp).height(height), app == spot.app, free,
+                    if (free) null else stringResource(R.string.app_in_other_card), { AppIcon(app, 34) },
+                ) { if (card == null) send(DeckEvent.CloseSheet) else send(DeckEvent.Choose(card, app)) }
+            }
         }
         val zoomed = card == null || state.zoom != null
         val text = when {
@@ -191,13 +207,9 @@ internal fun Switcher(service: DeckService, state: DeckState, card: AppCardId?) 
             else -> R.string.enlarge
         }
         Option(
-            stringResource(text), Modifier.weight(1f).height(height), selected = false, enabled = true, null,
+            stringResource(text), Modifier.width(each.dp).height(height), selected = false, enabled = true, null,
             { Glyph(if (zoomed) DeckIcon.REDUCE else DeckIcon.ENLARGE, size = 30) },
         ) { send(if (card == null) DeckEvent.LeaveCentre else DeckEvent.Zoom(card)) }
-        Option(
-            stringResource(R.string.close), Modifier.weight(1f).height(height), selected = false, enabled = true, null,
-            { Glyph(DeckIcon.CLOSE, size = 30) },
-        ) { send(DeckEvent.CloseSheet) }
     }
 }
 

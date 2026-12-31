@@ -141,18 +141,15 @@ private const val OLD_MS = 45 * 60_000L
 
 internal fun Forecast.isOld(now: Long) = now - at > OLD_MS
 
-/** Longer than Open-Meteo sometimes takes. One that comes later still shows. */
-private const val ANSWER_MS = 20_000L
+/** A position, a connection and an answer can take this long together. */
+private const val ANSWER_MS = 60_000L
 private const val NOTE_MS = 5_000L
 
-/**
- * Whether [ask] brought another forecast. shortcut: a second failure of the same kind looks like no news and is told only after
- * [waitMs]; give [WeatherState] the time of the last try when that is too slow.
- */
+/** Whether [ask] brought another forecast. */
 internal suspend fun refreshed(weather: StateFlow<WeatherState>, waitMs: Long, ask: () -> Unit): Boolean {
     val before = weather.value
     ask()
-    withTimeoutOrNull(waitMs) { weather.first { it.forecast?.at != before.forecast?.at || it.problem != before.problem } }
+    withTimeoutOrNull(waitMs) { weather.first { it.triedAt != before.triedAt } }
     return weather.value.forecast?.at != before.forecast?.at
 }
 

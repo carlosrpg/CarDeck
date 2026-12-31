@@ -36,7 +36,6 @@ import app.jconfig.carbus.carinfo.Gear
 import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.car.CarRepository
 import com.carlosrpg.cardeck.car.MockCar
-import com.carlosrpg.cardeck.car.Verdict
 import com.carlosrpg.cardeck.cards.CardContent
 import com.carlosrpg.cardeck.model.BuiltinCard
 import com.carlosrpg.cardeck.model.CellRect
@@ -77,7 +76,6 @@ import com.carlosrpg.cardeck.theme.ToggleRow
 import com.carlosrpg.cardeck.theme.Wallpaper
 import com.carlosrpg.cardeck.theme.Words
 import com.carlosrpg.cardeck.theme.isDark
-import kotlinx.coroutines.launch
 
 /**
  * Every shared control, and every card in all its sizes, in a skin and a mode chosen here. The values are those of a car of its own:
@@ -165,10 +163,9 @@ private fun CardSizes(grid: Grid, start: Start) {
     val installed = LocalContext.current.deck.apps.installed
     var silent by rememberSaveable { mutableStateOf(false) }
     var driver by rememberSaveable { mutableStateOf(if (start.right) DriverSide.RIGHT else DriverSide.LEFT) }
-    var said by remember { mutableStateOf<Verdict?>(null) }
     val feeds = remember { Feeds() }
     val actions = remember {
-        SampleActions(CarRepository(mock, scope, { Gear.P }), installed, feeds, scope, { driver }) { scope.launch { said = it() } }
+        SampleActions(CarRepository(mock, scope, { Gear.P }), installed, feeds, scope, { driver })
     }
     val area = if (grid == Grid.PORTRAIT) PxRect(0, 0, 769, 1022) else PxRect(0, 0, 1069, 722)
     LazyColumn(
@@ -183,7 +180,6 @@ private fun CardSizes(grid: Grid, start: Start) {
             ToggleRow(stringResource(R.string.driver_right), driver == DriverSide.RIGHT, filled = true) {
                 driver = if (it) DriverSide.RIGHT else DriverSide.LEFT
             }
-            (said as? Verdict.Refused)?.let { Words(stringResource(it.reason.text)) }
         }
         items(BuiltinCard.entries) { card ->
             FlowRow(horizontalArrangement = spacedBy(Space.gap), verticalArrangement = spacedBy(Space.gap)) {

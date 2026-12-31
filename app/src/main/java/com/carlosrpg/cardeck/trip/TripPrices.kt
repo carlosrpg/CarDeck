@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.theme.DeckTheme
@@ -56,7 +57,10 @@ private fun PriceLine(price: Double?, label: String, example: Double, modifier: 
     Column(modifier, spacedBy(4.dp)) {
         // The line has it too, for a screen reader.
         Words(label, Modifier.clearAndSetSemantics { }, color = DeckTheme.colors.muted)
-        TextLine(text, label, Modifier.fillMaxWidth(), hint = stringResource(R.string.trips_price_example, typed(example))) {
+        TextLine(
+            text, label, Modifier.fillMaxWidth(), hint = stringResource(R.string.trips_price_example, typed(example)),
+            keyboard = KeyboardType.Decimal,
+        ) {
             text = it
             if (!isWrong(it)) onChange(priceOf(it))
         }

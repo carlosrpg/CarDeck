@@ -53,6 +53,7 @@ import com.carlosrpg.cardeck.model.AppCardId
 import com.carlosrpg.cardeck.model.Cards
 import com.carlosrpg.cardeck.model.Grid
 import com.carlosrpg.cardeck.model.PxRect
+import com.carlosrpg.cardeck.settings.SettingsTab
 import com.carlosrpg.cardeck.theme.BigButton
 import com.carlosrpg.cardeck.theme.DeckIcon
 import com.carlosrpg.cardeck.theme.DeckTheme
@@ -103,7 +104,9 @@ internal fun AppsPage(service: DeckService, state: DeckState) {
             service.controller.send(DeckEvent.Toggle(if (starring) Page.APPS else Page.FAVOURITES))
         }
         if (query.isNotEmpty()) IconButton(DeckIcon.CLOSE, stringResource(R.string.search_clear)) { place.search("") }
-        TextLine(query, stringResource(R.string.search), Modifier.width(320.dp), DeckIcon.SEARCH, onChange = place::search)
+        TextLine(query, stringResource(R.string.search), Modifier.width(320.dp), DeckIcon.SEARCH, onEnter = {
+            if (!starring && query.isNotBlank()) found.firstOrNull()?.let { service.openApp(it.packageName) }
+        }, onChange = place::search)
     }) {
         if (starring) Words(stringResource(R.string.apps_favourites_how), color = DeckTheme.colors.muted)
         if (found.isEmpty() && all.isNotEmpty()) Words(stringResource(R.string.apps_none), size = 20, color = DeckTheme.colors.muted)
@@ -186,6 +189,8 @@ internal fun OpenAppsPage(service: DeckService, state: DeckState) {
             }
         }
     }
+    // Without the recommended permission the list is only of what the deck itself opened.
+    val partial by produceState(false) { value = service.engine.running() == null }
     val closing by service.closing.collectAsStateWithLifecycle()
     SheetFrame(stringResource(R.string.rail_open), Modifier.fillMaxSize(), { service.controller.send(DeckEvent.Back) }) {
         Row(horizontalArrangement = spacedBy(14.dp)) {
@@ -205,6 +210,12 @@ internal fun OpenAppsPage(service: DeckService, state: DeckState) {
         Row(Modifier.fillMaxWidth(), spacedBy(Space.gap), Alignment.CenterVertically) {
             Heading(stringResource(R.string.open_apps), Modifier.weight(1f))
             if (apps.isNotEmpty()) BigButton(stringResource(R.string.open_close_all)) { service.close(apps.toSet()) }
+        }
+        if (partial) Row(Modifier.fillMaxWidth(), spacedBy(Space.gap), Alignment.CenterVertically) {
+            Words(stringResource(R.string.open_partial), Modifier.weight(1f), color = DeckTheme.colors.muted)
+            BigButton(stringResource(R.string.how_to_allow)) {
+                service.controller.send(DeckEvent.Open(Page.SETTINGS, SettingsTab.PERMISSIONS.name))
+            }
         }
         if (apps.isEmpty()) Words(stringResource(R.string.open_none), size = 20, color = DeckTheme.colors.muted)
         LazyVerticalGrid(

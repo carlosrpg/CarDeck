@@ -7,4 +7,15 @@
     <string name="weather_old">%1$s · refresh</string>
     <string name="weather_refreshing">refreshing…</string>
     <string name="weather_not_refreshed">not refreshed</string>
+    <string name="climate_switch">Switch the air on or off</string>
+    <string name="climate_is_on">The air is on</string>
+    <string name="climate_is_off">The air is off</string>
+    <string name="climate_unknown">The car does not say if the air is on</string>
+    <string name="climate_turn_on">Turn on</string>
+    <string name="climate_turn_off">Turn off</string>
+    <string name="volume_mute">Mute</string>
+    <string name="volume_unmute">Bring the sound back</string>
+    <string name="open_partial">Only the apps that CarDeck opened are listed here. To see them all, give it one more permission.</string>
+    <string name="cluster_lost">%1$s took the cluster. Send yours again on the Cluster page.</string>
+    <string name="cluster_lost_some">Another app has the cluster</string>
 </resources>
