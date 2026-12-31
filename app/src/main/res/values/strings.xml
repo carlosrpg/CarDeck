@@ -454,7 +454,6 @@
     <string name="gives_notifications">Music of the apps, the next turn and the notifications.</string>
     <string name="gives_location">The weather, and the GPS speed as a second check.</string>
     <string name="about_version">Version %1$s</string>
-    <string name="about_updates">This version does not look for updates by itself yet.</string>
     <string name="about_mock">This is a test version: the car is simulated.</string>
     <string name="about_welcome">See the first steps again</string>
     <string name="save">Save</string>

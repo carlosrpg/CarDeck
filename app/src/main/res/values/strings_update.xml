@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_none">CarDeck looks for a new version about once a day, while it is open, and only offers it: nothing is installed by itself.</string>
+    <string name="update_offer">Version %1$s is ready</string>
+    <string name="update_how">With the car stopped, tap to download it. Android then asks before it installs, and the deck comes back by itself.</string>
+    <string name="update_install">Download and install</string>
+    <string name="update_loading">Downloading version %1$s: %2$d%%</string>
+    <string name="update_asking">Android is asking whether to install. No question on the screen? Tap again.</string>
+    <string name="update_moving">CarDeck could not confirm that the car is stopped. Put it in P and tap again.</string>
+    <string name="update_network">The download failed. Check the car\'s internet and tap again.</string>
+    <string name="update_damaged">The file did not arrive as it was published, so it was thrown away. Try again in a few minutes.</string>
+    <string name="update_foreign">The file is not signed with the key of this CarDeck, so it was not installed.</string>
+    <string name="update_space">The car has no room for the update. Free some space and tap again.</string>
+    <string name="update_source">This car does not let CarDeck install apps. Update from the site or with a file manager instead.</string>
+    <string name="update_refused">The car did not accept the install. Use the site or a file manager instead.</string>
+</resources>

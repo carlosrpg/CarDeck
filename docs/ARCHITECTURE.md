@@ -233,12 +233,14 @@ all) and tries every control against it.
 | `media`, `nav`, `weather`, `trip`, `messages`, `notifications`, `cluster` | One feed each, as `StateFlow` | `car` where needed |
 | `cards` | One composable per card type; reads feeds, draws with `theme` | all feeds |
 | `shell` | Deck service, controller (single source of UI state), bars, pages, sheets | everything |
+| `update` | Looks for a newer published version, checks and installs it after a tap | `car`, `theme` |
 | `settings`, `editor` | The settings pages and the layout editor | `model`, `theme`, `shell` |
 
 One `DeckController` holds the UI state (`StateFlow<DeckState>`) and takes intents; its reducer (`DeckState.on`) is pure and unit tested.
 The user's configuration is part of that state and has no other copy: the panes, the pages and the backdrop follow a change at once
 (`DeckEvent.Configure`), and it is saved by itself, off the main thread.
-Wiring is by hand in `DeckApp` (no DI library). Feeds are started only while something shows them, except the trip recorder.
+Wiring is by hand in `DeckApp` (no DI library). Feeds are started only while something shows them, except the trip recorder; the
+updater looks while the deck can be seen.
 
 ## Model
 
@@ -451,5 +453,17 @@ no hard-coded text. No binary fonts for now: system families only.
 
 ## Build and releases
 
-`-Pdeck.mock=true` (default) simulates the car for the emulator; `-Pdeck.mock=false` for the head unit. CI builds both APKs, the release
-one unsigned. Signing for the car uses the owner's key from their own `local.properties`.
+`-Pdeck.mock=true` (default) simulates the car for the emulator; `-Pdeck.mock=false` for the head unit.
+
+CI builds and tests every pull request and merge with a key made for that run and no secret. The job `release` (by hand for now, only from
+`main`) signs the APK for the car with the repository's key and checks its version, that the car is not simulated, and its certificate
+against the one written in the workflow; the job `publish`, which never sees the key, makes the GitHub release with checksum,
+`version.json` and the Windows kit; the job `pages` puts `docs/` and that APK on the site.
+
+**Updates** (`Updater`): while the deck can be seen, once a day (an hour after a failure), it reads `latest/version.json` from the site and
+offers a higher version in Settings, About. Only a tap downloads it, after reading once more what is published, with a proven stop
+(`isMoving`) before the download and again before the install. The file must have the published size and SHA-256, this app's id and version,
+and the signature of the installed app; then Android asks (not yet seen on the car). The simulated build never looks.
+
+**The site** loads nothing from elsewhere: `docs/adb.js` is our own small ADB client over WebUSB. The commands it runs are read from the
+permission list written on the page; `PublishedCommandsTest` compares both pages, the kit and the README with `Permissions`.

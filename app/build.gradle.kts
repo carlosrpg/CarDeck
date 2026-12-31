@@ -76,6 +76,8 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
         unitTests.all { it.useJUnitPlatform() }
+        // PublishedCommandsTest compares them with the app's permissions.
+        unitTests.all { it.inputs.files("../README.md", "../docs/index.html", "../docs/pt/index.html", "../install/First-Install.ps1") }
     }
     lint {
         // The head unit runs Android 11 and the app is sideloaded: it targets that, not the latest.

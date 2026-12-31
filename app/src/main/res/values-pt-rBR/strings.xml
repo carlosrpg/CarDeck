@@ -449,7 +449,6 @@
     <string name="gives_notifications">Música dos apps, próxima curva e notificações.</string>
     <string name="gives_location">O clima e a velocidade do GPS como segunda conferência.</string>
     <string name="about_version">Versão %1$s</string>
-    <string name="about_updates">Esta versão ainda não procura atualizações sozinha.</string>
     <string name="about_mock">Esta é uma versão de teste: o carro é simulado.</string>
     <string name="about_welcome">Ver os primeiros passos de novo</string>
     <string name="save">Salvar</string>

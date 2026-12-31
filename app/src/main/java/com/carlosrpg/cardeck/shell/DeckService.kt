@@ -237,6 +237,9 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             _state.map { it.wanted && it.hidden == null }.distinctUntilChanged().collectLatest { if (it) deck.gps.listen() }
         }
         lifecycleScope.launch {
+            _state.map { it.wanted && it.hidden == null }.distinctUntilChanged().collectLatest { if (it) deck.updater.watch() }
+        }
+        lifecycleScope.launch {
             while (true) {
                 check()
                 // Also on every change of the window list, so that the deck leaves at once.

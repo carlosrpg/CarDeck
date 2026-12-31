@@ -51,6 +51,7 @@ import com.carlosrpg.cardeck.shell.DeckEvent
 import com.carlosrpg.cardeck.shell.DeckState
 import com.carlosrpg.cardeck.shell.Page
 import com.carlosrpg.cardeck.shell.Permissions
+import com.carlosrpg.cardeck.shell.deck
 import com.carlosrpg.cardeck.theme.BigButton
 import com.carlosrpg.cardeck.theme.DeckIcon
 import com.carlosrpg.cardeck.theme.DeckTheme
@@ -66,6 +67,7 @@ import com.carlosrpg.cardeck.theme.isDark
 import com.carlosrpg.cardeck.theme.palette
 import com.carlosrpg.cardeck.trip.TripPriceLines
 import com.carlosrpg.cardeck.trip.TripPrices
+import com.carlosrpg.cardeck.update.UpdatePanel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
@@ -254,7 +256,9 @@ private fun rememberLacking(): List<Permissions> {
 @Composable
 private fun About(send: (DeckEvent) -> Unit, openLab: () -> Unit, leave: () -> Unit) {
     Words(stringResource(R.string.about_version, BuildConfig.VERSION_NAME), size = 24, bold = true)
-    How(stringResource(R.string.about_updates))
+    val updater = LocalContext.current.deck.updater
+    val update by updater.state.collectAsStateWithLifecycle()
+    UpdatePanel(update, updater::install)
     if (BuildConfig.USE_MOCK) How(stringResource(R.string.about_mock))
     val button = Modifier.fillMaxWidth().height(72.dp)
     BigButton(stringResource(R.string.about_welcome), button) { send(DeckEvent.Open(Page.WELCOME, null)) }

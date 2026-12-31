@@ -16,6 +16,7 @@ import app.jconfig.carbus.mock.MockCarMedia
 import app.jconfig.carbus.vdbus.CarEventClient
 import com.carlosrpg.cardeck.BuildConfig
 import com.carlosrpg.cardeck.apps.Apps
+import com.carlosrpg.cardeck.car.CarGroup
 import com.carlosrpg.cardeck.car.CarRepository
 import com.carlosrpg.cardeck.car.GpsSpeed
 import com.carlosrpg.cardeck.car.MockCar
@@ -41,6 +42,7 @@ import com.carlosrpg.cardeck.trip.TripRecorder
 import com.carlosrpg.cardeck.trip.TripStore
 import com.carlosrpg.cardeck.trip.Trips
 import com.carlosrpg.cardeck.trip.readTrip
+import com.carlosrpg.cardeck.update.Updater
 import com.carlosrpg.cardeck.voice.Voice
 import com.carlosrpg.cardeck.weather.WeatherRepository
 import com.carlosrpg.cardeck.window.CarSignals
@@ -75,6 +77,7 @@ class DeckApp : Application() {
     val nav by lazy { NavFeed(this, scope) }
     val weather by lazy { WeatherRepository(this, scope, mock?.let { { simulatedForecast() } }) }
     lateinit var cluster: ClusterControl private set
+    val updater by lazy { Updater(this, scope, car.watch(CarGroup.DRIVE)) }
 
     private val recorder by lazy {
         TripRecorder(TripStore(filesDir), scope, { at -> car.look { readTrip(it, at) } }, {

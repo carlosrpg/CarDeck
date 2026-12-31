@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>CarDeck: a deck for the Jaecoo 7 screen</title>
+<meta name="description" content="Your real apps in cards, your own layouts, climate and car controls always at hand, on the Jaecoo 7 head unit.">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#04090f">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#dcebee">
+<link rel="canonical" href="https://carlosrpg.github.io/CarDeck/">
+<link rel="alternate" hreflang="en" href="https://carlosrpg.github.io/CarDeck/">
+<link rel="alternate" hreflang="pt-BR" href="https://carlosrpg.github.io/CarDeck/pt/">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+<script type="module" src="lang.js"></script>
+</head>
+<body>
+<a class="skip" href="#install">Skip to the install</a>
+<header>
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="icon.svg" width="32" height="32" alt=""><span>CarDeck</span></a>
+    <nav aria-label="Sections">
+      <a href="#layouts">Layouts</a>
+      <a href="#themes">Themes</a>
+      <a class="key" href="#permissions">Permissions</a>
+      <a class="key" href="#help">Help</a>
+      <a class="btn small main" href="#install">Install</a>
+      <a class="btn small" href="pt/" hreflang="pt-BR" lang="pt-BR" data-lang="pt" aria-label="Ver em português">PT</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <p class="eyebrow">Jaecoo 7 · Android Automotive 11</p>
+        <h1>The whole trip, <em>on one screen</em>.</h1>
+        <p class="lead">CarDeck arranges the head unit into cards: the map you already use, your music and video, climate, range and driver assist, side by side. The layouts are yours to draw.</p>
+        <div class="actions">
+          <a class="btn main" href="#install">Install from this page</a>
+          <a class="btn" href="https://github.com/carlosrpg/CarDeck/releases/latest">Download the APK</a>
+        </div>
+        <p class="note">Free, with its code on GitHub. No account, no ads.</p>
+      </div>
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="img/aurora-light.webp" width="800" height="450">
+        <img class="screen" src="img/painel.webp" width="540" height="720" alt="The Painel layout: climate, map, music, driver assist, range, the current trip and the clock, with the side bar and the bottom bar">
+      </picture>
+    </div>
+  </section>
+
+  <section id="layouts">
+    <div class="wrap">
+      <h2>Six layouts to start from</h2>
+      <p class="sub">Three stay at hand and the arrows in the bottom bar change between them. Hold a card to move it, resize it or put another in its place.</p>
+    </div>
+    <ul class="strip" tabindex="0" aria-label="Layouts; scroll sideways">
+      <li><img src="img/duo.webp" width="540" height="720" loading="lazy" alt="Map above, video below, a strip with the music"><strong>Duo</strong>Two apps, one above the other</li>
+      <li><img src="img/navegar.webp" width="540" height="720" loading="lazy" alt="Large map with music, climate, range and clock below"><strong>Navegar</strong>The map first</li>
+      <li><img src="img/coluna.webp" width="540" height="720" loading="lazy" alt="Tall map beside a column of small cards"><strong>Coluna</strong>A tall map, controls beside it</li>
+      <li><img src="img/painel.webp" width="540" height="720" loading="lazy" alt="Climate, map, music, driver assist, range, trip and clock"><strong>Painel</strong>A bit of everything</li>
+      <li><img src="img/cinema.webp" width="540" height="720" loading="lazy" alt="Large video with climate, range and favourite apps"><strong>Cinema</strong>For a stop to charge</li>
+      <li><img src="img/mini.webp" width="540" height="720" loading="lazy" alt="Large map with music and a small video below"><strong>Mini</strong>Map, music and a small app</li>
+    </ul>
+    <p class="wrap note">The pictures on this page are of the design, with made-up values and in Portuguese; the app is in English and Portuguese.</p>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <h2>What it does</h2>
+      <div class="deck">
+        <article class="wide"><h3>Real apps, not copies</h3><p>Waze, Google Maps, YouTube or any other app you have installed runs inside its card. A card can hold several apps: a tap on its header changes between them, or gives one the whole screen.</p></article>
+        <article><h3>Climate</h3><p>Temperature and fan always in the bottom bar, and a card with the rest.</p></article>
+        <article><h3>Car mode</h3><p>Drive mode, battery mode and regeneration, one tap each.</p></article>
+        <article><h3>Range and tyres</h3><p>Battery and fuel, distance left, consumption and tyre pressures.</p></article>
+        <article><h3>Driver assist</h3><p>With the car's own rules, and a second tap before a safety function goes off.</p></article>
+        <article><h3>Media and next turn</h3><p>From the apps and from the car's own sources.</p></article>
+        <article><h3>Weather and clock</h3><p>The forecast for where the car is.</p></article>
+        <article class="wide coming"><h3>On the way</h3><p>Messages, notifications, voice, trips and the instrument cluster have their pages, but are not finished.</p></article>
+      </div>
+      <div class="trio">
+        <figure><img class="screen" src="img/edit.webp" width="540" height="720" loading="lazy" alt="The layout editor, with cards outlined and corners to pull"><figcaption>Edit a layout with a finger</figcaption></figure>
+        <figure><img class="screen" src="img/apps.webp" width="540" height="720" loading="lazy" alt="The page of all installed apps, with a search"><figcaption>Every app, with a search</figcaption></figure>
+        <figure><img class="screen" src="img/navegar.webp" width="540" height="720" loading="lazy" alt="The side bar beside a map"><figcaption>Ten buttons in the side bar, five of them yours; or hide it</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="themes">
+    <div class="wrap">
+      <h2>Six themes, dark and light</h2>
+      <p class="sub">Change with the car's day and night, or keep the one you like. These follow your browser's own dark or light setting.</p>
+      <div class="themes">
+        <figure><picture><source media="(prefers-color-scheme: light)" srcset="img/aurora-light.webp"><img src="img/aurora-dark.webp" width="800" height="450" loading="lazy" alt="A deck in the Aurora theme"></picture><figcaption>Aurora</figcaption></figure>
+        <figure><picture><source media="(prefers-color-scheme: light)" srcset="img/chrono-light.webp"><img src="img/chrono-dark.webp" width="800" height="450" loading="lazy" alt="A deck in the Chrono theme"></picture><figcaption>Chrono</figcaption></figure>
+        <figure><picture><source media="(prefers-color-scheme: light)" srcset="img/horizon-light.webp"><img src="img/horizon-dark.webp" width="800" height="450" loading="lazy" alt="A deck in the Horizon theme"></picture><figcaption>Horizon</figcaption></figure>
+        <figure><picture><source media="(prefers-color-scheme: light)" srcset="img/trail-light.webp"><img src="img/trail-dark.webp" width="800" height="450" loading="lazy" alt="A deck in the Trail theme"></picture><figcaption>Trail</figcaption></figure>
+        <figure><picture><source media="(prefers-color-scheme: light)" srcset="img/matrix-light.webp"><img src="img/matrix-dark.webp" width="800" height="450" loading="lazy" alt="A deck in the Matrix theme"></picture><figcaption>Matrix</figcaption></figure>
+        <figure><picture><source media="(prefers-color-scheme: light)" srcset="img/blocks-light.webp"><img src="img/blocks-dark.webp" width="800" height="450" loading="lazy" alt="A deck in the Blocks theme"></picture><figcaption>Blocks</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="safety">
+    <div class="wrap safety">
+      <div>
+        <h2>Before you install</h2>
+        <p>CarDeck is one person's project. It is not made, checked or supported by Jaecoo, Chery or Desay SV, and it can affect your warranty. You use it at your own risk.</p>
+        <ul>
+          <li>Set it up with the car parked, and learn it parked.</li>
+          <li>Your eyes belong on the road. Video is for passengers and for stops: with the car moving, CarDeck warns and offers sound only.</li>
+          <li>Nothing changes in the car without a tap of yours. A change is a real one: the climate, the drive mode and the driver assist of the car.</li>
+          <li>It steps aside for the reversing camera. If it ever does not, look back, stop, and stop using it.</li>
+          <li>The car's own instruments are the ones to trust.</li>
+        </ul>
+      </div>
+      <img src="img/video.webp" width="800" height="450" loading="lazy" alt="The warning about video with the car moving: sound only, or go on">
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <h2>Install</h2>
+      <p class="sub">Three ways, all with USB debugging on in the car. The permissions stay after a restart and after an update.</p>
+      <nav class="ways" aria-label="Ways to install">
+        <a href="#browser"><strong>From this page</strong>Chrome or Edge and a USB cable</a>
+        <a href="#kit"><strong>Windows kit</strong>A script that goes step by step</a>
+        <a href="#manual"><strong>By hand</strong>A file manager and a few commands</a>
+      </nav>
+
+      <h3 id="browser">From this page</h3>
+      <ol class="steps">
+        <li><strong>Turn on USB debugging</strong>In the car's engineering menu, which asks for a password: see the <a href="https://jconfig.app/tutorial?lang=en">step-by-step tutorial</a> or the <a href="https://youtu.be/NuHgRiuhfWM?t=1743">video</a> (in Portuguese). Then plug a data cable from this computer, or an Android phone, into the car's USB port that carries data, not one that only charges.</li>
+        <li><strong>Connect</strong>Pick the head unit in the browser's window and allow it on the car's screen.</li>
+        <li><strong>Install</strong>The page copies the published version to the car and installs it.</li>
+        <li><strong>Give the permissions</strong>All at once, or only the ones you want.</li>
+      </ol>
+
+      <div id="setup">
+        <div class="bar">
+          <div><strong>Head unit</strong> <span id="device"></span></div>
+          <button id="connect" class="btn main" disabled>Connect</button>
+          <button id="disconnect" class="btn" hidden>Disconnect</button>
+        </div>
+        <p id="status" role="status">This panel needs JavaScript.</p>
+        <div class="bar app">
+          <div><strong>CarDeck</strong> <span id="version"></span></div>
+          <button id="publish" class="btn small main" disabled>Install the published version</button>
+          <button id="choose" class="btn small" disabled>Choose a file</button>
+          <input id="file" type="file" accept=".apk,application/vnd.android.package-archive" hidden>
+        </div>
+        <div class="bar" id="permissions">
+          <div><strong>Permissions</strong> <span>The commands are for user 10, the one this car uses.</span></div>
+          <button id="all" class="btn small main" disabled>Give all that are missing</button>
+        </div>
+        <ul id="grants">
+          <li class="grant"><div>
+            <h4>Draw over other apps <span class="tag required">Required</span></h4>
+            <details><summary>Details and command</summary>
+            <p>The deck itself: it is drawn over the car's screen.</p>
+            <pre><code>adb shell appops set --user 10 com.carlosrpg.cardeck SYSTEM_ALERT_WINDOW allow</code></pre>
+            </details>
+          </div></li>
+          <li class="grant"><div>
+            <h4>Accessibility service <span class="tag required">Required</span></h4>
+            <details><summary>Details and command</summary>
+            <p>Knows which app is in front, goes back and draws over the car's bars. With this permission CarDeck switches its own service on; the others stay as they are.</p>
+            <pre><code>adb shell pm grant --user 10 com.carlosrpg.cardeck android.permission.WRITE_SECURE_SETTINGS</code></pre>
+            </details>
+          </div></li>
+          <li class="grant"><div>
+            <h4>Move open apps <span class="tag">Recommended</span></h4>
+            <details><summary>Details and command</summary>
+            <p>Moves an app that is already open to its card, and lists the open apps. Without it such an app may stay out of its card.</p>
+            <pre><code>adb shell pm grant --user 10 com.carlosrpg.cardeck android.permission.DUMP</code></pre>
+            <pre><code>adb shell pm grant --user 10 com.carlosrpg.cardeck android.permission.PACKAGE_USAGE_STATS</code></pre>
+            </details>
+          </div></li>
+          <li class="grant"><div>
+            <h4>Notification access <span class="tag">Optional</span></h4>
+            <details><summary>Details and command</summary>
+            <p>The music of the apps, the next turn and the notifications. Without it: only the car's own music, and no route.</p>
+            <pre><code>adb shell cmd notification allow_listener com.carlosrpg.cardeck/.notifications.DeckNotificationListener 10</code></pre>
+            </details>
+          </div></li>
+          <li class="grant"><div>
+            <h4>Location <span class="tag">Optional</span></h4>
+            <details><summary>Details and command</summary>
+            <p>The weather, and the GPS speed as a second check. Only a position rounded to about a kilometre is sent, to the weather service.</p>
+            <pre><code>adb shell pm grant --user 10 com.carlosrpg.cardeck android.permission.ACCESS_COARSE_LOCATION</code></pre>
+            <pre><code>adb shell pm grant --user 10 com.carlosrpg.cardeck android.permission.ACCESS_FINE_LOCATION</code></pre>
+            <pre><code>adb shell pm grant --user 10 com.carlosrpg.cardeck android.permission.ACCESS_BACKGROUND_LOCATION</code></pre>
+            </details>
+          </div></li>
+        </ul>
+        <p class="note bar">The first connection makes a key that lets this browser into the car. It is kept in this browser only and is sent nowhere else. <button id="forget" class="btn small" disabled>Forget the key</button></p>
+        <pre id="log" tabindex="0" aria-label="Log" hidden></pre>
+      </div>
+
+      <details id="kit"><summary>Windows kit</summary>
+      <p>Download <a href="https://github.com/carlosrpg/CarDeck/releases/latest/download/CarDeck-FirstInstall.zip">CarDeck-FirstInstall.zip</a>, unzip it, plug the car in and double-click <code>First-Install.cmd</code>. It finds adb, or gets it from Google with your Windows package manager, copies the app to the car's Download folder, waits while you install it with the car's file manager, and gives the permissions that are missing. It can be run again at any time, but does not update an app that is already there.</p>
+      </details>
+
+      <details id="manual"><summary>By hand</summary>
+      <ol class="plain">
+        <li>Download the APK from the <a href="https://github.com/carlosrpg/CarDeck/releases/latest">latest release</a> and copy it to a USB stick. The <code>.sha256</code> file beside it is its checksum.</li>
+        <li>On the car, open the APK with a file manager and install it.</li>
+        <li>From a computer with <a href="https://developer.android.com/tools/releases/platform-tools">adb</a>, type the commands of the <a href="#permissions">permission list</a> above.</li>
+        <li>Open CarDeck. Its settings show what is still missing.</li>
+      </ol>
+      </details>
+    </div>
+  </section>
+
+  <section id="use">
+    <div class="wrap narrow">
+      <h2>Once it is installed</h2>
+      <details><summary>The first time</summary>
+        <p>Open CarDeck from the car's list of apps. It asks for a look, a first layout and the driver's side, and shows the permissions. All of it can be changed later in its settings. From then on it starts with the car and comes back with the car's Home button; each of the two can be switched off.</p>
+      </details>
+      <details id="update"><summary>Updating</summary>
+        <p>About once a day, while it is open, CarDeck looks for a new version on this site and offers it in Settings, About. It installs only after your tap, with the car stopped, and Android asks once more. Layouts and permissions stay. You can also install the new version over the old one from this page or by hand.</p>
+      </details>
+      <details id="stock"><summary>Back to the car's own launcher</summary>
+        <p>The car's launcher is never replaced; CarDeck lies over it. For now: Settings, About, Leave CarDeck. For good: in Settings, In the car, switch off "Start with the car" and "Come back with the car's Home button".</p>
+      </details>
+      <details id="remove"><summary>Removing it</summary>
+        <p>Leave CarDeck, then use this command from a computer with adb: it removes the app for every user of the car. Its layouts and permissions go with it. The two quote marks belong there: the car's adb ignores a line with the word spelled out. This command has not been tried on a car yet.</p>
+        <pre><code>adb shell "pm uninst''all com.carlosrpg.cardeck"</code></pre>
+      </details>
+    </div>
+  </section>
+
+  <section id="help">
+    <div class="wrap narrow">
+      <h2>When something does not work</h2>
+      <details><summary>The car is not in the browser's list</summary><p>Use a data cable and the car's USB port that carries data; if in doubt, try the other port. Check that USB debugging is still on: the car may switch it off when it restarts. Firefox and Safari cannot do this; use Chrome or Edge. On Windows the car may need Google's USB driver.</p></details>
+      <details><summary>Another program is using the USB port</summary><p>It is probably adb. Run <code>adb kill-server</code> on the computer and connect again.</p></details>
+      <details><summary>The car refuses the install</summary><p>The page then copies <code>CarDeck.apk</code> to the car's Download folder: open it with a file manager. If it is not there, install from a USB stick, as in <a href="#manual">By hand</a>. If Android says that the app conflicts with one already there, that one was signed with another key: remove it first.</p></details>
+      <details><summary>A command does nothing</summary><p>The number 10 is the Android user of the car. If yours has another, <code>adb shell am get-current-user</code> tells it. The list in CarDeck's settings always has the right one.</p></details>
+      <details><summary>The deck does not appear</summary><p>Open CarDeck: its page says what is missing. It also stays hidden on purpose, with the reversing camera on, in reverse, with Android Auto or CarPlay on the whole screen, or with another app in front.</p></details>
+      <details><summary>An app does not fit in its card</summary><p>Give the permission to move open apps, close the app and open its card again. Some apps cannot be resized: those open on the whole screen.</p></details>
+      <details><summary>It did not come back after a forced stop</summary><p>Android keeps a stopped app still until you open it. Open CarDeck once.</p></details>
+      <details><summary>What does this page run on my car?</summary><p>To install, it copies the APK and <a href="car-setup.sh">this script</a> to a temporary folder, runs it and deletes both. For the rest, the commands you see in the list, and commands that only read. It talks to the car over the cable and to nobody else; it loads nothing from other sites and counts no visits.</p></details>
+      <p>Something else? <a href="https://github.com/carlosrpg/CarDeck/issues">Tell us on GitHub</a>.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>CarDeck is independent: not affiliated with Jaecoo, Chery, Desay SV or the apps shown.</span>
+    <a href="https://github.com/carlosrpg/CarDeck">Source on GitHub</a>
+  </div>
+</footer>
+<script type="module" src="setup.js"></script>
+</body>
+</html>
