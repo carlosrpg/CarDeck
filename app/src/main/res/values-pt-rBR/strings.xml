@@ -232,6 +232,7 @@
     <string name="quick_regen_now">Regen. %1$s</string>
     <string name="quick_recirculation">Recircular</string>
     <string name="no_file_manager">Nenhum gerenciador de arquivos instalado</string>
+    <string name="config_lost">Ajustes ilegíveis: o deck voltou ao padrão</string>
     <string name="cannot_open">Não foi possível abrir %1$s</string>
     <string name="app_card">Card de app</string>
     <string name="app_card_nav">Navegação</string>

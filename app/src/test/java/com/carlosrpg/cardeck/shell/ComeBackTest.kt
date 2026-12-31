@@ -48,17 +48,35 @@ class ComeBackTest {
         val usable = PxRect(0, 60, 1440, 1860)
         val whole = PxRect(0, 0, 1440, 1920)
         val card = AppWindow("map", PxRect(188, 916, 1418, 1449))
-        fun may(vararg windows: AppWindow) = mayCover(windows.toList(), usable, "launcher", setOf("map"))
+        fun may(vararg windows: AppWindow) = mayCover(windows.toList(), usable, "launcher", Past(), setOf("map"))
         assertThat(may()).isTrue()
         assertThat(may(AppWindow("launcher", whole))).isTrue()
         assertThat(may(card, AppWindow("video", whole))).isTrue()
         assertThat(may(AppWindow("video", whole), card)).isFalse()
         assertThat(may(AppWindow("video", usable))).isFalse()
         assertThat(may(AppWindow(null, whole))).isNull()
-        assertThat(mayCover(listOf(AppWindow("video", whole)), usable, home = null, setOf("map"))).isFalse()
+        assertThat(mayCover(listOf(AppWindow("video", whole)), usable, home = null, Past(), setOf("map"))).isFalse()
         val dialog = PxRect(300, 700, 1100, 1200)
         assertThat(may(AppWindow("video", dialog), AppWindow("video", whole))).isFalse()
         assertThat(may(AppWindow(null, dialog), AppWindow("video", whole))).isNull()
+    }
+
+    @Test
+    fun `it covers every app that it had put there, of another layout or in the centre`() {
+        val usable = PxRect(0, 60, 1440, 1860)
+        val whole = PxRect(0, 0, 1440, 1920)
+        val past = open.copy(apps = setOf("notes", "phone"), whole = setOf("phone")).comeBack(minute).second
+        fun may(vararg windows: AppWindow) = mayCover(windows.toList(), usable, "launcher", past, setOf("map", "tube"))
+        val card = AppWindow("tube", PxRect(188, 916, 1418, 1449))
+        assertThat(may(card, AppWindow("map", PxRect(188, 108, 1418, 897)), AppWindow("launcher", whole))).isTrue()
+        val centre = AppWindow("notes", PxRect(188, 108, 1418, 1587))
+        assertThat(may(centre, AppWindow("launcher", whole))).isTrue()
+        assertThat(may(centre, AppWindow("video", whole))).isTrue()
+        assertThat(may(AppWindow("video", PxRect(300, 700, 1100, 1200)), centre)).isFalse()
+        // One that cannot float was already over the whole screen, behind the deck. Any other the user has opened like that since.
+        assertThat(may(AppWindow("phone", whole))).isTrue()
+        assertThat(may(AppWindow("notes", whole))).isFalse()
+        assertThat(may(AppWindow("map", whole))).isFalse()
     }
 
     @Test

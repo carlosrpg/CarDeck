@@ -76,6 +76,16 @@ fun deckConfigFromJson(text: String): DeckConfig {
     )
 }
 
+/** Whether everything in [text], which this was read from, would be saved again. A field that [text] does not have yet loses nothing. */
+fun DeckConfig.keepsAllOf(text: String) = JSONObject(toJson()).keeps(JSONObject(text))
+
+private fun Any?.keeps(old: Any?): Boolean = when {
+    this is JSONObject && old is JSONObject -> old.keys().asSequence().all { opt(it).keeps(old.opt(it)) }
+    // More at the end: a card or a button that is new.
+    this is JSONArray && old is JSONArray -> length() >= old.length() && old.items().withIndex().all { (i, it) -> opt(i).keeps(it) }
+    else -> this == old
+}
+
 private fun Cards.toJson() = JSONObject().also { json ->
     forEach { (id, r) -> json.put(id.key, JSONArray(listOf(r.col, r.row, r.cols, r.rows))) }
 }

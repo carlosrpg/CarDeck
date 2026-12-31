@@ -233,6 +233,7 @@
     <string name="quick_regen_now">Regen %1$s</string>
     <string name="quick_recirculation">Recirc.</string>
     <string name="no_file_manager">No file manager is installed</string>
+    <string name="config_lost">Settings could not be read: the standard ones are in use</string>
     <string name="cannot_open">%1$s could not be opened</string>
     <string name="app_card">App card</string>
     <string name="app_card_nav">Navigation</string>

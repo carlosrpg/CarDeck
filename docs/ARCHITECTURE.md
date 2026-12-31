@@ -97,14 +97,16 @@ The car's Home button starts the stock launcher and then sends the permission-fr
 with the car (setting, on by default). "Leave CarDeck" in the settings closes it until it is opened again or the car starts.
 
 **After its process is killed** the deck comes back by itself, the layout as in the configuration, without the page or the app of the
-centre. The service keeps two facts in its own small file: whether the deck is open, and whether it had the screen (an app that the user
-put in front gives no). The system starts the service again with no intent, or Android restores the backdrop first; both do the same, and
-the second one nothing. The pure `Past.comeBack` decides:
+centre. The service keeps in its own small file whether the deck is open, whether it had the screen (an app that the user put in front
+gives no), and which apps it has put there since it was opened, with those that did not take their place. The system starts the service
+again with no intent, or Android restores the backdrop first; both do the same, and the second one nothing. The pure
+`Past.comeBack` decides:
 - the user had closed it: nothing;
 - an app of the user was in front: open, but behind it;
 - otherwise in front, as soon as the gear, the camera, a phone projection and the accessibility service allow, like any other time that
-  the deck comes up. If the user has meanwhile opened another app over the whole screen, or a small window that is not of the deck's
-  apps is on top, or a page of ours is open, it stays behind (`mayCover`);
+  the deck comes up. If the user has meanwhile opened another app over the whole screen, or a small window is on top that is
+  neither of an app the deck had put there nor of an app card, or a page of ours is open, it stays behind (`mayCover`). That includes a
+  sign-in or a permission prompt over one of the deck's apps: it cannot be told from a dialog of the user's;
 - the fourth time within ten minutes: it stays closed until the user opens it, because the drawing itself may be what kills it.
 
 While the deck is open and its accessibility service is not there, the service of the deck asks for it again, up to the three times above.
@@ -231,7 +233,8 @@ Wiring is by hand in `DeckApp` (no DI library). Feeds are started only while som
   notifications, any installed app. There is no cameras button. Until Cluster, Messages, voice and notifications exist they are not
   offered (`BuiltinAction.works`), and A/C and Recircular stand in for the first two in the defaults.
 - A button for a mode of the car (drive, battery, regeneration) opens its values side by side in a sheet: none cycles.
-- Stored as versioned JSON; an unreadable or invalid file falls back to defaults and keeps the bad file beside it (`.bad`).
+- Stored as versioned JSON; an unreadable or invalid file falls back to defaults and keeps the bad file beside it (`.bad`),
+  after a second try to read it; the status strip says so. A file that only lacks newer fields leaves no `.bad`.
   Only what is broken falls back: one bad layout does not cost the others.
 
 ## Behaviour

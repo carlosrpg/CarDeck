@@ -138,6 +138,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             field = value
             store.edit().putBoolean("open", value.open).putBoolean("front", value.front)
                 .putString("returns", value.returns.joinToString(",")).putInt("start", starts(this))
+                .putStringSet("apps", value.apps).putStringSet("whole", value.whole)
                 // The next drawing may be what kills the process, and that has to count.
                 .run { if (counted) commit() else apply() }
         }
@@ -201,7 +202,8 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         measure()
         if (wasOpen(this)) {
             val returns = store.getString("returns", null).orEmpty().split(',').mapNotNull(String::toLongOrNull)
-            past = Past(true, store.getBoolean("front", false), returns)
+            fun apps(key: String) = store.getStringSet(key, null).orEmpty().toSet()
+            past = Past(true, store.getBoolean("front", false), returns, apps("apps"), apps("whole"))
         }
         registerReceiver(home, IntentFilter(ACTION_HOME))
         deck.signals.start(lifecycleScope)
@@ -229,6 +231,13 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
                 delay(ENABLE_MS)
                 if (scene != null) DeckAccessibilityService.enable(this@DeckService)
             }
+        }
+        lifecycleScope.launch {
+            controller.ready()
+            if (!controller.lostConfig) return@launch
+            _state.first { it.wanted && it.hidden == null }
+            controller.lostConfig = false
+            say(getString(R.string.config_lost), LOST_CONFIG_MS)
         }
         // At once when the gear or the camera changes, too.
         lifecycleScope.launch { deck.signals.raw.collect { check() } }
@@ -325,6 +334,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         _state.value = _state.value.copy(wanted = true)
         DeckAccessibilityService.wanted = true
         if (following) past = past.copy(open = true, front = past.front || front)
+        past = past.copy(apps = past.apps + new.apps.keys.map { it.substringBefore('/') })
         if (front) {
             asked = null
             interrupt()
@@ -432,11 +442,11 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         return (engine.running() ?: (engine.placed.value.keys - state.closed).toList()).filter { it in state.installed }
     }
 
-    fun say(text: String) {
+    fun say(text: String, ms: Long = MESSAGE_MS) {
         _message.value = text
         talking?.cancel()
         talking = lifecycleScope.launch {
-            delay(MESSAGE_MS)
+            delay(ms)
             _message.value = null
         }
     }
@@ -515,7 +525,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             val may = when {
                 !unasked -> true
                 reason == HideReason.OWN_PAGE -> false
-                else -> screen?.let { mayCover(apps, frame.usable, launcher, cells.keys) }
+                else -> screen?.let { mayCover(apps, frame.usable, launcher, past, config.appCards.flatMap { it.apps }.toSet()) }
             }
             if (may != null) {
                 raise = false
@@ -588,6 +598,9 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             val slow = reports.filter { it.outcome == Outcome.TIMED_OUT }.associate { it.app.substringBefore('/') to it.target }
             leftovers.cut(slow, SystemClock.elapsedRealtime())
             _arranged.value = reports
+            val (there, absent) = reports.partition { it.bounds != null }
+            fun List<AppReport>.packages() = map { it.app.substringBefore('/') }.toSet()
+            past = past.copy(whole = past.whole - there.packages() + absent.packages())
             draw()
             fitting = lifecycleScope.launch {
                 for (wait in FIT_MS) {
@@ -691,6 +704,8 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         private const val COVERED_MS = 1_000L
         private const val ENDED_MS = 2_500L
         private const val MESSAGE_MS = 4_000L
+        /** Said right after the start, when the driver may not be looking yet. */
+        private const val LOST_CONFIG_MS = 15_000L
         private const val ACTION_HOME = "com.desaysv.systemui.ACTION_CLICK_HOME_MENU_KEY"
         /** Nothing of ours may come over these, a page neither. */
         val IN_FRONT = setOf(HideReason.REVERSE, HideReason.CAMERA, HideReason.PROJECTION)

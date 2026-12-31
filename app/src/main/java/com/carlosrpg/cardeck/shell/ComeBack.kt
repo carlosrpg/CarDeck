@@ -7,9 +7,17 @@ import com.carlosrpg.cardeck.window.holds
 
 /**
  * What the deck keeps for the case that its process is killed. [open]: the user has it open. [front]: it had the screen, not an app that
- * the user had put there. [returns]: when it last came back by itself, in time since the car started.
+ * the user had put there. [returns]: when it last came back by itself, in time since the car started. [apps]: every package that the deck
+ * has put on the screen since it was opened, for another layout or in the centre too: their windows stay open without it. [whole]: those
+ * that did not come to their place, and may be over the whole screen behind the backdrop.
  */
-data class Past(val open: Boolean = false, val front: Boolean = false, val returns: List<Long> = emptyList())
+data class Past(
+    val open: Boolean = false,
+    val front: Boolean = false,
+    val returns: List<Long> = emptyList(),
+    val apps: Set<String> = emptySet(),
+    val whole: Set<String> = emptySet(),
+)
 
 /** [BEHIND]: open again, but only seen when the app in front goes. */
 enum class ComeBack { NO, BEHIND, FRONT }
@@ -36,13 +44,13 @@ fun Past.seen(reason: HideReason?, alone: Boolean, raising: Boolean) = when {
 
 /**
  * Whether the deck may come in front of [windows], topmost first, without being asked: the user may have opened something while it was
- * gone. [own]: the packages of the deck's apps, which still float there, and under them is whatever was behind it. Any other small window
- * may be a dialog of what the user opened. Null: not known yet, so wait. [home]: the car's launcher.
+ * gone. The apps of [past] and of the [cards] still float there, and under them is whatever was behind it. Any other small window may be
+ * a dialog of what the user opened. Null: not known yet, so wait. [home]: the car's launcher.
  */
-fun mayCover(windows: List<AppWindow>, usable: PxRect, home: String?, own: Set<String>): Boolean? {
+fun mayCover(windows: List<AppWindow>, usable: PxRect, home: String?, past: Past, cards: Set<String>): Boolean? {
     val top = windows.firstOrNull() ?: return true
     val owner = top.packageName ?: return null
-    return if (top.bounds.holds(usable)) owner == home else owner in own
+    return if (top.bounds.holds(usable)) owner == home || owner in past.whole else owner in past.apps || owner in cards
 }
 
 private const val MOST = 3
