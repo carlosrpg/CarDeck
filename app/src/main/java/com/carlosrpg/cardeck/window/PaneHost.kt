@@ -89,17 +89,6 @@ class PaneHost<T>(private val owner: T, private val onFailure: (Throwable) -> Un
         }
     }
 
-    /** Takes the touches of [bounds], and draws nothing. */
-    fun block(id: String, bounds: PxRect) = guarded {
-        val old = panes[id]
-        if (old == null) {
-            add(id, Pane(View(owner), owner, bar = false, bounds))
-        } else if (old.bounds != bounds) {
-            old.bounds = bounds
-            old.update()
-        }
-    }
-
     private fun add(id: String, pane: Pane) {
         setVisibility(pane)
         pane.context.windows().addView(pane.view, params(pane, id))

@@ -236,8 +236,8 @@ Wiring is by hand in `DeckApp` (no DI library). Feeds are started only while som
   rename and delete their own; editing a preset saves a copy.
 - Rail: five fixed buttons (Início, Voltar, Apps, Abertos, Ajustes) and five the user picks. Defaults: Cluster, Arquivos,
   Android Auto, CarPlay, Mensagens. Others offered: drive/battery mode, regeneration, auto hold, recirculation, A/C, voice,
-  notifications, any installed app. There is no cameras button. Until Cluster, Messages, voice and notifications exist they are not
-  offered (`BuiltinAction.works`), and A/C and Recircular stand in for the first two in the defaults.
+  notifications, any installed app. There is no cameras button. The buttons of Mensagens and Avisos carry the number of what is new, as
+  does the bell in the status strip.
 - A button for a mode of the car (drive, battery, regeneration) opens its values side by side in a sheet: none cycles.
 - Stored as versioned JSON; an unreadable or invalid file falls back to defaults and keeps the bad file beside it (`.bad`),
   after a second try to read it; the status strip says so. A file that only lacks newer fields leaves no `.bad`.
@@ -245,9 +245,10 @@ Wiring is by hand in `DeckApp` (no DI library). Feeds are started only while som
 
 ## Behaviour
 
-- **Voltar**: closes the topmost of: warning or sheet, editor (asks when there are changes), page. With none open it sends Android's
+- **Voltar**: closes the topmost of: warning or sheet, editor (asks when there are changes), page (first from a conversation or a trip to its list). With none open it sends Android's
   Back to the app in use (accessibility service); an app in the centre area that has nothing to go back to closes and the layout returns.
-- **Início**: closes everything and shows the active layout. **Apps**: every installed app with search; one opens over the whole
+- **Início**: closes everything and shows the active layout. **Apps**: every installed app with search, whose text
+  and place in the list are kept for the next time; one opens over the whole
   centre area with the bars still visible. **Abertos**: the three active layouts and the running apps.
   Known limit: an app that closed by itself is opened again when a page is opened and closed.
 - **Dock**: layout arrows, temperature, fan (same control), volume. Hidden while a keyboard is up.
@@ -260,7 +261,16 @@ Wiring is by hand in `DeckApp` (no DI library). Feeds are started only while som
 - **Tela cheia** in an app card's switcher enlarges the card to the centre area, and back; meanwhile the dock names the card ("App
   windows").
 - **Cluster** button: page to choose what the instrument cluster shows: the car's own view, Waze, Google Maps, widgets only; and
-  widgets over the map on/off.
+  widgets over the map on/off. The widgets have six places, three at each side (`CLUSTER_WIDGETS`), one widget in each; the middle is the
+  map's own. A tap on a place in the picture chooses it. **Nothing reaches the cluster yet**: the page says that it only keeps the choice.
+- **What people wrote** (messages, and notifications with `message`) is hidden while the car moves, by the same rule as for video: the
+  driver sees who and how many, and can listen. The user can allow it on the messages' page, at a stop (`messagesInMotion`, off at first).
+  In QuickSettings hiding is a plain setting, whether the car moves or not.
+- **Answering**: a quick reply or a dictated text first shows as a draft; only a tap on "send" sends it. One answer at a time, and leaving
+  the conversation drops it unless it is on its way.
+- **Trips**: "clear" deletes the deck's own list, after a question, and never touches the car's Trip B, which the page only shows. A total
+  over trips of which some do not say has a "≥".
+- **Voice**: a sheet at the foot of the screen, with one button that stays in its place through all the states.
 - **Video in motion**: an app marked as video, shown in a card or in the centre area while speed > 0, brings a warning: audio only
   (a pane covers the video), or continue; "do not show again, at my own risk" starts unticked and can be undone in the settings. Unknown
   speed counts as moving: a stop is only proven by 0 on the car's display or by the gear in P, so standing in D counts as moving. The
@@ -294,7 +304,10 @@ the room it gets and not by its name for a size; the gallery of the diagnostics 
 - Navigation: only what the map app says; a part it leaves out is left out, not guessed. A tap opens the app; without a route the card offers
   the user's map apps. Lanes and a button to stop the route, which QuickSettings has, are left out.
 - Weather: the pictures of the sky are drawn once and rendered in six ways (`WeatherArt`). The clock card shows the weather under the time.
-- Trips, Notifications and Messages are placeholders until their feeds exist.
+- Notifications: the whole card is one button, to the page. Messages: a tap on a conversation opens it, and the button at the driver's end
+  reads it aloud. Trips: the trip under way or the last one; with nothing recorded, what the car itself counts.
+- **Their feeds do not exist yet**, only the models and the states the interface reads (`Alerts`, `Messages`, `Trips`, `Voice`): `ready`
+  false says "not available in this version yet". The simulation of the emulator build and the gallery fills them (`SampleFeeds.kt`).
 
 ### Feeds
 
@@ -360,6 +373,8 @@ in the prototype's units: 1 dp is one unit, 900 across the short side. The diagn
   rail and the edges of an app's card draw their own part of it (`OnWallpaper`), because the car's bars or an app's window are behind them.
   The wallpaper is one picture for the skin, the palette and the size of the screen, drawn once off the main thread and shared by all of
   them (`Wallpaper.kt`). Only the last one is kept.
+- The gaps and the built-in cards draw their part of the wallpaper too, to cover the shadow that Android puts around an app's window.
+- What is wrong is in `DeckColors.warning`, red in every skin: the accents are violet or green in some.
 - No blur (Android 11 has none for us) and no shadows. The dark Aurora and Horizon cards are therefore denser than in the prototype.
 - `ContrastTest` keeps every text at 4.5:1 or better on what can be behind it. A new colour or surface goes in it.
 - Disabled is faded; a value the car does not give is null, shown as a dash, and takes no touch. A slider reports only its release,

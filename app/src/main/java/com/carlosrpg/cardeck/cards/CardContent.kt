@@ -1,26 +1,24 @@
 package com.carlosrpg.cardeck.cards
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.apps.InstalledApp
+import com.carlosrpg.cardeck.car.CarGroup
 import com.carlosrpg.cardeck.car.CarRepository
 import com.carlosrpg.cardeck.car.Verdict
+import com.carlosrpg.cardeck.car.isMoving
+import com.carlosrpg.cardeck.car.shown
 import com.carlosrpg.cardeck.media.MediaCommand
 import com.carlosrpg.cardeck.media.MediaState
+import com.carlosrpg.cardeck.messages.Messages
 import com.carlosrpg.cardeck.model.BuiltinCard
 import com.carlosrpg.cardeck.model.CellSize
 import com.carlosrpg.cardeck.model.DriverSide
 import com.carlosrpg.cardeck.nav.Route
-import com.carlosrpg.cardeck.theme.DeckCard
+import com.carlosrpg.cardeck.notifications.Alerts
 import com.carlosrpg.cardeck.theme.DeckIcon
-import com.carlosrpg.cardeck.theme.DeckTheme
-import com.carlosrpg.cardeck.theme.Glyph
+import com.carlosrpg.cardeck.trip.Trips
 import com.carlosrpg.cardeck.weather.WeatherState
 import kotlinx.coroutines.flow.StateFlow
 
@@ -63,10 +61,26 @@ interface CardActions {
 
     /** Opens the page with what is missing and the commands that give it. */
     fun showPermissions()
+
+    val alerts: Alerts
+    val messages: Messages
+    val trips: Trips
+
+    /** The user allows what people wrote to be shown also while the car moves. */
+    val messagesInMotion: Boolean
+    fun allowMessagesInMotion(on: Boolean)
+
+    /** Opens their page. */
+    fun showAlerts()
+
+    /** Their page, with the conversation [id] open; null: the list. */
+    fun showMessages(id: String? = null)
+    fun showTrips(id: String? = null)
 }
 
-/** Their feeds do not exist yet. */
-internal val PLACEHOLDERS = setOf(BuiltinCard.TRIPS, BuiltinCard.NOTIFICATIONS, BuiltinCard.MESSAGES)
+/** Whether what people wrote may be on the screen. A car that does not say how fast it goes counts as moving. */
+@Composable
+internal fun CardActions.showsMessages() = messagesInMotion || !isMoving(car.shown(CarGroup.DRIVE))
 
 /**
  * A built-in card. [size] is its place in cells, at least one of `type.sizes(grid)`; its pixels depend on the screen, so a card lays
@@ -86,10 +100,9 @@ fun CardContent(type: BuiltinCard, size: CellSize, actions: CardActions) = when 
     BuiltinCard.CONSUMPTION -> ConsumptionCard(actions)
     BuiltinCard.CLOCK -> ClockCard(actions)
     BuiltinCard.FAVOURITES -> FavouritesCard(actions)
-    else ->
-        DeckCard(Modifier.fillMaxSize(), type, title = stringResource(type.label)) {
-            Box(Modifier.fillMaxSize(), Alignment.Center) { Glyph(type.icon, size = 44, color = DeckTheme.colors.muted) }
-        }
+    BuiltinCard.TRIPS -> TripsCard(actions)
+    BuiltinCard.NOTIFICATIONS -> AlertsCard(actions)
+    BuiltinCard.MESSAGES -> MessagesCard(actions)
 }
 
 @get:StringRes

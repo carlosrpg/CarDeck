@@ -112,30 +112,35 @@ internal fun FavouritesCard(actions: CardActions) = DeckCard(Modifier.fillMaxSiz
         val count = (shown.size + if (more) 1 else 0).coerceIn(1, places)
         val rows = (count + across - 1) / across
         val height = (maxHeight - gap * (rows - 1)) / rows
+        val choose = stringResource(R.string.favourites_choose)
+        val names = shown.map { it.name } + choose
         LazyVerticalGrid(
             GridCells.Fixed((count + rows - 1) / rows), Modifier.fillMaxSize(), verticalArrangement = spacedBy(gap), horizontalArrangement = spacedBy(gap),
         ) {
             items(shown, { it.packageName }) { app ->
-                AppTile(app.name, app.icon, DeckIcon.APPS, Modifier.fillMaxWidth().height(height)) { actions.openApp(app.packageName) }
+                AppTile(app.name, names, app.icon, DeckIcon.APPS, Modifier.fillMaxWidth().height(height)) {
+                    actions.openApp(app.packageName)
+                }
             }
             if (more) item {
-                AppTile(
-                    stringResource(R.string.favourites_choose), null, DeckIcon.STAR, Modifier.fillMaxWidth().height(height),
-                    actions::chooseFavourites,
-                )
+                AppTile(choose, names, null, DeckIcon.STAR, Modifier.fillMaxWidth().height(height), actions::chooseFavourites)
             }
         }
     }
 }
 
 @Composable
-private fun AppTile(name: String, picture: ImageBitmap?, icon: DeckIcon, modifier: Modifier, onClick: () -> Unit) = BoxWithConstraints(
+private fun AppTile(
+    name: String, names: List<String>, picture: ImageBitmap?, icon: DeckIcon, modifier: Modifier, onClick: () -> Unit,
+) = BoxWithConstraints(
     modifier.press(DeckTheme.style.tile, DeckTheme.colors.button, onClick = onClick).padding(horizontal = 9.dp, vertical = 7.dp),
 ) {
     // What two lines of text leave.
     val size = (maxHeight - 46.dp).coerceIn(32.dp, 56.dp)
     Column(Modifier.fillMaxSize(), spacedBy(6.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         if (picture == null) Glyph(icon, size = size.value.toInt() - 4) else Image(picture, null, Modifier.size(size))
-        FittedWords(name, Modifier.weight(1f, fill = false).fillMaxWidth(), 16, maxLines = 2, bold = true, align = TextAlign.Center)
+        FittedWords(
+            name, Modifier.height(40.dp).fillMaxWidth(), 16, maxLines = 2, bold = true, align = TextAlign.Center, alike = names,
+        )
     }
 }

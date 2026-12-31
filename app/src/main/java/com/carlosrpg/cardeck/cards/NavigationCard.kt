@@ -65,7 +65,7 @@ internal fun NavigationCard(actions: CardActions) = BoxWithConstraints(Modifier.
                 wide >= 560.dp && high < 200.dp -> Row(Modifier.fillMaxSize(), spacedBy(22.dp), Alignment.CenterVertically) {
                     Arrow(route, high)
                     Column(Modifier.weight(1f)) {
-                        Distance(route, 64)
+                        Distance(route, 60)
                         Street(route, 24, 2)
                     }
                     if (route.arrival != null) {
@@ -81,7 +81,7 @@ internal fun NavigationCard(actions: CardActions) = BoxWithConstraints(Modifier.
                     Row(Modifier.weight(1f), spacedBy(16.dp), Alignment.CenterVertically) {
                         Arrow(route, high - 34.dp)
                         Column(Modifier.weight(1f)) {
-                            Distance(route, 44)
+                            Distance(route, 40)
                             Street(route, 20, 2)
                         }
                     }

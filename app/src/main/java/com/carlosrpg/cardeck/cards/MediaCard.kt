@@ -78,7 +78,7 @@ internal fun MediaCard(actions: CardActions) = BoxWithConstraints(Modifier.fillM
         maxHeight < 130.dp || maxHeight < 200.dp && maxWidth < 640.dp -> DeckCard(card, BuiltinCard.MEDIA, padding = PaddingValues(0.dp)) {
             val roomy = this@BoxWithConstraints.maxHeight >= 100.dp
             if (this@BoxWithConstraints.maxWidth < 440.dp) TwoLines(track, actions, Modifier.weight(1f)) else {
-                OneLine(track, actions, roomy, mine, if (this@BoxWithConstraints.maxHeight >= 150.dp) 2 else 1, Modifier.weight(1f))
+                OneLine(track, actions, roomy, this@BoxWithConstraints.maxHeight >= 150.dp, mine, Modifier.weight(1f))
             }
             Progress(track)
         }
@@ -134,10 +134,14 @@ private fun Upright(track: Track, actions: CardActions, narrow: Boolean, mine: B
             Box(Modifier.weight(1f).fillMaxWidth().then(inside), Alignment.Center) {
                 val wide = this@BoxWithConstraints.maxWidth > 320.dp
                 Cover(track, if (wide) Modifier.size(this@BoxWithConstraints.maxHeight - 176.dp) else Modifier.fillMaxSize())
+                // Over the cover, or the three would not be large enough to touch. A near miss does nothing.
+                if (narrow) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }, Alignment.Center) {
+                    Play(track, actions, Modifier.size(84.dp, 60.dp))
+                }
             }
             Column(inside) {
                 if (!narrow) Source(track)
-                Name(track, if (narrow) 20 else 24)
+                Name(track, if (narrow) 18 else 24, 2)
                 if (track.artist != null) Artist(track) else if (narrow) Source(track)
             }
         } else {
@@ -152,13 +156,13 @@ private fun Upright(track: Track, actions: CardActions, narrow: Boolean, mine: B
             }
         }
         Progress(track, inside, times = !narrow)
-        Transport(track, actions, Modifier.fillMaxWidth().height(if (narrow) 54.dp else 62.dp), if (narrow) 4.dp else 8.dp)
+        Transport(track, actions, Modifier.fillMaxWidth().height(if (narrow) 56.dp else 62.dp), play = !narrow)
     }
 }
 
 /** The strip: thin, but its buttons are as high as it is. */
 @Composable
-private fun OneLine(track: Track, actions: CardActions, roomy: Boolean, mine: Boolean, lines: Int, modifier: Modifier) =
+private fun OneLine(track: Track, actions: CardActions, roomy: Boolean, tall: Boolean, mine: Boolean, modifier: Modifier) =
     Row(
         modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = if (roomy) 10.dp else 8.dp),
         spacedBy(14.dp), Alignment.CenterVertically,
@@ -169,9 +173,9 @@ private fun OneLine(track: Track, actions: CardActions, roomy: Boolean, mine: Bo
         }
         if (mine) buttons() else art()
         Column(Modifier.weight(1f)) {
-            if (roomy) Source(track)
-            Name(track, if (roomy) 24 else 20, lines)
-            Artist(track, withSource = !roomy)
+            if (tall) Source(track)
+            Name(track, if (roomy) 22 else 20, if (roomy) 2 else 1)
+            Artist(track, withSource = !tall)
         }
         if (mine) art() else buttons()
     }
@@ -205,26 +209,29 @@ private fun Artist(track: Track, withSource: Boolean = false) {
     if (text.isNotEmpty()) Words(text, size = if (withSource) 16 else TextSize.BODY, color = DeckTheme.colors.muted, maxLines = 1)
 }
 
-/** Previous, play or pause, next. A near miss between them does nothing, instead of opening the app. */
+/** Previous, play or pause unless it is elsewhere, next. A near miss between them does nothing, instead of opening the app. */
 @Composable
-private fun Transport(track: Track, actions: CardActions, modifier: Modifier, gap: Dp = 8.dp) =
-    Row(modifier.pointerInput(Unit) { detectTapGestures { } }, spacedBy(gap), Alignment.CenterVertically) {
-        val main = if (track.playing) MediaCommand.PAUSE else MediaCommand.PLAY
+private fun Transport(track: Track, actions: CardActions, modifier: Modifier, play: Boolean = true) =
+    Row(modifier.pointerInput(Unit) { detectTapGestures { } }, spacedBy(8.dp), Alignment.CenterVertically) {
         val button = Modifier.weight(1f).fillMaxHeight()
         IconButton(
             DeckIcon.PREVIOUS, stringResource(R.string.media_previous), button, enabled = MediaCommand.PREVIOUS in track.takes,
         ) { actions.command(MediaCommand.PREVIOUS) }
-        IconButton(
-            if (track.playing) DeckIcon.PAUSE else DeckIcon.PLAY,
-            stringResource(if (track.playing) R.string.media_pause else R.string.media_play),
-            // The narrowest card has no width to spare: all three need theirs to be large enough to touch.
-            Modifier.weight(if (gap < 8.dp) 1f else 1.2f).fillMaxHeight(), main = true, enabled = main in track.takes,
-            size = 32, shape = DeckTheme.style.play,
-        ) { actions.command(main) }
+        if (play) Play(track, actions, Modifier.weight(1.2f).fillMaxHeight())
         IconButton(
             DeckIcon.NEXT, stringResource(R.string.media_next), button, enabled = MediaCommand.NEXT in track.takes,
         ) { actions.command(MediaCommand.NEXT) }
     }
+
+@Composable
+private fun Play(track: Track, actions: CardActions, modifier: Modifier) {
+    val main = if (track.playing) MediaCommand.PAUSE else MediaCommand.PLAY
+    IconButton(
+        if (track.playing) DeckIcon.PAUSE else DeckIcon.PLAY,
+        stringResource(if (track.playing) R.string.media_pause else R.string.media_play), modifier,
+        main = true, enabled = main in track.takes, size = 32, shape = DeckTheme.style.play,
+    ) { actions.command(main) }
+}
 
 /** Nothing for what has no end, a live stream or the radio: an empty line would pass for the start. */
 @Composable

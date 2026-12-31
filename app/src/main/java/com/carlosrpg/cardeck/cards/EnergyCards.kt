@@ -124,22 +124,17 @@ internal fun ConsumptionCard(actions: CardActions) = DeckCard(
 /** The width of "16,3" for its size, in the widest of the fonts. */
 private const val DIGITS = 2.15f
 
+/** The name over the number, which has the whole width beside its unit. */
 @Composable
 private fun Use(value: Double?, unit: String, name: Int, icon: DeckIcon, color: Color, modifier: Modifier) =
     BoxWithConstraints(modifier, Alignment.CenterStart) {
-        val small = maxWidth < 240.dp
-        val gap = if (small) 8 else 12
-        val glyph = if (small) 28 else 34
-        // The names take 74 in the smallest letters.
-        val size = minOf(maxHeight.value * .8f, maxWidth.value * .23f, (maxWidth.value - glyph - 2 * gap - 74) / DIGITS, 96f).toInt()
-        Row(horizontalArrangement = spacedBy(gap.dp), verticalAlignment = Alignment.CenterVertically) {
-            Glyph(icon, size = glyph, color = color)
-            // The names of both are in a column.
-            val number = Modifier.widthIn(min = (size * DIGITS).dp)
-            Numeral(oneDecimal(value, Locale.getDefault()), size, number, DeckTheme.colors.text)
-            Column(Modifier.weight(1f)) {
-                FittedWords(stringResource(name), Modifier.fillMaxWidth(), bold = true)
-                FittedWords(unit, Modifier.fillMaxWidth(), TextSize.SMALL, color = DeckTheme.colors.muted)
+        // The unit takes 86, and the line of the name 28.
+        val size = minOf((maxHeight.value - 30) / 1.05f, (maxWidth.value - 92) / DIGITS, 96f).toInt()
+        Column(Modifier.semantics(mergeDescendants = true) { }, spacedBy(2.dp)) {
+            Row(horizontalArrangement = spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Glyph(icon, size = 24, color = color)
+                FittedWords(stringResource(name), Modifier, bold = true)
             }
+            Numeral(oneDecimal(value, Locale.getDefault()), size, unit = unit, unitSize = 16)
         }
     }

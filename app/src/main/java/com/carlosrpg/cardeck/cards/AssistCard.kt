@@ -121,6 +121,15 @@ private fun AidTile(aid: Aid, names: List<String>, states: List<String>, answer:
                 stringResource(answer), live, maxLines = 4, bold = true, align = TextAlign.Center,
             )
         }
+        if (maxHeight >= 108.dp && maxHeight >= maxWidth * .85f) {
+            // A tall tile: with the state at the top and the name at the foot most of it would be empty.
+            val icon = (maxHeight.value - 80).toInt().coerceIn(32, 60)
+            return@BoxWithConstraints Column(verticalArrangement = spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Glyph(aid.icon, size = icon)
+                FittedWords(name, Modifier.fillMaxWidth(), 20, bold = true, align = TextAlign.Center, alike = names)
+                Flag(aid.on, text = state, alike = states)
+            }
+        }
         val narrow = maxWidth < 120.dp
         Column(Modifier.fillMaxSize(), Arrangement.SpaceBetween) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {

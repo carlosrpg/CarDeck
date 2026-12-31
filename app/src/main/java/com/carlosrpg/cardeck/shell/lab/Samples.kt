@@ -20,8 +20,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -49,29 +52,38 @@ import com.carlosrpg.cardeck.media.MediaCommand
 import com.carlosrpg.cardeck.media.MediaState
 import com.carlosrpg.cardeck.media.Track
 import com.carlosrpg.cardeck.media.positionAt
+import com.carlosrpg.cardeck.messages.Messages
+import com.carlosrpg.cardeck.messages.MessagesState
 import com.carlosrpg.cardeck.model.BuiltinCard
 import com.carlosrpg.cardeck.model.CellSize
 import com.carlosrpg.cardeck.model.DriverSide
 import com.carlosrpg.cardeck.nav.Route
 import com.carlosrpg.cardeck.nav.Turn
+import com.carlosrpg.cardeck.notifications.Alerts
+import com.carlosrpg.cardeck.notifications.AlertsState
+import com.carlosrpg.cardeck.shell.Page
 import com.carlosrpg.cardeck.shell.deck
 import com.carlosrpg.cardeck.theme.BigButton
 import com.carlosrpg.cardeck.theme.DeckCard
 import com.carlosrpg.cardeck.theme.Space
 import com.carlosrpg.cardeck.theme.Words
+import com.carlosrpg.cardeck.trip.Trips
+import com.carlosrpg.cardeck.trip.TripsState
 import com.carlosrpg.cardeck.weather.Day
 import com.carlosrpg.cardeck.weather.Forecast
 import com.carlosrpg.cardeck.weather.Sky
 import com.carlosrpg.cardeck.weather.WeatherProblem
 import com.carlosrpg.cardeck.weather.WeatherState
 import java.time.LocalDate
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** The feeds of a card that is not of the deck: only the gallery makes them. */
 internal class Feeds(
     media: MediaState = MediaState(sampleTrack), route: Route? = sampleRoute, weather: WeatherState = WeatherState(simulatedForecast()),
-    val access: Boolean = true,
+    val access: Boolean = true, val alerts: Alerts = Alerts(sampleAlerts()), val trips: Trips = Trips(sampleTrips()),
+    val messages: MessagesState = sampleMessages(),
 ) {
     val media = MutableStateFlow(media)
     val route = MutableStateFlow(route)
@@ -80,9 +92,23 @@ internal class Feeds(
 
 /** What a card of the gallery does stays there: no app is opened and no player is told anything. */
 internal class SampleActions(
-    override val car: CarRepository, override val apps: StateFlow<List<InstalledApp>>, private val feeds: Feeds,
-    private val side: () -> DriverSide = { DriverSide.LEFT }, private val said: (suspend () -> Verdict) -> Unit = {},
+    override val car: CarRepository, override val apps: StateFlow<List<InstalledApp>>, private val feeds: Feeds, scope: CoroutineScope,
+    private val side: () -> DriverSide = { DriverSide.LEFT }, private val go: (Page, String?) -> Unit = { _, _ -> },
+    private val said: (suspend () -> Verdict) -> Unit = {},
 ) : CardActions {
+    override val alerts get() = feeds.alerts
+    override val trips get() = feeds.trips
+    override val messages = Messages(scope, feeds.messages, DICTATED)
+    override var messagesInMotion by mutableStateOf(false)
+        private set
+
+    override fun allowMessagesInMotion(on: Boolean) {
+        messagesInMotion = on
+    }
+
+    override fun showAlerts() = go(Page.NOTIFICATIONS, null)
+    override fun showMessages(id: String?) = go(Page.MESSAGES, id)
+    override fun showTrips(id: String?) = go(Page.TRIPS, id)
     override val favourites get() = emptyList<String>()
     override val driver get() = side()
     override fun chooseFavourites() = Unit
@@ -158,6 +184,18 @@ internal fun CardStates() {
         Feeds(route = sampleRoute.copy(turn = Turn.ARRIVE, distance = "80 m", arrival = null, duration = null, remaining = null)),
         Feeds(route = null), Feeds(route = null, access = false),
     )
+    val moving = remember {
+        // On its display too: no speed there counts as moving in any case.
+        CarRepository(MockCar().apply { setSpeed(62) }, scope, { Gear.D })
+    }
+    val alerts = listOf(
+        Feeds(alerts = Alerts(sampleAlerts().run { copy(all = all.take(1)) })), Feeds(alerts = Alerts(AlertsState(ready = true))),
+        Feeds(alerts = Alerts(AlertsState(ready = true)), access = false), Feeds(alerts = Alerts()),
+    )
+    val chats = listOf(Feeds(messages = MessagesState(ready = true)), Feeds(messages = MessagesState()))
+    val trips = listOf(
+        Feeds(trips = Trips(sampleTrips().copy(current = null))), Feeds(trips = Trips(TripsState(ready = true))), Feeds(trips = Trips()),
+    )
     val weather = WeatherProblem.entries.map { Feeds(weather = WeatherState(problem = it)) } + Feeds(weather = WeatherState())
     LazyColumn(contentPadding = PaddingValues(bottom = 14.dp), verticalArrangement = spacedBy(Space.gap)) {
         item {
@@ -171,7 +209,7 @@ internal fun CardStates() {
         }
         for ((card, all) in listOf(BuiltinCard.MEDIA to media, BuiltinCard.NAVIGATION to routes, BuiltinCard.WEATHER to weather)) {
             for (feeds in all) item {
-                val actions = remember { SampleActions(car, installed, feeds) }
+                val actions = remember { SampleActions(car, installed, feeds, scope) }
                 FlowRow(horizontalArrangement = spacedBy(Space.gap), verticalArrangement = spacedBy(Space.gap)) {
                     // Of the two grids: the row that is widest, the strip and the short strip, and the two narrow ones.
                     val media = listOf(760 to 160, 509 to 74, 348 to 110, 509 to 160)
@@ -182,6 +220,22 @@ internal fun CardStates() {
                 }
             }
         }
+        item { Three(BuiltinCard.MESSAGES, remember { SampleActions(moving, installed, Feeds(), scope) }) }
+        item { Three(BuiltinCard.NOTIFICATIONS, remember { SampleActions(moving, installed, Feeds(), scope) }) }
+        for ((card, all) in listOf(BuiltinCard.NOTIFICATIONS to alerts, BuiltinCard.MESSAGES to chats, BuiltinCard.TRIPS to trips)) {
+            for (feeds in all) item { Three(card, remember { SampleActions(car, installed, feeds, scope) }) }
+        }
+    }
+}
+
+/** The three widths that the newer cards are laid out for. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Three(card: BuiltinCard, actions: CardActions) = FlowRow(
+    horizontalArrangement = spacedBy(Space.gap), verticalArrangement = spacedBy(Space.gap),
+) {
+    listOf(769 to 332, 378 to 246, 258 to 232).forEach { (w, h) ->
+        Box(Modifier.size(w.dp, h.dp)) { CardContent(card, CellSize(3, 3), actions) }
     }
 }
 

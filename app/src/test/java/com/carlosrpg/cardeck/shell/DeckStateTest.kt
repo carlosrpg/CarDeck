@@ -2,6 +2,7 @@ package com.carlosrpg.cardeck.shell
 
 import app.jconfig.carbus.carinfo.Gear
 import com.carlosrpg.cardeck.car.CarState
+import com.carlosrpg.cardeck.car.isMoving
 import com.carlosrpg.cardeck.model.AppCardId
 import com.carlosrpg.cardeck.model.DeckConfig
 import com.carlosrpg.cardeck.model.Grid
@@ -197,6 +198,16 @@ class DeckStateTest {
         val kept = asked.after(DeckEvent.Video(VideoAnswer.KEEP, silent = false))
         assertThat(kept.warning).isFalse()
         assertThat(kept.video).isEqualTo(VideoAnswer.KEEP)
+    }
+
+    @Test
+    fun `Back goes from a conversation to the list, then closes the page, and another page starts at its list`() {
+        val chat = start.after(DeckEvent.Open(Page.MESSAGES, "ana"))
+        val list = chat.after(DeckEvent.Back)
+        assertThat(list).isEqualTo(start.after(DeckEvent.Open(Page.MESSAGES, null)))
+        assertThat(list.after(DeckEvent.Back)).isEqualTo(start)
+        assertThat(chat.after(DeckEvent.Toggle(Page.TRIPS)).detail).isNull()
+        assertThat(chat.after(DeckEvent.Home)).isEqualTo(start)
     }
 
     @Test

@@ -241,12 +241,13 @@ fun IconButton(
 /**
  * A button of the rail. The [fixed] ones look different, and so does the one whose page is open. Its [text] is never cut.
  * [onCard]: a button of a card, for a choice or something that is [on] or off. [alike]: the texts of its row, for letters of one size.
- * [picture], an app's own icon, takes the place of [icon].
+ * [picture], an app's own icon, takes the place of [icon]. [size]: of the letters, where they fit.
  */
 @Composable
 fun RailButton(
     icon: DeckIcon, text: String, modifier: Modifier = Modifier, on: Boolean = false, fixed: Boolean = false, enabled: Boolean = true,
-    picture: ImageBitmap? = null, onCard: Boolean = false, alike: List<String> = emptyList(), onClick: () -> Unit,
+    picture: ImageBitmap? = null, onCard: Boolean = false, alike: List<String> = emptyList(), size: Int = TextSize.SMALL,
+    onClick: () -> Unit,
 ) {
     val colors = DeckTheme.colors
     val (fill, ink) = when {
@@ -263,14 +264,14 @@ fun RailButton(
         ) {
             // Ten buttons on a landscape screen are 66 high, and two lines of text take 38 of them.
             val low = maxHeight < 76.dp
-            val size = if (low) 25 else 30
+            val side = if (low) 25 else 30
             val gap = if (low) 2.dp else 6.dp
             // Not from edge to edge.
-            val width = with(LocalDensity.current) { (maxWidth - 8.dp).roundToPx() }
-            val height = with(LocalDensity.current) { (maxHeight - size.dp - gap).roundToPx() }
+            val width = with(LocalDensity.current) { (maxWidth - if (onCard) 8.dp else 16.dp).roundToPx() }
+            val height = with(LocalDensity.current) { (maxHeight - side.dp - gap).roundToPx() }
             Column(verticalArrangement = spacedBy(gap), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (picture == null) Glyph(icon, size = size) else Image(picture, null, Modifier.size(size.dp))
-                FittedWords(text, width, height, alike = alike)
+                if (picture == null) Glyph(icon, size = side) else Image(picture, null, Modifier.size(side.dp))
+                FittedWords(text, width, height, size, alike = alike)
             }
         }
     }
@@ -296,9 +297,12 @@ fun Tile(
     }
 }
 
-/** One of a few. [selected] is an index; none is on when it is out of range. */
+/** One of a few. [selected] is an index; none is on when it is out of range. [alike]: as in [FittedWords], with other rows under it. */
 @Composable
-fun Segments(options: List<String>, selected: Int, modifier: Modifier = Modifier, enabled: Boolean = true, onSelect: (Int) -> Unit) {
+fun Segments(
+    options: List<String>, selected: Int, modifier: Modifier = Modifier, enabled: Boolean = true, alike: List<String> = options,
+    onSelect: (Int) -> Unit,
+) {
     val colors = DeckTheme.colors
     Row(modifier.faded(enabled).selectableGroup(), spacedBy(6.dp)) {
         options.forEachIndexed { i, option ->
@@ -310,7 +314,7 @@ fun Segments(options: List<String>, selected: Int, modifier: Modifier = Modifier
                         .press(DeckTheme.style.button, fill, enabled, Role.RadioButton, on) { onSelect(i) }
                         .padding(horizontal = 6.dp),
                     Alignment.Center,
-                ) { FittedWords(option, Modifier, bold = true, align = TextAlign.Center, alike = options) }
+                ) { FittedWords(option, Modifier, bold = true, align = TextAlign.Center, alike = alike) }
             }
         }
     }

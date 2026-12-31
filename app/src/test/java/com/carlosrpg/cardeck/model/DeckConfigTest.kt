@@ -145,9 +145,20 @@ class DeckConfigTest {
     }
 
     @Test
+    fun `a widget is in one place of the cluster only`() {
+        val before = config.clusterPlaces
+        val moved = config.placeWidget(0, before[2]).clusterPlaces
+        assertThat(moved[0]).isEqualTo(before[2])
+        assertThat(moved[2]).isEqualTo(before[0])
+        assertThat(config.placeWidget(3, null).clusterPlaces).isEqualTo(before.toMutableList().also { it[3] = null })
+        // Emptying a place does not touch the other empty ones.
+        assertThat(config.placeWidget(0, null).clusterPlaces).isEqualTo(before)
+    }
+
+    @Test
     fun `an action already on the rail swaps places`() {
         assertThat(config.chooseQuick(0, BuiltinAction.CARPLAY).quick).containsExactly(
-            BuiltinAction.CARPLAY, BuiltinAction.FILES, BuiltinAction.ANDROID_AUTO, BuiltinAction.AC, BuiltinAction.RECIRCULATION,
+            BuiltinAction.CARPLAY, BuiltinAction.FILES, BuiltinAction.ANDROID_AUTO, BuiltinAction.CLUSTER, BuiltinAction.MESSAGES,
         ).inOrder()
         assertThat(config.chooseQuick(1, OpenApp("a")).quick[1]).isEqualTo(OpenApp("a"))
     }

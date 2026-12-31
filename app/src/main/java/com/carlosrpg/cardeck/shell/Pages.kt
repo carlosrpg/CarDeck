@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
@@ -62,12 +63,27 @@ import com.carlosrpg.cardeck.theme.press
 import com.carlosrpg.cardeck.window.DeckAccessibilityService
 import kotlinx.coroutines.delay
 
+/** The search and the place in the list, for the next time the page is opened. */
+class AppsPlace {
+    var query by mutableStateOf("")
+        private set
+    var grid by mutableStateOf(LazyGridState())
+        private set
+
+    fun search(text: String) {
+        query = text
+        // Another list, from its start.
+        grid = LazyGridState()
+    }
+}
+
 /** Every app that can be opened, the favourites first. With the star on, a tap puts an app among them or takes it out. */
 @Composable
 internal fun AppsPage(service: DeckService, state: DeckState) {
     val all by service.deck.apps.installed.collectAsStateWithLifecycle()
     val screen by DeckAccessibilityService.screen.collectAsStateWithLifecycle()
-    var query by remember { mutableStateOf("") }
+    val place = service.appsPlace
+    val query = place.query
     val starring = state.page == Page.FAVOURITES
     val favourites = state.config.favourites
     // While the star is on nothing moves, or a second tap would be on another app.
@@ -80,12 +96,13 @@ internal fun AppsPage(service: DeckService, state: DeckState) {
         IconButton(DeckIcon.STAR, stringResource(R.string.apps_choose_favourites), main = starring) {
             service.controller.send(DeckEvent.Toggle(if (starring) Page.APPS else Page.FAVOURITES))
         }
-        TextLine(query, stringResource(R.string.search), Modifier.width(340.dp), DeckIcon.SEARCH) { query = it }
+        if (query.isNotEmpty()) IconButton(DeckIcon.CLOSE, stringResource(R.string.search_clear)) { place.search("") }
+        TextLine(query, stringResource(R.string.search), Modifier.width(320.dp), DeckIcon.SEARCH, place::search)
     }) {
         if (starring) Words(stringResource(R.string.apps_favourites_how), color = DeckTheme.colors.muted)
         if (found.isEmpty() && all.isNotEmpty()) Words(stringResource(R.string.apps_none), size = 20, color = DeckTheme.colors.muted)
         LazyVerticalGrid(
-            GridCells.Adaptive(170.dp), Modifier.fillMaxSize(),
+            GridCells.Adaptive(170.dp), Modifier.fillMaxSize(), place.grid,
             contentPadding = PaddingValues(bottom = hidden), verticalArrangement = spacedBy(Space.gap),
             horizontalArrangement = spacedBy(Space.gap),
         ) {

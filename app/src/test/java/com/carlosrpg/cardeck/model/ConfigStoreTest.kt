@@ -24,7 +24,8 @@ class ConfigStoreTest {
         .duplicate("painel", "Outro").chooseQuick(2, OpenApp("x.y")).chooseQuick(3, BuiltinAction.REGEN)
         .copy(
             skin = Skin.BLOCKS, mode = ThemeMode.AUTO, driverSide = DriverSide.RIGHT, videoWarning = false, answerHome = false,
-            startWithCar = false, coverBars = false, cluster = ClusterView.WAZE, clusterWidgets = false,
+            startWithCar = false, coverBars = false, cluster = ClusterView.WAZE, clusterWidgets = false, messagesInMotion = true,
+            clusterPlaces = listOf(ClusterWidget.REGEN, null, ClusterWidget.TYRES, null, null, ClusterWidget.SPEED),
             favourites = listOf("z.z", "a.b"), videoApps = setOf("disney", "a.b"),
         )
 
@@ -102,8 +103,15 @@ class ConfigStoreTest {
         assertThat(c.active).containsExactly("painel", "duo", "mini").inOrder()
         assertThat(c.selected).isEqualTo(2)
         assertThat(c.quick).containsExactly(
-            BuiltinAction.REGEN, BuiltinAction.AC, BuiltinAction.FILES, BuiltinAction.ANDROID_AUTO, BuiltinAction.CARPLAY,
+            BuiltinAction.REGEN, BuiltinAction.FILES, BuiltinAction.ANDROID_AUTO, BuiltinAction.CARPLAY, BuiltinAction.CLUSTER,
         ).inOrder()
+    }
+
+    @Test
+    fun `an unknown or repeated widget leaves its place on the cluster empty, and a list of another length is the default`() {
+        assertThat(changed { put("clusterPlaces", listOf("fuel", "nope", "fuel", 3, "", "range")) }.clusterPlaces)
+            .containsExactly(ClusterWidget.FUEL, null, null, null, null, ClusterWidget.RANGE).inOrder()
+        assertThat(changed { put("clusterPlaces", listOf("fuel")) }.clusterPlaces).isEqualTo(CLUSTER_WIDGETS)
     }
 
     /** Values replaced at random: whatever still parses must load as a valid configuration. */

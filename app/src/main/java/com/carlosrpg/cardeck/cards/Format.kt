@@ -49,6 +49,19 @@ fun timeText(at: LocalDateTime, is24: Boolean, locale: Locale): String =
 fun dateText(at: LocalDateTime, pattern: String, locale: Locale): String =
     DateTimeFormatter.ofPattern(pattern, locale).format(at).replace(".", "").replaceFirstChar { it.titlecase(locale) }
 
+/** For something in a list: the time when it is of today, otherwise the day. */
+internal fun whenText(at: LocalDateTime, now: LocalDateTime, is24: Boolean, yesterday: String, locale: Locale): String = when {
+    at.toLocalDate() == now.toLocalDate() -> timeText(at, is24, locale)
+    at.toLocalDate() == now.toLocalDate().minusDays(1) -> yesterday
+    else -> dateText(at, "d MMM", locale)
+}
+
+/** Of a trip: 38 min, or 1 h 05. */
+internal fun spanText(ms: Long): String {
+    val minutes = ms / 60_000
+    return if (minutes < 60) "$minutes min" else "%d h %02d".format(Locale.ROOT, minutes / 60, minutes % 60)
+}
+
 /** 1:05, and with the hours when there are any. */
 internal fun lengthText(ms: Long): String {
     val s = ms / 1_000
