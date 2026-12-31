@@ -1,0 +1,131 @@
+package com.carlosrpg.cardeck.trip
+
+import android.util.Log
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/**
+ * Records the trips for as long as the process runs, whether or not the deck is open: every 2 s while the ignition is on, else a short
+ * look every 10 s. It only reads, asks for no position, and holds nothing awake: when the head unit sleeps or is off, so is this.
+ */
+internal class TripRecorder(
+    private val store: TripStore, private val scope: CoroutineScope,
+    /** Null: the car does not answer. */
+    private val look: suspend (nowMs: Long) -> TripReading?,
+    private val prices: suspend () -> TripPrices,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    private val _state = MutableStateFlow(TripsState())
+    val state: StateFlow<TripsState> = _state.asStateFlow()
+
+    /** Guards all below. */
+    private val lock = Mutex()
+    private val tracker = TripTracker()
+    private var trips = emptyList<Trip>()
+    private var loaded = false
+
+    /** The list on the disk is older than [trips]. */
+    private var unsaved = false
+
+    /** What the disk has of the trip under way: one that has ended must not come back from there. */
+    private var savedOpen: OpenTrip? = null
+    private var savedParkedMs: Long? = null
+    private var openSavedMs = 0L
+
+    fun start() {
+        scope.launch(Dispatchers.IO) {
+            while (true) {
+                val wait = try {
+                    step()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Android's JSONException is no RuntimeException.
+                    IDLE_MS.also { Log.w(TAG, "a look failed", e) }
+                } catch (e: LinkageError) {
+                    // Vendor class mismatch on the device.
+                    IDLE_MS.also { Log.w(TAG, "a look failed", e) }
+                }
+                delay(wait)
+            }
+        }
+    }
+
+    /** The deck's own list, not the trip under way. */
+    fun clear() = edit { emptyList() }
+
+    fun delete(id: String) = edit { all -> all.filter { it.id != id } }
+
+    private fun edit(change: (List<Trip>) -> List<Trip>) {
+        scope.launch(Dispatchers.IO) {
+            lock.withLock {
+                load()
+                trips = change(trips)
+                unsaved = !store.save(trips)
+                publish()
+            }
+        }
+    }
+
+    /** One look at the car; how long to wait for the next. */
+    suspend fun step(): Long {
+        // What is kept shows at once, also when the car does not answer.
+        lock.withLock { if (!loaded) { load(); publish() } }
+        val reading = look(now())
+        return lock.withLock {
+            val done = if (reading == null) tracker.end(now()) else tracker.read(reading)
+            if (done != null) {
+                val priced = done.copy(cost = prices().cost(done.litres, done.kwh))
+                trips = (trips.filter { it.id != done.id } + priced).sortedBy { it.startMs }.takeLast(MAX_TRIPS)
+                unsaved = true
+            }
+            if (unsaved) unsaved = !store.save(trips)
+            val open = tracker.open
+            val driving = open != null && open.parkedMs == null
+            val due = open !== savedOpen || open?.parkedMs != savedParkedMs || driving && now() - openSavedMs !in 0 until SAVE_MS
+            // The file of a trip that ended is the only copy until the list has it.
+            if (due && !unsaved && store.saveOpen(open)) {
+                savedOpen = open
+                savedParkedMs = open?.parkedMs
+                openSavedMs = now()
+            }
+            publish()
+            if (driving) DRIVING_MS else IDLE_MS
+        }
+    }
+
+    private fun load() {
+        if (loaded) return
+        trips = store.load().sortedBy { it.startMs }
+        tracker.open = store.loadOpen()
+        savedOpen = tracker.open
+        savedParkedMs = savedOpen?.parkedMs
+        loaded = true
+    }
+
+    private suspend fun publish() {
+        // Switched on, but it has not gone anywhere: the last trip is still what there is to see.
+        val current = tracker.open?.takeIf { it.hasMoved }?.let { it.toTrip(it.parkedMs ?: it.lastMs) }
+        _state.value = TripsState(ready = true, current = current?.copy(cost = prices().cost(current.litres, current.kwh)), trips = trips)
+    }
+
+    companion object {
+        private const val TAG = "DeckTrips"
+        const val DRIVING_MS = 2_000L
+        const val IDLE_MS = 10_000L
+
+        /** What a kill in mid-trip may cost of the time and the line; the counters go on from the car's own. */
+        const val SAVE_MS = 30_000L
+
+        /** More than a year of several a day, in about a megabyte. */
+        const val MAX_TRIPS = 2_000
+    }
+}

@@ -32,8 +32,11 @@ import com.carlosrpg.cardeck.shell.lab.sampleMessages
 import com.carlosrpg.cardeck.shell.lab.sampleTrips
 import com.carlosrpg.cardeck.shell.lab.sampleVoice
 import com.carlosrpg.cardeck.shell.lab.simulatedForecast
+import com.carlosrpg.cardeck.trip.TripPrices
+import com.carlosrpg.cardeck.trip.TripRecorder
+import com.carlosrpg.cardeck.trip.TripStore
 import com.carlosrpg.cardeck.trip.Trips
-import com.carlosrpg.cardeck.trip.TripsState
+import com.carlosrpg.cardeck.trip.readTrip
 import com.carlosrpg.cardeck.voice.Voice
 import com.carlosrpg.cardeck.weather.WeatherRepository
 import com.carlosrpg.cardeck.window.CarSignals
@@ -67,10 +70,16 @@ class DeckApp : Application() {
     val nav by lazy { NavFeed(this, scope) }
     val weather by lazy { WeatherRepository(this, scope, mock?.let { { simulatedForecast() } }) }
 
+    private val recorder by lazy {
+        TripRecorder(TripStore(filesDir), scope, { at -> car.look { readTrip(it, at) } }, {
+            controller.ready().config.let { TripPrices(it.litrePrice, it.kwhPrice) }
+        })
+    }
+    val trips by lazy { if (mock != null) Trips(sampleTrips()) else Trips(recorder = recorder) }
+
     // Only their interface exists: outside the simulation they are empty, and say that this version cannot do it yet.
     val alerts by lazy { Alerts(if (mock != null) sampleAlerts() else AlertsState()) }
     val messages by lazy { if (mock != null) Messages(scope, sampleMessages(), DICTATED) else Messages(scope) }
-    val trips by lazy { Trips(if (mock != null) sampleTrips() else TripsState()) }
     val voice by lazy { Voice(scope, mock?.let { sampleVoice }) }
 
     /** Given over adb, with no callback to the app. */
@@ -102,6 +111,8 @@ class DeckApp : Application() {
             delay(BIND_GRACE_MS)
             DeckAccessibilityService.enable(this@DeckApp)
         }
+        // For as long as the process runs, which the accessibility service keeps alive also with the deck closed.
+        if (mock == null) recorder.start()
     }
 
     /** Null when the vendor's client cannot start here. */

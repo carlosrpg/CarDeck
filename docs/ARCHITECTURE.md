@@ -213,7 +213,7 @@ all) and tries every control against it.
 One `DeckController` holds the UI state (`StateFlow<DeckState>`) and takes intents; its reducer (`DeckState.on`) is pure and unit tested.
 The user's configuration is part of that state and has no other copy: the panes, the pages and the backdrop follow a change at once
 (`DeckEvent.Configure`), and it is saved by itself, off the main thread.
-Wiring is by hand in `DeckApp` (no DI library). Feeds are started only while something shows them.
+Wiring is by hand in `DeckApp` (no DI library). Feeds are started only while something shows them, except the trip recorder.
 
 ## Model
 
@@ -294,8 +294,8 @@ Wiring is by hand in `DeckApp` (no DI library). Feeds are started only while som
   In QuickSettings hiding is a plain setting, whether the car moves or not.
 - **Answering**: a quick reply or a dictated text first shows as a draft; only a tap on "send" sends it. One answer at a time, and leaving
   the conversation drops it unless it is on its way.
-- **Trips**: "clear" deletes the deck's own list, after a question, and never touches the car's Trip B, which the page only shows. A total
-  over trips of which some do not say has a "≥".
+- **Trips**: "clear" deletes the deck's own list, and "delete" one trip of it, after a question; neither touches the car's Trip B,
+  which the page only shows. A total over trips of which some do not say has a "≥".
 - **Voice**: a sheet at the foot of the screen, with one button that stays in its place through all the states.
 - **Video in motion**: an app marked as video, shown in a card or in the centre area while speed > 0, brings a warning: audio only
   (a pane covers the video), or continue; "do not show again, at my own risk" starts unticked and can be undone in the settings. Unknown
@@ -333,7 +333,7 @@ the room it gets and not by its name for a size; the gallery of the diagnostics 
 - Weather: the pictures of the sky are drawn once and rendered in six ways (`WeatherArt`). The clock card shows the weather under the time.
 - Notifications: the whole card is one button, to the page. Messages: a tap on a conversation opens it, and the button at the driver's end
   reads it aloud. Trips: the trip under way or the last one; with nothing recorded, what the car itself counts.
-- **Their feeds do not exist yet**, only the models and the states the interface reads (`Alerts`, `Messages`, `Trips`, `Voice`): `ready`
+- **Their feeds do not exist yet**, only the models and the states the interface reads (`Alerts`, `Messages`, `Voice`): `ready`
   false says "not available in this version yet". The simulation of the emulator build and the gallery fills them (`SampleFeeds.kt`).
 
 ### Feeds
@@ -352,6 +352,18 @@ the room it gets and not by its name for a size; the gallery of the diagnostics 
 - **Weather** (`WeatherRepository`): Open-Meteo, no key. Only the position rounded to two decimals leaves the car, with no identifier, and
   only while a card shows the weather: every 30 min; after a failure at 15 s, 30 s, 1, 2, 4 and then every 5 min. The place name comes from
   Android's geocoder, for the same rounded position. The last answer is kept in the app's files and shown for up to 6 h.
+- **Trips** (`TripRecorder`; pure rules in `TripTracker`): the one feed that runs without being shown, for as long as the process does. It
+  only reads: 10 or 11 items every 2 s with the ignition on, else 4 items every 10 s, one look at a time in the repository's queue
+  (`CarRepository.look`). It asks for no position and holds nothing awake. A trip begins with the ignition, or with a car that moves whatever
+  the ignition says, and ends where the car was parked for 10 minutes; a silence as long ends it at the last look. Distance is the counter
+  of the ignition cycle, else the odometer, else speed over time; a counter that falls or jumps counts only when the next reading agrees.
+  Known limit: after ten minutes without a look in mid-drive (the app dead, the car's service mute) a new trip begins, and the km between
+  are in neither, because nobody saw how long they took. A clock put forward by ten minutes in the first kilometre counts up to that
+  kilometre twice. Electricity is the battery's charge times 18.3 kWh, without what a plug put in; fuel is the car's counter. What was not
+  read over all of the trip but a kilometre or 5 % is unknown. The cost is fixed when the trip ends, and needs a price for all that was used
+  (settings, tab Carro; always in reais). The trip under way is on the disk every 30 s, so a kill goes on with the same trip; the last 2000
+  trips are in `trips.json`, a file that cannot be read is kept as `.bad`. Trips have no place names: finding them
+  would send exact positions to a service.
 - The simulated media, route and weather are made only where `DeckApp.mock` is, or inside the gallery, which has actions of its own.
 
 QuickSettings (`../QuickSettings`, same owner, read-only for this project) is the reference implementation for car, media,

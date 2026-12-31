@@ -64,6 +64,8 @@ import com.carlosrpg.cardeck.theme.ToggleRow
 import com.carlosrpg.cardeck.theme.Words
 import com.carlosrpg.cardeck.theme.isDark
 import com.carlosrpg.cardeck.theme.palette
+import com.carlosrpg.cardeck.trip.TripPriceLines
+import com.carlosrpg.cardeck.trip.TripPrices
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
@@ -97,7 +99,8 @@ internal fun SettingsPage(
                         SettingsTab.THEME -> Scrolled { Looks(config, set) }
                         SettingsTab.RAIL -> RailTab(config, installed, covered, send, set)
                         SettingsTab.VIDEO -> VideoTab(config, installed, covered, set)
-                        SettingsTab.CAR -> Scrolled { CarTab(config, set) }
+                        // The lines of the prices go up with the keyboard.
+                        SettingsTab.CAR -> Box(Modifier.padding(bottom = covered)) { Scrolled { CarTab(config, set) } }
                         SettingsTab.PERMISSIONS -> Scrolled { PermissionList() }
                         SettingsTab.ABOUT -> Scrolled { About(send, openLab, leave) }
                     }
@@ -180,6 +183,9 @@ private fun CarTab(config: DeckConfig, set: SetConfig) {
     ToggleRow(stringResource(R.string.settings_start), config.startWithCar, filled = true) { set { copy(startWithCar = it) } }
     ToggleRow(stringResource(R.string.settings_home), config.answerHome, filled = true) { set { copy(answerHome = it) } }
     ToggleRow(stringResource(R.string.settings_cover), config.coverBars, filled = true) { set { copy(coverBars = it) } }
+    Title(R.string.trips_prices)
+    How(stringResource(R.string.trips_prices_how))
+    TripPriceLines(TripPrices(config.litrePrice, config.kwhPrice)) { set { copy(litrePrice = it.litre, kwhPrice = it.kwh) } }
 }
 
 @Composable

@@ -39,6 +39,9 @@ data class DeckConfig(
     val messagesInMotion: Boolean = false,
     /** The first run has been gone through, or skipped. */
     val welcomed: Boolean = false,
+    /** What the driver pays, for the cost of a trip. Null: not said. */
+    val litrePrice: Double? = null,
+    val kwhPrice: Double? = null,
 ) {
     val allLayouts get() = Preset.entries.map { it.layout } + layouts
     val currentLayout get() = layout(active[selected]) ?: Preset.DUO.layout

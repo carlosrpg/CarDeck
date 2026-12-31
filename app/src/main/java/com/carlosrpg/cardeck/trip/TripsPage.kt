@@ -63,6 +63,7 @@ import java.time.ZoneId
 import java.time.temporal.WeekFields
 import java.util.Currency
 import java.util.Locale
+import kotlin.math.abs
 
 private val PERIODS = listOf(R.string.weather_today, R.string.trips_week, R.string.trips_month, R.string.trips_all)
 
@@ -82,11 +83,10 @@ internal fun TripsPage(actions: CardActions, open: String?) {
             if (state.trips.isNotEmpty()) BigButton(stringResource(R.string.trips_clear)) { clearing = true }
         }) {
             LazyColumn(Modifier.fillMaxSize(), verticalArrangement = spacedBy(Space.gap)) {
-                if (state.newest.isEmpty()) item {
-                    Words(
-                        stringResource(if (state.ready) R.string.trips_none else R.string.trips_not_ready),
-                        Modifier.padding(vertical = 8.dp), 20, color = DeckTheme.colors.muted,
-                    )
+                if (state.newest.isEmpty()) {
+                    if (state.ready) item {
+                        Words(stringResource(R.string.trips_none), Modifier.padding(vertical = 8.dp), 20, color = DeckTheme.colors.muted)
+                    }
                 } else {
                     val shown = state.newest.of(period, today, WeekFields.of(Locale.getDefault()).firstDayOfWeek, zone)
                     item { Segments(PERIODS.map { stringResource(it) }, period.ordinal) { period = Period.entries[it] } }
@@ -150,9 +150,16 @@ private fun decimal(name: Int, value: Double?, unit: String) =
 private fun Sum?.fact(name: Int, unit: String) =
     decimal(name, this?.value, unit).let { if (this?.whole == false) Fact(name, "≥ ${it.value}", unit) else it }
 
+/** Less than nothing was used when the engine left the battery fuller. With trips that do not say, nobody knows whether it did. */
+private fun energy(used: Sum?): Fact {
+    val back = used != null && used.value < 0
+    val known = used?.takeIf { !back || it.whole }
+    return known?.copy(value = abs(known.value)).fact(if (back) R.string.trips_recovered else R.string.trip_energy, "kWh")
+}
+
 /**
  * Without the cents: at a glance they say nothing.
- * shortcut: always in reais, whatever the language; the price settings of the recorder should bring the currency.
+ * shortcut: always in reais, whatever the language; the price settings should bring the currency when somebody pays in another.
  */
 private fun money(value: Double) = NumberFormat.getCurrencyInstance().apply {
     currency = Currency.getInstance("BRL")
@@ -168,7 +175,7 @@ private fun Totals(trips: List<Trip>) {
         listOf(
             decimal(R.string.trip_distance, km, "km"), Fact(R.string.trip_time, spanText(trips.sumOf { it.endMs - it.startMs })),
             Fact(R.string.trip_average, averageKmh(km, driving).orNone(), "km/h"),
-            trips.sum { it.kwh }.fact(R.string.trip_energy, "kWh"), trips.sum { it.litres }.fact(R.string.trip_fuel, "L"),
+            energy(trips.sum { it.kwh }), trips.sum { it.litres }.fact(R.string.trip_fuel, "L"),
             Fact(R.string.trip_cost, cost?.let { (if (it.whole) "" else "≥ ") + money(it.value) }.orNone()),
         ),
     )
@@ -222,9 +229,28 @@ private fun FromTheCar(actions: CardActions) = Column(verticalArrangement = spac
 }
 
 @Composable
-private fun Detail(actions: CardActions, trip: Trip, now: Boolean) = SheetFrame(trip.way(), Modifier.fillMaxSize(), action = {
-    IconButton(DeckIcon.BACK, stringResource(R.string.trips_back)) { actions.showTrips() }
-}) {
+private fun Detail(actions: CardActions, trip: Trip, now: Boolean) = Box(Modifier.fillMaxSize()) {
+    var deleting by remember(trip.id) { mutableStateOf(false) }
+    DetailSheet(actions, trip, now) { deleting = true }
+    if (deleting) DialogFrame(stringResource(R.string.trips_delete_title), stringResource(R.string.trips_delete_text), actions = {
+        val button = Modifier.weight(1f).fillMaxHeight()
+        BigButton(stringResource(R.string.cancel), button, main = true) { deleting = false }
+        BigButton(stringResource(R.string.trips_delete), button) {
+            deleting = false
+            actions.trips.delete(trip.id)
+            actions.showTrips()
+        }
+    })
+}
+
+@Composable
+private fun DetailSheet(actions: CardActions, trip: Trip, now: Boolean, onDelete: () -> Unit) = SheetFrame(
+    trip.way(), Modifier.fillMaxSize(), action = {
+        // The one under way is not in the list yet.
+        if (!now) BigButton(stringResource(R.string.trips_delete), onClick = onDelete)
+        IconButton(DeckIcon.BACK, stringResource(R.string.trips_back)) { actions.showTrips() }
+    },
+) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), spacedBy(Space.gap)) {
         val day = dayText(trip.day(ZoneId.systemDefault()), now().toLocalDate())
         Words("$day, ${trip.hours(now)}", size = 20, color = DeckTheme.colors.muted)
@@ -234,7 +260,7 @@ private fun Detail(actions: CardActions, trip: Trip, now: Boolean) = SheetFrame(
             listOf(
                 decimal(R.string.trip_distance, trip.km, "km"), Fact(R.string.trip_time, spanText(trip.endMs - trip.startMs)),
                 Fact(R.string.trip_average, trip.averageKmh.orNone(), "km/h"),
-                decimal(R.string.trip_energy, trip.kwh, "kWh"), decimal(R.string.trip_energy_rate, trip.kwhPer100, "kWh/100"),
+                energy(trip.kwh?.let { Sum(it, true) }), decimal(R.string.trip_energy_rate, trip.kwhPer100, "kWh/100"),
                 decimal(R.string.trip_electric, trip.electricKm, "km"),
                 decimal(R.string.trip_fuel, trip.litres, "L"), decimal(R.string.trip_fuel_rate, trip.kmPerL, "km/L"),
                 Fact(R.string.trip_max, trip.maxKmh.orNone(), "km/h"),

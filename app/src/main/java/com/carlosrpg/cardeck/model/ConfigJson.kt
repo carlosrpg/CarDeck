@@ -34,6 +34,8 @@ fun DeckConfig.toJson(): String = JSONObject()
     .put("clusterPlaces", JSONArray(clusterPlaces.map { it?.key.orEmpty() }))
     .put("messagesInMotion", messagesInMotion)
     .put("welcomed", welcomed)
+    .putOpt("litrePrice", litrePrice)
+    .putOpt("kwhPrice", kwhPrice)
     .toString()
 
 /**
@@ -84,6 +86,8 @@ fun deckConfigFromJson(text: String): DeckConfig {
         } ?: default.clusterPlaces,
         messagesInMotion = json.optBoolean("messagesInMotion", default.messagesInMotion),
         welcomed = json.optBoolean("welcomed", default.welcomed),
+        litrePrice = json.optDouble("litrePrice").takeIf { it >= 0 },
+        kwhPrice = json.optDouble("kwhPrice").takeIf { it >= 0 },
     )
 }
 

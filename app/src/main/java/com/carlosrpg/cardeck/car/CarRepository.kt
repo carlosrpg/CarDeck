@@ -16,7 +16,6 @@ import app.jconfig.carbus.carinfo.Gear
 import app.jconfig.carbus.carinfo.RegenLevel
 import app.jconfig.carbus.carinfo.VDEventCarInfo
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -84,7 +83,7 @@ class CarRepository(
     private val wanted = MutableStateFlow<List<CarGroup>>(emptyList())
 
     /** A read that timed out may still be blocked in the car's service: wait on it, don't stack more. */
-    private var reading: Deferred<Map<Item, List<Int>>>? = null
+    private var reading: Job? = null
 
     private var panelWatch: Job? = null
     private var panelUntil = 0L
@@ -360,20 +359,28 @@ class CarRepository(
         return seen.takeIf { values != null }
     }
 
-    private suspend fun readItems(items: List<Item>): Map<Item, List<Int>>? {
-        // A binder call that never returns cannot be cancelled, so the read runs on its own and is abandoned after a while.
+    /**
+     * The trip recorder's own look at the car, in its turn on the bus: it needs values that nothing shows, also while the deck is closed.
+     * [read] only reads. Null: the car does not answer.
+     */
+    suspend fun <T : Any> look(read: (CarBus) -> T): T? = mutex.withLock { if (bus.isServiceConnected()) answer { read(bus) } else null }
+
+    private suspend fun readItems(items: List<Item>): Map<Item, List<Int>>? = answer {
+        items.associateWith {
+            if (it.bytes) bus.getItemValues(it.module, it.id).toList() else listOfNotNull(bus.getItemValueOrNull(it.module, it.id))
+        }.filterValues { it.isNotEmpty() }
+    }
+
+    /** With [mutex] held. A binder call that never returns cannot be cancelled, so the read runs on its own and is abandoned after a while. */
+    private suspend fun <T : Any> answer(read: () -> T): T? {
         withTimeoutOrNull(READ_TIMEOUT_MS) { reading?.join() }
-        val values = if (reading?.isActive == true) null else {
-            val read = scope.async(Dispatchers.IO) {
-                items.associateWith {
-                    if (it.bytes) bus.getItemValues(it.module, it.id).toList() else listOfNotNull(bus.getItemValueOrNull(it.module, it.id))
-                }.filterValues { it.isNotEmpty() }
-            }
-            reading = read
-            withTimeoutOrNull(READ_TIMEOUT_MS) { read.await() }
+        val value = if (reading?.isActive == true) null else {
+            val job = scope.async(Dispatchers.IO) { read() }
+            reading = job
+            withTimeoutOrNull(READ_TIMEOUT_MS) { job.await() }
         }
-        if (values == null) Log.w(TAG, "the car does not answer")
-        return values
+        if (value == null) Log.w(TAG, "the car does not answer")
+        return value
     }
 
     /** The gear, and no value at all for what has not been answered for [STALE_MS]. */

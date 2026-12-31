@@ -8,10 +8,12 @@ import app.jconfig.carbus.carinfo.Gear
 import app.jconfig.carbus.carinfo.RegenLevel
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -73,6 +75,22 @@ class CarRepositoryTest {
     private fun show(vararg groups: CarGroup): Job = scope.launch { repo.watch(*groups).collect {} }
 
     private suspend fun until(what: (CarState) -> Boolean) = withTimeout(10_000) { repo.state.first(what) }
+
+    @Test
+    fun `the recorder's look takes its turn, and says nothing without the car`(): Unit = runBlocking {
+        val holds = CompletableDeferred<Unit>()
+        val first = async(Dispatchers.Default) { repo.look { runBlocking { holds.await() }; 1 } }
+        delay(50)
+        val second = async(Dispatchers.Default) { repo.look { it.getItemValueOrNull(Item.SPEED.module, Item.SPEED.id) ?: -1 } }
+        delay(50)
+        assertThat(bus.reads(Item.SPEED)).isEqualTo(0)
+        holds.complete(Unit)
+        assertThat(first.await()).isEqualTo(1)
+        assertThat(second.await()).isNotNull()
+        assertThat(bus.reads(Item.SPEED)).isEqualTo(1)
+        bus.connected = false
+        assertThat(repo.look { 1 }).isNull()
+    }
 
     private suspend fun quiet() = delay(CarRepository.DEBOUNCE_MS + CarRepository.SETTLE_MS + CarRepository.PANEL_WATCH_MS)
 

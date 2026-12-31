@@ -383,7 +383,6 @@
     <string name="trip_since_start">Desde a partida</string>
     <string name="trips_none">Nenhuma viagem ainda</string>
     <string name="trips_none_then">Nenhuma viagem neste período</string>
-    <string name="trips_not_ready">As viagens ainda não são gravadas nesta versão</string>
     <string name="trips_week">Semana</string>
     <string name="trips_month">Mês</string>
     <string name="trips_all">Todas</string>

@@ -388,7 +388,6 @@
     <string name="trip_since_start">Since the start</string>
     <string name="trips_none">No trips yet</string>
     <string name="trips_none_then">No trips in this time</string>
-    <string name="trips_not_ready">Trips are not recorded in this version yet</string>
     <string name="trips_week">Week</string>
     <string name="trips_month">Month</string>
     <string name="trips_all">All</string>
