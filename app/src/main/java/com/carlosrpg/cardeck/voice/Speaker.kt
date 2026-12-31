@@ -18,9 +18,12 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** What became of a text. [STOPPED]: something else spoke, or it fell silent, before the end. [problem]: what to tell the driver. */
+/**
+ * What became of a text. [STOPPED]: something else spoke, or it fell silent, before the end. [BUSY]: a sound that may not be interrupted.
+ * [problem]: what to tell the driver.
+ */
 enum class Said(@param:StringRes val problem: Int? = null) {
-    READ, STOPPED, NO_VOICE(R.string.talk_no_voice), IN_CALL(R.string.talk_in_call)
+    READ, STOPPED, NO_VOICE(R.string.talk_no_voice), BUSY(R.string.talk_busy), IN_CALL(R.string.talk_in_call)
 }
 
 /**
@@ -64,7 +67,7 @@ class Speaker(private val context: Context) {
                     done.complete(Said.NO_VOICE)
                 }
             })
-            if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return Said.STOPPED
+            if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return Said.BUSY
             val short = text.take(TextToSpeech.getMaxSpeechInputLength())
             if (voice.speak(short, TextToSpeech.QUEUE_FLUSH, Bundle(), "deck") != TextToSpeech.SUCCESS) return Said.NO_VOICE
             return withTimeoutOrNull(longest(short)) { done.await() } ?: Said.STOPPED

@@ -20,8 +20,8 @@ interface Messenger {
     /** Called once for each tap on "send". */
     suspend fun send(chat: String, text: String): Delivery
 
-    /** The answer did not go out, and its conversation is gone: there is no other place left to say it. */
-    fun notSent()
+    /** An answer did not go out, or may have, and its conversation is gone: there is no other place left to say it. */
+    fun lost(delivery: Delivery)
     fun markRead(chat: String)
 }
 
@@ -42,7 +42,7 @@ class Rehearsal(private val dictated: String) : Messenger {
         return Delivery.SENT
     }
 
-    override fun notSent() = Unit
+    override fun lost(delivery: Delivery) = Unit
     override fun markRead(chat: String) = Unit
 }
 
@@ -73,11 +73,12 @@ class Messages(
         // What its app took back is not read on: its owner may have left the car.
         val at = _state.value.run { reading ?: answer?.takeIf { !it.isGoing(it.chat) }?.chat }
         if (at != null && at !in known!!) quiet()
+        if (_state.value.unsure.keys.any { it !in known!! }) messenger.lost(Delivery.UNSURE)
         _state.update {
             val now = chats.map { chat -> chat.read(readUntil[chat.id] ?: Long.MIN_VALUE) }
             // An app takes the notification back when it is answered: the driver still has to see that the answer went out.
             val answered = it.chats.filter { chat -> chat.id !in known!! && it.answer?.isGoing(chat.id) == true }
-            it.copy(ready = true, chats = now + answered)
+            it.copy(ready = true, chats = now + answered, unsure = it.unsure.filterKeys { id -> id in known!! })
         }
     }
 
@@ -130,13 +131,18 @@ class Messages(
         step(chat, Step.Sending(text))
         // Not [work]: nothing that is done meanwhile may stop an answer on its way.
         scope.launch {
-            when (messenger.send(chat, text)) {
+            val delivery = messenger.send(chat, text)
+            val isHere = known?.contains(chat) != false
+            when (delivery) {
                 Delivery.NOT_SENT -> {
-                    if (known?.contains(chat) != false) return@launch step(chat, Step.Failed(text))
-                    messenger.notSent()
+                    if (isHere) return@launch step(chat, Step.Failed(text))
+                    messenger.lost(delivery)
                     _state.update { it.copy(answer = null) }
                 }
-                Delivery.UNSURE -> _state.update { it.copy(answer = null) }
+                Delivery.UNSURE -> {
+                    if (!isHere) messenger.lost(delivery)
+                    _state.update { it.copy(answer = null, unsure = if (isHere) it.unsure + (chat to text) else it.unsure) }
+                }
                 Delivery.SENT -> {
                     if (until != null) read(chat, until)
                     val sent = Message("", text, System.currentTimeMillis(), mine = true)
@@ -150,6 +156,9 @@ class Messages(
             known?.let { ids -> _state.update { it.copy(chats = it.chats.filter { chat -> chat.id in ids }) } }
         }
     }
+
+    /** The driver has seen that the answer to [chat] may have gone out. */
+    fun close(chat: String) = _state.update { it.copy(unsure = it.unsure - chat) }
 
     /** [quiet], and waits until nothing can be heard any more. */
     suspend fun silence() {

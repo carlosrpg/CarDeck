@@ -60,19 +60,22 @@ internal fun AlertsPage(actions: CardActions) {
     }
 }
 
+/** Opens the app of [alert], then what it points to. Null: there is nothing to open, as for the system's own. */
+@Composable
+internal fun CardActions.opening(alert: Alert): (() -> Unit)? {
+    val installed by apps.collectAsStateWithLifecycle()
+    if (installed.none { it.packageName == alert.app }) return null
+    return {
+        openApp(alert.app)
+        alerts.open(alert)
+    }
+}
+
 @Composable
 private fun One(alert: Alert, actions: CardActions) {
     val shape = DeckTheme.style.tile
-    val apps by actions.apps.collectAsStateWithLifecycle()
-    // The system's own, for example, has nothing to open.
-    val opens = apps.any { it.packageName == alert.app }
-    val open = {
-        actions.openApp(alert.app)
-        actions.alerts.open(alert)
-    }
-    val press = if (opens) Modifier.press(shape, DeckTheme.colors.button, onClick = open) else {
-        Modifier.background(DeckTheme.colors.button, shape)
-    }
+    val press = actions.opening(alert)?.let { Modifier.press(shape, DeckTheme.colors.button, onClick = it) }
+        ?: Modifier.background(DeckTheme.colors.button, shape)
     Row(press.fillMaxWidth().padding(start = 18.dp, top = 8.dp, end = 8.dp, bottom = 8.dp), spacedBy(Space.gap)) {
         Column(Modifier.weight(1f).padding(vertical = 6.dp), spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), spacedBy(Space.gap), Alignment.CenterVertically) {
@@ -80,9 +83,12 @@ private fun One(alert: Alert, actions: CardActions) {
                 Words(whenText(alert.time), size = 16, color = DeckTheme.colors.muted, maxLines = 1)
             }
             Words(alert.text(actions), maxLines = 4)
-            if (alert.actions.isNotEmpty()) {
+            if (alert.actions.isNotEmpty() || alert.chat != null) {
                 val side = if (actions.driver == DriverSide.LEFT) Alignment.Start else Alignment.End
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), spacedBy(Space.gap, side)) {
+                    alert.chat?.let { chat ->
+                        BigButton(stringResource(R.string.talk_reply), icon = DeckIcon.REPLY) { actions.showMessages(chat) }
+                    }
                     alert.actions.take(2).forEach { action ->
                         BigButton(action.title, Modifier.weight(1f, fill = false)) { actions.alerts.press(alert, action) }
                     }

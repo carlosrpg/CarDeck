@@ -424,8 +424,7 @@
     <string name="voice_idle">Toque e fale</string>
     <string name="voice_listening">Ouvindo…</string>
     <string name="voice_working">Um momento…</string>
-    <string name="voice_failed">Não entendi</string>
-    <string name="voice_again">Perguntar de novo</string>
+    <string name="voice_again">Falar de novo</string>
     <string name="voice_talk">Falar</string>
     <string name="gallery_pages_portrait">Páginas, retrato</string>
     <string name="gallery_pages_landscape">Páginas, paisagem</string>
@@ -444,7 +443,7 @@
     <string name="gives_overlay">O deck é desenhado sobre a tela do carro.</string>
     <string name="gives_accessibility">Sabe qual app está na frente, volta e desenha sobre as barras do carro. O CarDeck liga o serviço sozinho.</string>
     <string name="gives_tasks">Leva ao card um app que já está aberto e lista os apps abertos.</string>
-    <string name="gives_notifications">Música dos apps, próxima curva e notificações.</string>
+    <string name="gives_notifications">Música dos apps, próxima curva, notificações e mensagens.</string>
     <string name="gives_location">O clima e a velocidade do GPS como segunda conferência.</string>
     <string name="about_version">Versão %1$s</string>
     <string name="about_mock">Esta é uma versão de teste: o carro é simulado.</string>

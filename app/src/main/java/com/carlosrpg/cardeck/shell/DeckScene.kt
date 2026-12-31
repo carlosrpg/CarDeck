@@ -229,7 +229,7 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
                 VoiceSheet(
                     voice.state.collectAsStateWithLifecycle().value,
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().pointerInput(Unit) { detectTapGestures { } },
-                    voice::listen, voice::stop,
+                    voice::listen, voice::stop, ::showPermissions,
                 ) { service.controller.send(DeckEvent.CloseSheet) }
             }
             Sheet.Rail -> Box(

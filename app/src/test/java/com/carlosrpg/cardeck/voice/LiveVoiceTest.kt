@@ -10,9 +10,9 @@ import org.junit.jupiter.api.Test
 
 class LiveVoiceTest {
     private class Fake : Ear {
-        var can = true
+        var missing: Int? = null
         val heard = CompletableDeferred<Heard>()
-        override fun canListen() = can
+        override fun missing() = missing
         override suspend fun listen(onWords: (String) -> Unit): Heard {
             onWords("abrir")
             return heard.await()
@@ -20,9 +20,8 @@ class LiveVoiceTest {
     }
 
     private val ear = Fake()
-    private val told = mutableListOf<Int>()
     private val done = mutableListOf<String>()
-    private val voice = Voice(CoroutineScope(Dispatchers.Unconfined), ear = ear, tell = told::add) { done += it; "ok" }
+    private val voice = Voice(CoroutineScope(Dispatchers.Unconfined), ear = ear) { done += it; "ok" }
 
     @Test
     fun `what was heard is done once and answered`() {
@@ -43,14 +42,14 @@ class LiveVoiceTest {
     }
 
     @Test
-    fun `it says when nothing was heard, and when nothing can listen`() {
+    fun `it says why nothing was heard, and what is missing to listen`() {
         voice.listen()
         ear.heard.complete(Heard(problem = 7))
-        assertThat(voice.state.value).isEqualTo(VoiceState.Failed)
-        assertThat(told).containsExactly(7)
-        ear.can = false
+        assertThat(voice.state.value).isEqualTo(VoiceState.Trouble(7))
+        ear.missing = 8
         voice.listen()
-        assertThat(voice.state.value).isEqualTo(VoiceState.Unavailable)
+        assertThat(voice.state.value).isEqualTo(VoiceState.Trouble(8))
+        assertThat(done).isEmpty()
     }
 
     @Test

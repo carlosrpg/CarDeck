@@ -434,13 +434,15 @@ the room it gets and not by its name for a size; the gallery of the diagnostics 
 - **Answers**: a conversation is its notification and who is in it, so an answer is dropped when an app shows another person under the same
   notification. To WhatsApp Automotive directly, which says whether it went out, but only when the conversation's account is the only one
   open; in any doubt, and to any other app, through the answer button of its notification, which belongs to one account and only says that
-  the app has it. When it cannot be known whether it went out the driver is told, and no "try again" is offered.
+  the app has it. When it cannot be known whether it went out, its words stay on the page of the conversation until the driver closes them
+  (`MessagesState.unsure`), and no "try again" is offered.
 - **The owner's other apps** (`OwnApp`): asked only when signed with the same key, over a link that does not end the deck when they die.
 - **Voice** (`Ear`, `Speaker`): listens through QuickSettings (it knows how to hear on this car), else through the system's recogniser.
   QuickSettings may send the sound to Google with the key set in it, the recogniser to its maker. Reads with the car's own voice, else
-  Android's. When the deck hides, and in a call, reading and the recogniser stop at once. **A dictation by QuickSettings cannot be stopped
-  yet**: it keeps its microphone until the sentence ends, and may still send it to Google; the deck drops what comes back. The Voice button
-  opens an app, a page or a layout, in Portuguese or English; never a control of the car.
+  Android's. When the deck hides, on Cancel and in a call, reading and listening stop at once. **An older QuickSettings, without `stop` in
+  its `VoiceProvider`, cannot be stopped**: it keeps its microphone until the sentence ends, and may still send it to Google; the deck drops
+  what comes back. Sound already on its way to Google cannot be called back in either. What is missing to listen, or went wrong, stays on
+  the sheet. The Voice button opens an app, a page or a layout, in Portuguese or English; never a control of the car.
 - The simulated media, route and weather are made only where `DeckApp.mock` is, or inside the gallery, which has actions of its own.
 
 QuickSettings (`../QuickSettings`, same owner, read-only for this project) is the reference implementation for car, media,

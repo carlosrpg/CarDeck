@@ -62,7 +62,7 @@ private const val MIN_PART = 3
 private val ACCENTS = Regex("\\p{Mn}+")
 private val NOT_WORD = Regex("[^\\p{L}\\p{N}]+")
 private val FILLERS = wordSet(
-    "a o as os um uma the an my me meu minha meus minhas de do da dos das of para pra pro no na to on in por favor please app aplicativo " +
+    "a o as os uma the an my me meu minha meus minhas de do da dos das of para pra pro no na to on in por favor please app aplicativo " +
         "pagina page tela screen eu quero i want voce pode can could you agora now",
 )
 private val VERBS = wordSet(

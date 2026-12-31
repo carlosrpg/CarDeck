@@ -31,8 +31,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 data class Heard(val text: String? = null, @param:StringRes val problem: Int? = null)
 
 interface Ear {
-    /** Something here can turn speech into text. */
-    fun canListen(): Boolean
+    /** What the driver has to do before anything here can turn speech into text; null: nothing. */
+    @StringRes
+    fun missing(): Int?
+    fun canListen() = missing() == null
 
     /** One sentence; [onWords] gets the words so far, where they are known. Cancelled, it stops. */
     suspend fun listen(onWords: (String) -> Unit = {}): Heard
@@ -40,8 +42,8 @@ interface Ear {
 
 /**
  * Two ways to listen, without a key of the deck's own:
- * - QuickSettings, signed with the same key: on this car it knows how to hear while the car's own assistant holds the microphone. Once
- *   asked it listens to the end of the sentence, also when the deck is no longer interested;
+ * - QuickSettings, signed with the same key: on this car it knows how to hear while the car's own assistant holds the microphone. It
+ *   stops when the deck asks for it, but an older one listens to the end of the sentence all the same;
  * - the speech recogniser of the system, when QuickSettings is not there or does not listen.
  *
  * [awake] starts the deck's service again: Android 11 gives a service the microphone only when it was started with a window showing.
@@ -53,7 +55,12 @@ class CarEar(private val context: Context, private val scope: CoroutineScope, pr
     /** The one before must have let go of the microphone first. */
     private val turn = Mutex()
 
-    override fun canListen() = quickSettingsHears() || canRecognise()
+    override fun missing() = when {
+        quickSettingsHears() || canRecognise() -> null
+        // The deck's own microphone would be of no use.
+        !SpeechRecognizer.isRecognitionAvailable(context) -> R.string.talk_needs_quicksettings
+        else -> R.string.talk_no_ear
+    }
 
     override suspend fun listen(onWords: (String) -> Unit): Heard = turn.withLock {
         untilCall(audio::isInCall) { throughQuickSettings() ?: recogniser(onWords) } ?: Heard(problem = R.string.talk_in_call)
@@ -76,7 +83,7 @@ class CarEar(private val context: Context, private val scope: CoroutineScope, pr
             val result = answer.await() ?: return null
             return if (result.getBoolean("ok")) heard(result.getString("text")) else null
         } catch (e: CancellationException) {
-            // The QuickSettings of today answers "no" and stops only at the end of the sentence.
+            // An older QuickSettings does not know it, and stops only at the end of the sentence.
             withContext(NonCancellable + Dispatchers.IO) { ask("stop") }
             throw e
         }
@@ -86,7 +93,8 @@ class CarEar(private val context: Context, private val scope: CoroutineScope, pr
         quickSettings.ask(what)?.onFailure { Log.w(TAG, "$what: ${it.javaClass.simpleName}") }?.getOrNull()
 
     private suspend fun recogniser(onWords: (String) -> Unit): Heard = withContext(Dispatchers.Main) {
-        if (!canRecognise()) return@withContext Heard(problem = R.string.talk_no_ear)
+        // Nothing is missing, and yet QuickSettings did not listen: it is not running.
+        if (!canRecognise()) return@withContext Heard(problem = missing() ?: R.string.talk_start_quicksettings)
         awake()
         val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(speech())
             // The recogniser may take the focus itself, which is no reason to stop. A call is, and is looked for apart.

@@ -110,7 +110,9 @@ class AlertsFeed(
     }
 
     override fun dismiss(alerts: List<Alert>) = change { now ->
-        val keys = now.dismissed(alerts)
+        val members = guarded("list") { listener?.activeNotifications }.orEmpty()
+            .filter { it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }.associate { it.key to it.groupKey }
+        val keys = now.dismissed(alerts, members)
         if (keys.isNotEmpty()) guarded("dismiss") { listener?.cancelNotifications(keys.toTypedArray()) }
         now - keys
     }
@@ -215,6 +217,7 @@ class AlertsFeed(
             // An answer is given on the page of the messages.
             actions.withIndex().filter { (_, it) -> it.actionIntent != null && !it.title.isNullOrBlank() && !it.takesText }
                 .map { (i, it) -> AlertAction(i, it.title.cut(LONG_NAME)) },
+            chat?.id,
         )
         val address = extras.getString(WhatsApp.CHAT)?.takeIf { it.isNotEmpty() && sbn.packageName == WhatsApp.PACKAGE }
             ?.let { Address(it, extras.getString(WhatsApp.ACCOUNT).orEmpty()) }
@@ -226,7 +229,7 @@ class AlertsFeed(
         runCatching { n.getLargeIcon()?.loadDrawable(context)?.toBitmap(PICTURE_PX, PICTURE_PX)?.asImageBitmap() }.getOrNull()
 
     private fun nameOf(app: String) = try {
-        context.packageManager.run { getApplicationLabel(getApplicationInfo(app, 0)).toString() }
+        context.packageManager.run { getApplicationLabel(getApplicationInfo(app, 0)).cut(LONG_NAME) }
     } catch (_: PackageManager.NameNotFoundException) {
         app
     }

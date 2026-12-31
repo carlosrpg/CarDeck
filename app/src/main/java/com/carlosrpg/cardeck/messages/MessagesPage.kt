@@ -49,6 +49,7 @@ import com.carlosrpg.cardeck.cards.toDriver
 import com.carlosrpg.cardeck.cards.whenText
 import com.carlosrpg.cardeck.cards.words
 import com.carlosrpg.cardeck.model.DriverSide
+import com.carlosrpg.cardeck.notifications.opening
 import com.carlosrpg.cardeck.theme.BigButton
 import com.carlosrpg.cardeck.theme.DeckIcon
 import com.carlosrpg.cardeck.theme.DeckTheme
@@ -116,7 +117,10 @@ private fun Line(actions: CardActions, state: MessagesState, chat: Chat) = Row(
 private fun Conversation(actions: CardActions, state: MessagesState, chat: Chat) {
     // What was being answered here is not what is answered in the next one.
     DisposableEffect(chat.id) { onDispose { if (actions.messages.state.value.answer != null) actions.messages.quiet() } }
+    val alerts by actions.alerts.state.collectAsStateWithLifecycle()
+    val open = alerts.all.find { it.chat == chat.id }?.let { actions.opening(it) }
     SheetFrame(listOf(chat.name, chat.app).filter { it.isNotEmpty() }.joinToString(" · "), Modifier.fillMaxSize(), action = {
+        open?.let { BigButton(stringResource(R.string.talk_open_app), onClick = it) }
         IconButton(DeckIcon.BACK, stringResource(R.string.messages_back)) { actions.showMessages() }
     }) {
         if (actions.showsMessages()) Bubbles(chat) else Hidden(chat)
@@ -180,7 +184,16 @@ private fun Answering(actions: CardActions, state: MessagesState, chat: Chat) = 
     val cancel = @Composable { modifier: Modifier ->
         BigButton(stringResource(R.string.cancel), modifier, size = 21, onClick = messages::quiet)
     }
-    when (val step = state.answer?.takeIf { it.chat == chat.id }?.step) {
+    val step = state.answer?.takeIf { it.chat == chat.id }?.step
+    val unsure = state.unsure[chat.id]
+    // Until it is closed: it must not be sent again without a look, and nothing else is offered meanwhile.
+    if (step == null && unsure != null) {
+        Status(DeckIcon.WARNING, stringResource(R.string.talk_unsure), DeckTheme.colors.warning)
+        Status(null, unsure)
+        BigButton(stringResource(R.string.close), Modifier.fillMaxWidth().height(84.dp), size = 21) { messages.close(chat.id) }
+        return@Column
+    }
+    when (step) {
         null -> {
             QuickReplies { messages.draft(chat.id, it) }
             val reading = state.reading == chat.id

@@ -71,9 +71,12 @@ class NoticeTest {
         val sum = notice("sum", "g", true)
         val a = notice("a", "g")
         val b = notice("b", "g")
-        assertThat(entries(sum, a, b).dismissed(listOf(a.alert, b.alert))).containsExactly("a", "b", "sum")
-        assertThat(entries(sum, a, b).dismissed(listOf(a.alert))).containsExactly("a")
-        assertThat(entries(sum, a, notice("lone", "h", true)).dismissed(listOf(a.alert.copy(time = 0)))).isEmpty()
-        assertThat(entries(notice("c")).dismissed(listOf(notice("c").alert))).containsExactly("c")
+        val both = mapOf("a" to "g", "b" to "g")
+        assertThat(entries(sum, a, b).dismissed(listOf(a.alert, b.alert), both)).containsExactly("a", "b", "sum")
+        assertThat(entries(sum, a, b).dismissed(listOf(a.alert), both)).containsExactly("a")
+        // One that the deck does not list, or has not read yet: Android would take it too.
+        assertThat(entries(sum, a, b).dismissed(listOf(a.alert, b.alert), both + ("download" to "g"))).containsExactly("a", "b")
+        assertThat(entries(sum, a, notice("lone", "h", true)).dismissed(listOf(a.alert.copy(time = 0)), both)).isEmpty()
+        assertThat(entries(notice("c")).dismissed(listOf(notice("c").alert), emptyMap())).containsExactly("c")
     }
 }

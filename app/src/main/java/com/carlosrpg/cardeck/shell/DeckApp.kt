@@ -110,7 +110,7 @@ class DeckApp : Application() {
     }
     val voice by lazy {
         if (samples) Voice(scope, sampleVoice) else {
-            Voice(scope, ear = ear, hush = { messages.silence() }, tell = { say(getString(it)) }, obey = { obey(it) })
+            Voice(scope, ear = ear, hush = { messages.silence() }, obey = { obey(it) })
         }
     }
 

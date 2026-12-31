@@ -40,6 +40,9 @@ class CommandsTest {
         }
         assertThat(said("layout anterior")).isEqualTo(Command.Turn(-1))
         assertThat(said("previous layout")).isEqualTo(Command.Turn(-1))
+        listOf("layout um", "mostrar o layout um", "layout 1", "primeiro layout").forEach {
+            assertThat(said(it)).isEqualTo(Command.Show(0))
+        }
         assertThat(said("segundo layout")).isEqualTo(Command.Show(1))
         assertThat(said("go to layout three")).isEqualTo(Command.Show(2))
         assertThat(said("mostrar o layout viagem longa")).isEqualTo(Command.Show(2))

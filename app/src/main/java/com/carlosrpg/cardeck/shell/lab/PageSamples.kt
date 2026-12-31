@@ -142,7 +142,7 @@ internal fun PageSamples(grid: Grid, start: Start) {
         }
         if (page > 4) return@LazyColumn
         if (which == null) {
-            items(VOICE) { VoiceSheet(it, Modifier.width(if (grid == Grid.PORTRAIT) 769.dp else 1069.dp), {}, {}) {} }
+            items(VOICE) { VoiceSheet(it, Modifier.width(if (grid == Grid.PORTRAIT) 769.dp else 1069.dp), {}, {}, {}) {} }
             return@LazyColumn
         }
         item("$page $content") {
@@ -163,6 +163,7 @@ internal fun PageSamples(grid: Grid, start: Start) {
         if (content != 0) return@LazyColumn
         if (which == Page.MESSAGES) {
             item("chat") { Sample(which, "familia", remember { Feeds() }) }
+            item("unsure") { Sample(which, "ana", remember { Feeds(messages = sampleMessages().copy(unsure = mapOf("ana" to DICTATED))) }) }
             items(STEPS) { step ->
                 Sample(which, "ana", remember { Feeds(messages = sampleMessages().copy(answer = Answer("ana", step))) })
             }
@@ -236,6 +237,6 @@ private val STEPS = listOf(Step.Listening, Step.Draft(DICTATED), Step.Sending(DI
 private val VOICE = sampleVoice.let { (question, answer) ->
     listOf(
         VoiceState.Idle, VoiceState.Listening(), VoiceState.Listening(question), VoiceState.Working(question),
-        VoiceState.Answer(question, answer), VoiceState.Failed, VoiceState.Unavailable,
+        VoiceState.Answer(question, answer), VoiceState.Trouble(R.string.talk_ear_failed), VoiceState.Trouble(R.string.talk_no_ear),
     )
 }

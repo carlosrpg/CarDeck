@@ -7,11 +7,16 @@
 
     <string name="talk_heard_nothing">Não ouvi nada</string>
     <string name="talk_ear_failed">Não consegui ouvir. O carro está com internet?</string>
-    <string name="talk_no_ear">Para falar é preciso o QuickSettings com a permissão do microfone, ou um reconhecedor de voz e a permissão do microfone do CarDeck</string>
+    <string name="talk_no_ear">Para falar, permita o microfone ao QuickSettings ou ao CarDeck</string>
+    <string name="talk_needs_quicksettings">Para falar, instale o QuickSettings e permita o microfone a ele</string>
+    <string name="talk_start_quicksettings">O QuickSettings não está rodando. Abra-o uma vez e fale de novo.</string>
     <string name="talk_in_call">Não durante uma ligação</string>
     <string name="talk_no_voice">Não há uma voz para ler em voz alta</string>
+    <string name="talk_busy">Outro som está na frente. Tente de novo.</string>
     <string name="talk_unsure">Pode ter sido enviada. Veja a conversa antes de enviar de novo.</string>
     <string name="talk_not_sent">Não foi enviada: a conversa não está mais aqui</string>
+    <string name="talk_reply">Responder</string>
+    <string name="talk_open_app">Abrir o app</string>
     <string name="talk_no_access">As mensagens precisam do acesso às notificações</string>
 
     <string name="talk_example">“Abrir o Waze”</string>

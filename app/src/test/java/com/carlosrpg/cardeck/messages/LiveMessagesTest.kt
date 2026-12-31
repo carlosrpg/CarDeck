@@ -17,7 +17,7 @@ class LiveMessagesTest {
     private class Fake : Messenger {
         val sent = mutableListOf<String>()
         val marked = mutableListOf<String>()
-        var lost = 0
+        val lost = mutableListOf<Delivery>()
         var delivery = CompletableDeferred<Delivery>()
         var heard = CompletableDeferred<String?>()
         var spoken = CompletableDeferred<Boolean>()
@@ -29,8 +29,8 @@ class LiveMessagesTest {
             return delivery.await()
         }
 
-        override fun notSent() {
-            lost++
+        override fun lost(delivery: Delivery) {
+            lost += delivery
         }
 
         override fun markRead(chat: String) {
@@ -90,6 +90,30 @@ class LiveMessagesTest {
         assertThat(state.chats[0].messages).hasSize(2)
         messages.send("a")
         assertThat(fake.sent).hasSize(1)
+    }
+
+    @Test
+    fun `one that may have gone out stays on its page until it is closed`() {
+        messages.draft("a", "já vou")
+        messages.send("a")
+        fake.delivery.complete(Delivery.UNSURE)
+        messages.quiet()
+        messages.draft("b", "ok")
+        messages.show(listOf(chat("a", 1, 2, 5), chat("b", 3)))
+        assertThat(state.unsure).containsExactly("a", "já vou")
+        assertThat(fake.lost).isEmpty()
+        messages.close("a")
+        assertThat(state.unsure).isEmpty()
+    }
+
+    @Test
+    fun `one that may have gone out is told when its page goes`() {
+        messages.draft("a", "já vou")
+        messages.send("a")
+        fake.delivery.complete(Delivery.UNSURE)
+        messages.show(listOf(chat("b", 3)))
+        assertThat(state.unsure).isEmpty()
+        assertThat(fake.lost).containsExactly(Delivery.UNSURE)
     }
 
     @Test
@@ -160,6 +184,8 @@ class LiveMessagesTest {
         assertThat(state.chats.map { it.id }).containsExactly("b")
         fake.delivery.complete(Delivery.UNSURE)
         assertThat(state.chats).isEmpty()
+        assertThat(state.unsure).isEmpty()
+        assertThat(fake.lost).containsExactly(Delivery.UNSURE)
     }
 
     @Test
@@ -170,7 +196,7 @@ class LiveMessagesTest {
         fake.delivery.complete(Delivery.NOT_SENT)
         assertThat(state.chats).isEmpty()
         assertThat(state.answer).isNull()
-        assertThat(fake.lost).isEqualTo(1)
+        assertThat(fake.lost).containsExactly(Delivery.NOT_SENT)
     }
 
     @Test

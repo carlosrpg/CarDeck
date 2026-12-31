@@ -429,8 +429,7 @@
     <string name="voice_idle">Tap and speak</string>
     <string name="voice_listening">Listening…</string>
     <string name="voice_working">One moment…</string>
-    <string name="voice_failed">I did not understand</string>
-    <string name="voice_again">Ask again</string>
+    <string name="voice_again">Speak again</string>
     <string name="voice_talk">Speak</string>
     <string name="gallery_pages_portrait">Pages, portrait</string>
     <string name="gallery_pages_landscape">Pages, landscape</string>
@@ -449,7 +448,7 @@
     <string name="gives_overlay">The deck is drawn over the car\'s screen.</string>
     <string name="gives_accessibility">Knows which app is in front, goes Back and draws over the car\'s bars. CarDeck switches the service on by itself.</string>
     <string name="gives_tasks">Moves to its card an app that is already open, and lists the open apps.</string>
-    <string name="gives_notifications">Music of the apps, the next turn and the notifications.</string>
+    <string name="gives_notifications">Music of the apps, the next turn, the notifications and the messages.</string>
     <string name="gives_location">The weather, and the GPS speed as a second check.</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_mock">This is a test version: the car is simulated.</string>

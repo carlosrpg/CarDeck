@@ -28,9 +28,13 @@ sealed interface Step {
 
 data class Answer(val chat: String, val step: Step)
 
-/** [ready] false: this version has no messages yet. [reading]: the conversation that is being read aloud. One [answer] at a time. */
+/**
+ * [ready] false: Android's list of notifications has not come yet. [reading]: the conversation that is being read aloud. One [answer] at a
+ * time. [unsure]: by conversation, the answer that may have gone out, until the driver closes it.
+ */
 data class MessagesState(
     val ready: Boolean = false, val chats: List<Chat> = emptyList(), val reading: String? = null, val answer: Answer? = null,
+    val unsure: Map<String, String> = emptyMap(),
 ) {
     val unread get() = chats.sumOf { it.unread }
 

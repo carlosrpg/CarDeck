@@ -45,11 +45,11 @@ internal fun Map<String, Entry>.address(chat: String): Address? =
 
 /**
  * What goes when the driver dismisses [alerts]: not one that has changed since they saw it, that is news. With the last of a group goes
- * its summary, which was not on the list and would come up in its place.
+ * its summary, which was not on the list and would come up in its place. Android takes all the others of the group with a summary, so
+ * [members], the group of each one that it has now by key and without the summaries, may not hold one that the driver has not seen.
  */
-internal fun Map<String, Entry>.dismissed(alerts: List<Alert>): Set<String> {
+internal fun Map<String, Entry>.dismissed(alerts: List<Alert>, members: Map<String, String?>): Set<String> {
     val gone = alerts.filter { this[it.key]?.notice?.alert?.time == it.time }.map { it.key }.toSet()
-    val left = (this - gone).values.map { it.notice }.filter { !it.summary }.map { it.group }.toSet()
-    val groups = gone.mapNotNull { this[it]?.notice?.group } - left
+    val groups = gone.mapNotNull { this[it]?.notice?.group } - (members - gone).values.toSet()
     return gone + filterValues { it.notice.summary && it.notice.group in groups }.keys
 }

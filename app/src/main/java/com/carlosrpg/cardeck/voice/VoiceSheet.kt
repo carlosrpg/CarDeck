@@ -36,47 +36,52 @@ import com.carlosrpg.cardeck.theme.SheetFrame
 import com.carlosrpg.cardeck.theme.TextSize
 import com.carlosrpg.cardeck.theme.Words
 
-/** A conversation by voice, at the foot of the screen. As high in every state, so that the button stays where it was. */
+/**
+ * A conversation by voice, at the foot of the screen. As high in every state, so that the button stays where it was. [onAllow] leads to the
+ * permissions.
+ */
 @Composable
-internal fun VoiceSheet(state: VoiceState, modifier: Modifier, onListen: () -> Unit, onStop: () -> Unit, onClose: () -> Unit) =
-    SheetFrame(stringResource(R.string.quick_voice), modifier, onClose) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 170.dp).semantics { liveRegion = LiveRegionMode.Polite },
-            spacedBy(24.dp), Alignment.CenterVertically,
-        ) {
-            Orb(state)
-            Column(Modifier.weight(1f), spacedBy(8.dp)) {
-                val (small, large) = when (state) {
-                    VoiceState.Unavailable -> null to stringResource(R.string.talk_no_ear)
-                    VoiceState.Idle -> null to stringResource(R.string.voice_idle)
-                    is VoiceState.Listening -> stringResource(R.string.voice_listening) to
-                        state.heard.ifEmpty { stringResource(R.string.talk_example) }
-                    is VoiceState.Working -> stringResource(R.string.voice_working) to state.heard
-                    is VoiceState.Answer -> state.heard to state.text
-                    VoiceState.Failed -> null to stringResource(R.string.voice_failed)
-                }
-                small?.let { Words(it, size = 20, bold = true, color = DeckTheme.colors.muted, maxLines = 2) }
-                val hint = state is VoiceState.Listening && state.heard.isEmpty()
-                Words(
-                    large, size = TextSize.TITLE, bold = true, maxLines = 5,
-                    color = if (hint) DeckTheme.colors.muted else DeckTheme.colors.text,
-                )
+internal fun VoiceSheet(
+    state: VoiceState, modifier: Modifier, onListen: () -> Unit, onStop: () -> Unit, onAllow: () -> Unit, onClose: () -> Unit,
+) = SheetFrame(stringResource(R.string.quick_voice), modifier, onClose) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 170.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        spacedBy(24.dp), Alignment.CenterVertically,
+    ) {
+        Orb(state)
+        Column(Modifier.weight(1f), spacedBy(8.dp)) {
+            val (small, large) = when (state) {
+                VoiceState.Idle -> null to stringResource(R.string.voice_idle)
+                is VoiceState.Listening -> stringResource(R.string.voice_listening) to
+                    state.heard.ifEmpty { stringResource(R.string.talk_example) }
+                is VoiceState.Working -> stringResource(R.string.voice_working) to state.heard
+                is VoiceState.Answer -> state.heard to state.text
+                is VoiceState.Trouble -> null to stringResource(state.problem)
             }
-        }
-        val wide = Modifier.fillMaxWidth().heightIn(min = 72.dp)
-        when (state) {
-            VoiceState.Unavailable -> BigButton(stringResource(R.string.close), wide, size = 21, onClick = onClose)
-            is VoiceState.Listening, is VoiceState.Working -> BigButton(stringResource(R.string.cancel), wide, size = 21, onClick = onStop)
-            else -> {
-                val text = when (state) {
-                    VoiceState.Failed -> R.string.try_again
-                    is VoiceState.Answer -> R.string.voice_again
-                    else -> R.string.voice_talk
-                }
-                BigButton(stringResource(text), wide, main = true, size = 21, icon = DeckIcon.VOICE, onClick = onListen)
-            }
+            small?.let { Words(it, size = 20, bold = true, color = DeckTheme.colors.muted, maxLines = 2) }
+            val hint = state is VoiceState.Listening && state.heard.isEmpty()
+            Words(
+                large, size = TextSize.TITLE, bold = true, maxLines = 5,
+                color = if (hint) DeckTheme.colors.muted else DeckTheme.colors.text,
+            )
         }
     }
+    val wide = Modifier.fillMaxWidth().heightIn(min = 72.dp)
+    when (state) {
+        is VoiceState.Listening, is VoiceState.Working -> BigButton(stringResource(R.string.cancel), wide, size = 21, onClick = onStop)
+        VoiceState.Trouble(R.string.talk_no_ear) -> BigButton(
+            stringResource(R.string.how_to_allow), wide, main = true, size = 21, icon = DeckIcon.SETTINGS, onClick = onAllow,
+        )
+        else -> {
+            val text = when (state) {
+                is VoiceState.Trouble -> R.string.try_again
+                is VoiceState.Answer -> R.string.voice_again
+                else -> R.string.voice_talk
+            }
+            BigButton(stringResource(text), wide, main = true, size = 21, icon = DeckIcon.VOICE, onClick = onListen)
+        }
+    }
+}
 
 /** Rings go out from it while it listens, and one point goes around while it works. */
 @Composable
@@ -85,8 +90,7 @@ private fun Orb(state: VoiceState) {
     val listening = state is VoiceState.Listening
     val working = state is VoiceState.Working
     val (icon, ink) = when (state) {
-        VoiceState.Failed -> DeckIcon.WARNING to colors.warning
-        VoiceState.Unavailable -> DeckIcon.VOICE to colors.muted
+        is VoiceState.Trouble -> DeckIcon.WARNING to colors.warning
         else -> DeckIcon.VOICE to if (listening) colors.onAccent else colors.accentText
     }
     Box(Modifier.size(150.dp), Alignment.Center) {

@@ -11,14 +11,15 @@ data class AlertAction(val id: Int, val title: String)
 
 /**
  * One notification. [app] is the package, [appName] what the driver knows it by. [message]: somebody wrote it, so its text is
- * hidden wherever that of a conversation is.
+ * hidden wherever that of a conversation is. [chat]: the conversation it shows, where it can be read aloud and answered.
  */
 data class Alert(
     val key: String, val app: String, val appName: String, val title: String, val text: String, val time: Long,
     val message: Boolean = false, val picture: ImageBitmap? = null, val actions: List<AlertAction> = emptyList(),
+    val chat: String? = null,
 )
 
-/** [ready] false: this version cannot read them yet. [seen]: when the driver last looked at the list. */
+/** [ready] false: Android's list has not come yet. [seen]: when the driver last looked at the list. */
 data class AlertsState(val ready: Boolean = false, val all: List<Alert> = emptyList(), val seen: Long = 0) {
     val unread get() = all.count { it.time > seen }
 

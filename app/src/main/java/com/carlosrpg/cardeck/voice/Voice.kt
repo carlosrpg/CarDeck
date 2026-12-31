@@ -1,5 +1,7 @@
 package com.carlosrpg.cardeck.voice
 
+import androidx.annotation.StringRes
+import com.carlosrpg.cardeck.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -10,49 +12,49 @@ import kotlinx.coroutines.launch
 
 /** What the driver sees of a conversation by voice. */
 sealed interface VoiceState {
-    /** Nothing here can listen. */
-    data object Unavailable : VoiceState
     data object Idle : VoiceState
 
     /** [heard]: the words so far. */
     data class Listening(val heard: String = "") : VoiceState
     data class Working(val heard: String) : VoiceState
     data class Answer(val heard: String, val text: String) : VoiceState
-    data object Failed : VoiceState
+
+    /** Nothing was heard, and [problem] says why. */
+    data class Trouble(@param:StringRes val problem: Int) : VoiceState
 }
 
 /**
  * The Voice button: one sentence, which [obey] carries out and answers in words. [sample], a question and its answer, is of the simulation.
- * With neither it says that nothing can listen. [hush] ends what is being read aloud, or the ear would hear it. [tell] shows the
- * driver why nothing was heard.
+ * [hush] ends what is being read aloud, or the ear would hear it.
  */
 class Voice(
     private val scope: CoroutineScope, private val sample: Pair<String, String>? = null, private val ear: Ear? = null,
-    private val hush: suspend () -> Unit = {}, private val tell: (Int) -> Unit = {}, private val obey: (String) -> String = { "" },
+    private val hush: suspend () -> Unit = {}, private val obey: (String) -> String = { "" },
 ) {
-    private val _state = MutableStateFlow(if (sample == null && ear == null) VoiceState.Unavailable else VoiceState.Idle)
+    private val _state = MutableStateFlow<VoiceState>(VoiceState.Idle)
     val state: StateFlow<VoiceState> = _state.asStateFlow()
     private var work: Job? = null
 
     fun listen() {
         work?.cancel()
         if (sample != null) work = scope.launch { rehearse(sample) }
+        if (ear == null) return
         // Asked at each tap: QuickSettings may have been installed, or the microphone granted, since.
-        else if (ear?.canListen() != true) _state.value = VoiceState.Unavailable
-        else work = scope.launch { hear(ear) }
+        val missing = ear.missing()
+        if (missing != null) _state.value = VoiceState.Trouble(missing) else work = scope.launch { hear(ear) }
     }
 
     fun stop() {
         work?.cancel()
-        if (sample != null || ear != null) _state.value = VoiceState.Idle
+        _state.value = VoiceState.Idle
     }
 
     private suspend fun hear(ear: Ear) {
         _state.value = VoiceState.Listening()
         hush()
         val heard = ear.listen { _state.value = VoiceState.Listening(it) }
-        heard.problem?.let(tell)
-        _state.value = heard.text?.let { VoiceState.Answer(it, obey(it)) } ?: VoiceState.Failed
+        _state.value = heard.text?.let { VoiceState.Answer(it, obey(it)) }
+            ?: VoiceState.Trouble(heard.problem ?: R.string.talk_heard_nothing)
     }
 
     private suspend fun rehearse(sample: Pair<String, String>) {
