@@ -176,6 +176,7 @@ fun DeckState.on(event: DeckEvent): Step {
 
 /**
  * For the video rule, where unknown counts as moving: standing still has to be proven, by a zero on the car's display or by the gear in P.
- * The display has no reading at a stop, so a car standing in D still counts as moving.
+ * The display has no reading at a stop, so a car standing in D still counts as moving. The GPS can only add to it, and not in P.
  */
-fun isMoving(car: CarState) = (car.speedKmh ?: 0) > 0 || car.displaySpeedKmh == null && car.gear != Gear.P
+fun isMoving(car: CarState) =
+    (car.speedKmh ?: 0) > 0 || car.gear != Gear.P && (car.displaySpeedKmh == null || (car.gpsSpeedKmh ?: 0) > 0)

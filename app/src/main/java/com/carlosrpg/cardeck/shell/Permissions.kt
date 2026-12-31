@@ -1,27 +1,42 @@
 package com.carlosrpg.cardeck.shell
 
+import android.Manifest
+import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Process
 import android.provider.Settings
 import androidx.annotation.StringRes
 import com.carlosrpg.cardeck.R
+import com.carlosrpg.cardeck.notifications.DeckNotificationListener
 import com.carlosrpg.cardeck.window.DeckAccessibilityService
 import com.carlosrpg.cardeck.window.Tasks
 
-/** What only a computer can give the deck: the car has no settings page for it, so the owner types [commands]. */
-enum class Permissions(@param:StringRes val title: Int, val commands: List<String>) {
-    OVERLAY(R.string.need_overlay, listOf("adb shell appops set com.carlosrpg.cardeck SYSTEM_ALERT_WINDOW allow")),
+/**
+ * What only a computer can give the deck: the car has no settings page for it, so the owner types [commands]. The first two it cannot
+ * float without; each of the others is for what its title says, and all the rest works without it.
+ */
+enum class Permissions(@param:StringRes val title: Int, private vararg val asks: String) {
+    OVERLAY(R.string.need_overlay, "appops set --user USER com.carlosrpg.cardeck SYSTEM_ALERT_WINDOW allow"),
 
     /** The app then adds its own service to the list, which keeps the other apps' services and mends it after a force-stop. */
-    ACCESSIBILITY(R.string.need_accessibility, listOf("adb shell pm grant com.carlosrpg.cardeck android.permission.WRITE_SECURE_SETTINGS")),
+    ACCESSIBILITY(R.string.need_accessibility, grant("WRITE_SECURE_SETTINGS")),
 
     /** Without it the deck floats, but an app that is already open somewhere else cannot be moved to its card. */
-    TASKS(
-        R.string.need_tasks,
-        listOf(
-            "adb shell pm grant com.carlosrpg.cardeck android.permission.DUMP",
-            "adb shell pm grant com.carlosrpg.cardeck android.permission.PACKAGE_USAGE_STATS",
-        ),
-    );
+    TASKS(R.string.need_tasks, grant("DUMP"), grant("PACKAGE_USAGE_STATS")),
+
+    /** The apps' media sessions, and the route of the map app. */
+    NOTIFICATIONS(R.string.need_notifications, "cmd notification allow_listener com.carlosrpg.cardeck/$LISTENER USER"),
+
+    /**
+     * For the weather and the GPS speed. A forecast needs no more than an area, but the car may have no other source of a position than
+     * its GPS, which Android gives only with the fine one; and the deck is no activity, so it needs the one for the background too.
+     */
+    LOCATION(R.string.need_location, grant("ACCESS_COARSE_LOCATION"), grant("ACCESS_FINE_LOCATION"), grant("ACCESS_BACKGROUND_LOCATION"));
+
+    /** For the Android [user] that the car runs the apps as: without its number the shell would give some of them to another. */
+    fun commands(user: Int = Process.myUid() / UIDS_PER_USER) = asks.map { "adb shell ${it.replace("USER", "$user")}" }
 
     companion object {
         /** All that is not there yet. */
@@ -30,10 +45,25 @@ enum class Permissions(@param:StringRes val title: Int, val commands: List<Strin
                 OVERLAY -> !Settings.canDrawOverlays(context)
                 ACCESSIBILITY -> DeckAccessibilityService.running.value == null
                 TASKS -> !Tasks.readable(context)
+                NOTIFICATIONS -> !hearsNotifications(context)
+                LOCATION -> LOCATIONS.any { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
             }
         }
 
         /** What the deck cannot float without. */
-        fun missing(context: Context) = lacking(context) - TASKS
+        fun missing(context: Context) = lacking(context).filter { it == OVERLAY || it == ACCESSIBILITY }
+
+        fun hearsNotifications(context: Context) = context.getSystemService(NotificationManager::class.java)
+            .isNotificationListenerAccessGranted(ComponentName(context, DeckNotificationListener::class.java))
+
+        private val LOCATIONS = listOf(
+            Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_BACKGROUND_LOCATION,
+        )
     }
 }
+
+private const val LISTENER = "com.carlosrpg.cardeck.notifications.DeckNotificationListener"
+private const val UIDS_PER_USER = 100_000
+
+private fun grant(permission: String) = "pm grant --user USER com.carlosrpg.cardeck android.permission.$permission"

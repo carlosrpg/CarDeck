@@ -181,7 +181,7 @@ private fun Opening() {
 internal fun Commands(what: Permissions) = Column(verticalArrangement = spacedBy(8.dp)) {
     Words(stringResource(what.title), size = 24, bold = true)
     val field = Modifier.background(DeckTheme.colors.button, DeckTheme.style.tile).padding(16.dp)
-    what.commands.forEach { Words(it, field, size = 26, color = DeckTheme.colors.accentText) }
+    remember { what.commands() }.forEach { Words(it, field, size = 26, color = DeckTheme.colors.accentText) }
 }
 
 internal val HideReason.text

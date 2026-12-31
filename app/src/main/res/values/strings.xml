@@ -303,4 +303,49 @@
     <string name="gallery_cards_portrait">Cards, portrait</string>
     <string name="gallery_cards_landscape">Cards, landscape</string>
     <string name="gallery_silent">The car does not answer</string>
+    <string name="need_notifications">Music of the apps and the next turn (notification access)</string>
+    <string name="need_location">Weather, and GPS speed as a second check</string>
+    <string name="settings_permissions">Permissions</string>
+    <string name="settings_permissions_how">CarDeck works without them, but not these parts. Connect a computer with adb and type each command.</string>
+    <string name="how_to_allow">How to allow</string>
+    <string name="source_usb" translatable="false">USB</string>
+    <string name="source_bluetooth" translatable="false">Bluetooth</string>
+    <string name="source_hicar" translatable="false">HiCar</string>
+    <string name="source_carlife" translatable="false">CarLife</string>
+    <string name="source_online">Online</string>
+    <string name="source_video">Video</string>
+    <string name="source_radio">Radio</string>
+    <string name="source_dab">Digital radio</string>
+    <string name="media_previous">Previous</string>
+    <string name="media_play">Play</string>
+    <string name="media_pause">Pause</string>
+    <string name="media_next">Next</string>
+    <string name="media_open">Open %1$s</string>
+    <string name="media_nothing">Nothing playing</string>
+    <string name="media_no_access">The apps\' music needs a permission</string>
+    <string name="media_car_silent">The car\'s media does not answer</string>
+    <string name="navigation_open">Open the map</string>
+    <string name="navigation_arrival">Arrival</string>
+    <string name="navigation_none">No route</string>
+    <string name="navigation_no_access">The next turn needs a permission</string>
+    <string name="weather_today">Today</string>
+    <string name="weather_loading">Getting the weather…</string>
+    <string name="weather_no_permission">The weather needs the location</string>
+    <string name="weather_no_location">No position yet</string>
+    <string name="weather_offline">No connection for the weather</string>
+    <string name="sky_clear">Clear sky</string>
+    <string name="sky_partly_cloudy">Partly cloudy</string>
+    <string name="sky_cloudy">Cloudy</string>
+    <string name="sky_fog">Fog</string>
+    <string name="sky_drizzle">Drizzle</string>
+    <string name="sky_rain">Rain</string>
+    <string name="sky_snow">Snow</string>
+    <string name="sky_thunder">Thunderstorm</string>
+    <string name="gallery_card_states">Cards, states</string>
+    <string name="mock_feeds">Simulated media and route</string>
+    <string name="mock_play">An app plays</string>
+    <string name="mock_stop">The app stops</string>
+    <string name="mock_route">Route: next turn</string>
+    <string name="mock_route_maps">Route: destination</string>
+    <string name="mock_route_end">Route ends</string>
 </resources>

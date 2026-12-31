@@ -36,7 +36,6 @@ import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.car.CarRepository
 import com.carlosrpg.cardeck.car.MockCar
 import com.carlosrpg.cardeck.car.Verdict
-import com.carlosrpg.cardeck.cards.CardActions
 import com.carlosrpg.cardeck.cards.CardContent
 import com.carlosrpg.cardeck.cards.PLACEHOLDERS
 import com.carlosrpg.cardeck.model.BuiltinCard
@@ -119,6 +118,7 @@ internal fun Gallery(onClose: () -> Unit) {
                         }
                     }
                 }
+                3 -> CardStates()
                 else -> CardSizes(if (part == 1) Grid.PORTRAIT else Grid.LANDSCAPE)
             }
         }
@@ -135,7 +135,8 @@ private val skinNames = listOf(
     R.string.skin_aurora, R.string.skin_chrono, R.string.skin_horizon, R.string.skin_trail, R.string.skin_matrix, R.string.skin_blocks,
 )
 private val modeNames = listOf(R.string.mode_dark, R.string.mode_light, R.string.mode_auto)
-private val partNames = listOf(R.string.gallery_controls, R.string.gallery_cards_portrait, R.string.gallery_cards_landscape)
+private val partNames =
+    listOf(R.string.gallery_controls, R.string.gallery_cards_portrait, R.string.gallery_cards_landscape, R.string.gallery_card_states)
 
 /** As large as they are beside the rail and the bar on the car's screen, held so or turned. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -147,18 +148,9 @@ private fun CardSizes(grid: Grid) {
     var silent by rememberSaveable { mutableStateOf(false) }
     var driver by rememberSaveable { mutableStateOf(DriverSide.LEFT) }
     var said by remember { mutableStateOf<Verdict?>(null) }
+    val feeds = remember { Feeds() }
     val actions = remember {
-        object : CardActions {
-            override val car = CarRepository(mock, scope, { Gear.P })
-            override val apps get() = installed
-            override val favourites get() = emptyList<String>()
-            override val driver get() = driver
-            override fun chooseFavourites() = Unit
-            override fun openApp(packageName: String) = Unit
-            override fun tell(control: suspend () -> Verdict) {
-                scope.launch { said = control() }
-            }
-        }
+        SampleActions(CarRepository(mock, scope, { Gear.P }), installed, feeds, { driver }) { scope.launch { said = it() } }
     }
     val area = if (grid == Grid.PORTRAIT) PxRect(0, 0, 769, 1022) else PxRect(0, 0, 1069, 722)
     LazyColumn(contentPadding = PaddingValues(bottom = 14.dp), verticalArrangement = spacedBy(Space.gap)) {

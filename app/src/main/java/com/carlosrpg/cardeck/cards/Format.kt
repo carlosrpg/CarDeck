@@ -48,3 +48,10 @@ fun timeText(at: LocalDateTime, is24: Boolean, locale: Locale): String =
 /** With a capital, and without the points that some languages put after a short name. */
 fun dateText(at: LocalDateTime, pattern: String, locale: Locale): String =
     DateTimeFormatter.ofPattern(pattern, locale).format(at).replace(".", "").replaceFirstChar { it.titlecase(locale) }
+
+/** 1:05, and with the hours when there are any. */
+internal fun lengthText(ms: Long): String {
+    val s = ms / 1_000
+    return if (s < 3_600) "%d:%02d".format(Locale.ROOT, s / 60, s % 60)
+    else "%d:%02d:%02d".format(Locale.ROOT, s / 3_600, s / 60 % 60, s % 60)
+}

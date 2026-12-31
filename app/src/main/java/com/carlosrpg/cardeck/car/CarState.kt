@@ -23,6 +23,9 @@ data class CarState(
     val speedKmh: Int? = null,
     /** The speed on the car's display, the only reading that proves the car is slow. None at a stop. */
     val displaySpeedKmh: Int? = null,
+
+    /** By GPS, when there is one: only another reason to say no. Never shown, and never proof that the car is slow. See [GpsSpeed]. */
+    val gpsSpeedKmh: Int? = null,
     val ignitionOn: Boolean? = null,
     val gear: Gear = Gear.UNKNOWN,
     /** 15 and 31 are the panel's LO and HI, one step outside the range that can be set. */

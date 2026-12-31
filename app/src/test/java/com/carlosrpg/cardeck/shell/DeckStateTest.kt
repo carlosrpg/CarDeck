@@ -164,6 +164,9 @@ class DeckStateTest {
         assertThat(isMoving(CarState(gear = Gear.D, speedKmh = 0))).isTrue()
         assertThat(isMoving(CarState(gear = Gear.D, speedKmh = 0, displaySpeedKmh = 0))).isFalse()
         assertThat(isMoving(CarState(gear = Gear.P, speedKmh = 5))).isTrue()
+        // The GPS can only add to it.
+        assertThat(isMoving(CarState(gear = Gear.D, displaySpeedKmh = 0, gpsSpeedKmh = 8))).isTrue()
+        assertThat(isMoving(CarState(gear = Gear.D, gpsSpeedKmh = null))).isTrue()
     }
 
     @Test

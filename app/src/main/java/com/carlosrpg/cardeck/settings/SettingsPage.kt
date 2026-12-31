@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.carlosrpg.cardeck.R
@@ -22,8 +25,10 @@ import com.carlosrpg.cardeck.model.DeckConfig
 import com.carlosrpg.cardeck.model.DriverSide
 import com.carlosrpg.cardeck.model.Skin
 import com.carlosrpg.cardeck.model.ThemeMode
+import com.carlosrpg.cardeck.shell.Commands
 import com.carlosrpg.cardeck.shell.DeckEvent
 import com.carlosrpg.cardeck.shell.DeckService
+import com.carlosrpg.cardeck.shell.Permissions
 import com.carlosrpg.cardeck.shell.lab.LabActivity
 import com.carlosrpg.cardeck.theme.BigButton
 import com.carlosrpg.cardeck.theme.DeckTheme
@@ -35,6 +40,7 @@ import com.carlosrpg.cardeck.theme.ToggleRow
 import com.carlosrpg.cardeck.theme.Words
 import com.carlosrpg.cardeck.theme.isDark
 import com.carlosrpg.cardeck.theme.palette
+import kotlinx.coroutines.delay
 
 /** What can be set for now; the layouts, the rail's buttons and the video apps come with the full settings and the editor. */
 @Composable
@@ -44,6 +50,12 @@ fun SettingsPage(config: DeckConfig, service: DeckService) {
     }
     SheetFrame(stringResource(R.string.rail_settings), Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), spacedBy(Space.gap)) {
+            val lacking = rememberLacking()
+            if (lacking.isNotEmpty()) {
+                Title(R.string.settings_permissions)
+                Words(stringResource(R.string.settings_permissions_how))
+                lacking.forEach { Commands(it) }
+            }
             Title(R.string.settings_theme)
             Segments(listOf(R.string.mode_dark, R.string.mode_light, R.string.mode_auto).map { stringResource(it) }, config.mode.ordinal) {
                 set { copy(mode = ThemeMode.entries[it]) }
@@ -77,6 +89,18 @@ fun SettingsPage(config: DeckConfig, service: DeckService) {
             }
         }
     }
+}
+
+/** Looked at while the page is open: they are given from a computer. */
+@Composable
+private fun rememberLacking(): List<Permissions> {
+    val context = LocalContext.current
+    return produceState(remember { Permissions.lacking(context) }) {
+        while (true) {
+            delay(1_000)
+            value = Permissions.lacking(context)
+        }
+    }.value
 }
 
 @Composable

@@ -111,10 +111,11 @@ internal fun warningAfter(car: CarState): FcwLevel = when (car.collisionWarning)
 
 /**
  * Null when the car is proven to be below 10 km/h: by the speed on its display, or by the gear in P. The other speed item reads 0 on
- * the move, so it can only say no. The display has no reading at a stop, so a car standing in D is refused too, and told to use P.
+ * the move, so it can only say no, and so can the GPS. The display has no reading at a stop, so a car standing in D is refused too, and
+ * told to use P.
  */
 private fun CarState.notSlow(): Reason? = when {
-    speedKmh != null && speedKmh >= AssistIds.AEB_MAX_SPEED_KMH -> Reason.TOO_FAST
+    maxOf(speedKmh ?: 0, gpsSpeedKmh ?: 0) >= AssistIds.AEB_MAX_SPEED_KMH -> Reason.TOO_FAST
     displaySpeedKmh == null && gear != Gear.P -> Reason.NOT_PARKED
     else -> null
 }
