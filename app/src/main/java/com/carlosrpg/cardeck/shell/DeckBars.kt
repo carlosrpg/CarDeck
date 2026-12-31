@@ -238,10 +238,9 @@ fun Dock(service: DeckService, state: DeckState) = OnWallpaper {
         }
         val name = state.centre?.let { appName(it) } ?: state.zoom?.let(state.config::appCard)?.title()
             ?: state.config.currentLayout.title()
-        val chosen = if (state.centre == null) state.config.selected else -1
         val pager = if (wide) Modifier.weight(380f).padding(horizontal = 6.dp) else if (opener) Modifier.width(210.dp) else Modifier
         val layouts = @Composable {
-            Pager(name, state.config.active.size, chosen, pager, { controller.send(DeckEvent.Home) }) {
+            Pager(name, state.stops, state.stop, pager, { controller.send(DeckEvent.Home) }) {
                 controller.send(DeckEvent.Turn(it))
             }
         }

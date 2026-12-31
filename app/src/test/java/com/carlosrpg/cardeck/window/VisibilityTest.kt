@@ -130,6 +130,17 @@ class VisibilityTest {
     }
 
     @Test
+    fun `an app of the deck whose placing was cut short does not hide it, one over the whole screen and any other app do`() {
+        fun late(vararg w: AppWindow) = reason(screen = screen(*w), placed = w.toList().cutShort(setOf("map", "video"), listOf(cell, below), all))
+        assertThat(late(AppWindow("map", cell), AppWindow("video", below))).isNull()
+        assertThat(late(AppWindow(null, below))).isNull()
+        assertThat(late(AppWindow("map", PxRect(812, 192, 1418, 631)))).isNull()
+        assertThat(late(AppWindow("map", all))).isEqualTo(HideReason.OTHER_APP)
+        assertThat(late(AppWindow(null, all))).isEqualTo(HideReason.OTHER_APP)
+        assertThat(late(AppWindow("phone", cell))).isEqualTo(HideReason.OTHER_APP)
+    }
+
+    @Test
     fun `an app being arranged may be anywhere, another may not`() {
         assertThat(reason(screen = screen(AppWindow("video", all)), arranging = mapOf("video" to below))).isNull()
         assertThat(reason(screen = screen(AppWindow(null, all)), arranging = mapOf("video" to below))).isNull()

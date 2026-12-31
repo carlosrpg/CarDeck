@@ -114,7 +114,7 @@ internal fun overApp(
     val corners = if (absent) emptyList() else listOf(bottom, bottom.copy(left = bounds.right - size, right = bounds.right))
     // Above whatever has come over the app since: a new name puts them there.
     val name = app + (if (quiet) " quiet" else "") + (if (absent) " absent" else "")
-    return listOfNotNull(Over("cover $app", bounds.butOneLine()) { Quiet() }.takeIf { quiet }) +
+    return listOfNotNull(Over("cover $app", bounds.butOneLine()) { Quiet { service.controller.send(DeckEvent.AskVideo) } }.takeIf { quiet }) +
         Over("header $name", header) { OnWallpaper { Header(service, state, app, card, hold) } } +
         corners.mapIndexed { i, r -> Over("corner $i $name", r, touchable = false) { Corner(whole) } }
 }
@@ -151,7 +151,7 @@ private fun Corner(card: PxRect) {
 }
 
 @Composable
-private fun Quiet() {
+private fun Quiet(onVideo: () -> Unit) {
     val colors = DeckTheme.window
     Column(
         // Takes every touch: the video's own controls would show it again.
@@ -160,6 +160,7 @@ private fun Quiet() {
     ) {
         Glyph(DeckIcon.MUSIC, size = 88, color = colors.text)
         Words(stringResource(R.string.video_quiet), size = 19, color = colors.text, align = TextAlign.Center)
+        BigButton(stringResource(R.string.video_again), onClick = onVideo)
     }
 }
 

@@ -43,6 +43,15 @@ fun hideReason(
 }
 
 /**
+ * The windows of the deck's own [apps] that it does not know in their places, because it was stopped from waiting for them: a page that
+ * opens, or another layout, while the apps are being placed does that. Only the deck gives them a window that does not fill [usable].
+ * [cells]: the places of the layout, for a window whose owner is not told yet.
+ */
+fun List<AppWindow>.cutShort(apps: Set<String>, cells: Collection<PxRect>, usable: PxRect): Map<String, PxRect> =
+    filter { w -> if (w.packageName == null) cells.any(w.bounds::near) else w.packageName in apps && !w.bounds.holds(usable) }
+        .associate { (it.packageName ?: "") to it.bounds }
+
+/**
  * The screen for [hideReason]. While the deck itself moves apps Android may tell nothing for a moment, and then the last thing seen still
  * counts, for [GRACE_MS]; a deck that hid would cut the move off and start it over. At any other time unknown is unknown at once.
  */

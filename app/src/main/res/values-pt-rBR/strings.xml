@@ -263,6 +263,7 @@
     <string name="enlarge">Ampliar</string>
     <string name="reduce">Voltar ao layout</string>
     <string name="back_to_layout">Voltar ao layout</string>
+    <string name="video_again">Mostrar o vídeo</string>
     <string name="video_quiet">Só áudio com o carro andando</string>
     <string name="apps_title">Apps</string>
     <string name="apps_none">Nenhum app com esse nome.</string>

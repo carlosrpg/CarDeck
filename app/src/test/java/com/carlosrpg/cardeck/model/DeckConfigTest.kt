@@ -14,14 +14,6 @@ class DeckConfigTest {
         save(change(edit(source, Grid.PORTRAIT)!!), slot, name).value
 
     @Test
-    fun `next and previous wrap`() {
-        assertThat(config.currentLayout.id).isEqualTo("duo")
-        assertThat(config.turn(1).currentLayout.id).isEqualTo("navegar")
-        assertThat(config.turn(-1).currentLayout.id).isEqualTo("painel")
-        assertThat(config.turn(1).turn(1).turn(1)).isEqualTo(config)
-    }
-
-    @Test
     fun `assigning a layout that is already active swaps the two`() {
         assertThat(config.assign(0, "cinema").active).containsExactly("cinema", "navegar", "painel").inOrder()
         assertThat(config.assign(0, "painel").active).containsExactly("painel", "navegar", "duo").inOrder()

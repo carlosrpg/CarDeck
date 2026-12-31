@@ -25,6 +25,9 @@ class DeckStateTest {
 
     private fun DeckState.after(vararg events: DeckEvent) = events.fold(this) { s, e -> s.on(e).state }
 
+    /** Without the apps that the dock still offers. */
+    private fun DeckState.still() = copy(loose = emptyList())
+
     private val edited = start.after(DeckEvent.EditLayout(0, "Meu Duo"))
     private val changed = edited.after(DeckEvent.Edit { it.remove(it.draft.cards.keys.last()) })
 
@@ -276,10 +279,10 @@ class DeckStateTest {
     @Test
     fun `Home and the arrows close everything over the layout`() {
         val busy = start.after(DeckEvent.OpenApp(files), DeckEvent.Toggle(Page.APPS), DeckEvent.ToggleSheet(Sheet.Rail))
-        assertThat(busy.after(DeckEvent.Home)).isEqualTo(start)
-        val turned = busy.after(DeckEvent.Turn(1))
-        assertThat(turned).isEqualTo(start.copy(config = start.config.turn(1)))
-        assertThat(turned.after(DeckEvent.Turn(-1))).isEqualTo(start)
+        assertThat(busy.after(DeckEvent.Home).still()).isEqualTo(start)
+        // The app is the last place: before it comes the last layout.
+        assertThat(busy.after(DeckEvent.Turn(-1)).still()).isEqualTo(start.after(DeckEvent.ShowLayout(2)))
+        assertThat(busy.after(DeckEvent.Turn(1))).isEqualTo(start.after(DeckEvent.OpenApp(files)))
         assertThat(start.after(DeckEvent.ShowLayout(2)).config.currentLayout.id).isEqualTo("painel")
     }
 
@@ -297,7 +300,36 @@ class DeckStateTest {
         val open = start.after(DeckEvent.Toggle(Page.APPS), DeckEvent.OpenApp(files))
         assertThat(open.page).isNull()
         assertThat(open.windows).containsExactly(files, Grid.PORTRAIT.whole)
-        assertThat(open.after(DeckEvent.LeaveCentre)).isEqualTo(start)
+        assertThat(open.after(DeckEvent.LeaveCentre).still()).isEqualTo(start)
+    }
+
+    @Test
+    fun `the arrows stop at both ends, after the layouts and the apps that are open outside them`() {
+        fun DeckState.at() = centre ?: config.currentLayout.id
+        assertThat(start.stops).isEqualTo(3)
+        assertThat(start.after(DeckEvent.Turn(-1))).isEqualTo(start)
+        val last = start.after(DeckEvent.Turn(1), DeckEvent.Turn(1))
+        assertThat(last.at()).isEqualTo("painel")
+        assertThat(last.after(DeckEvent.Turn(1))).isEqualTo(last)
+
+        val open = start.after(DeckEvent.OpenApp(files))
+        assertThat(open.stop to open.stops).isEqualTo(3 to 4)
+        assertThat(open.after(DeckEvent.Turn(1))).isEqualTo(open)
+        assertThat(open.after(DeckEvent.Turn(-1)).at()).isEqualTo("painel")
+        assertThat(open.after(DeckEvent.Turn(-1), DeckEvent.Turn(1))).isEqualTo(open.after(DeckEvent.ShowLayout(2), DeckEvent.OpenApp(files)))
+        // It is offered until it ends or is closed.
+        val home = open.after(DeckEvent.Home)
+        assertThat(home.outside).containsExactly(files)
+        assertThat(home.after(DeckEvent.Ended(setOf(files)))).isEqualTo(start)
+        assertThat(home.after(DeckEvent.Closed(setOf(files))).stops).isEqualTo(3)
+        assertThat(open.after(DeckEvent.Ended(setOf(files)))).isEqualTo(open)
+        // One that a layout shows is outside only while it is over the centre.
+        val map = start.after(DeckEvent.OpenApp(waze))
+        assertThat(map.stop to map.stops).isEqualTo(3 to 4)
+        assertThat(map.after(DeckEvent.Home).stops).isEqualTo(3)
+        // Never more than the dock has space for, and always the one on the screen.
+        val many = (1..9).fold(start) { s, i -> s.after(DeckEvent.Installed(s.installed + "app$i"), DeckEvent.OpenApp("app$i")) }
+        assertThat(many.stop to many.stops).isEqualTo(7 to 8)
     }
 
     @Test
@@ -342,6 +374,10 @@ class DeckStateTest {
         val kept = moving.after(DeckEvent.Video(VideoAnswer.KEEP, silent = false))
         assertThat(kept.warning).isFalse()
         assertThat(kept.isQuiet(youtube)).isFalse()
+
+        val again = quiet.after(DeckEvent.AskVideo)
+        assertThat(again.warning).isTrue()
+        assertThat(again.after(DeckEvent.Video(VideoAnswer.KEEP, silent = false)).isQuiet(youtube)).isFalse()
 
         val stopped = quiet.after(DeckEvent.Moving(false))
         assertThat(stopped.isQuiet(youtube)).isFalse()
@@ -459,9 +495,9 @@ class DeckStateTest {
             val s = start.after(over)
             assertWithMessage("$over").that(s).isNotEqualTo(start)
             // The header, then the name and the arrows in the dock.
-            assertWithMessage("$over").that(s.after(DeckEvent.LeaveCentre)).isEqualTo(start)
-            assertWithMessage("$over").that(s.after(DeckEvent.Home)).isEqualTo(start)
-            assertWithMessage("$over").that(s.after(DeckEvent.Turn(1), DeckEvent.Turn(-1))).isEqualTo(start)
+            assertWithMessage("$over").that(s.after(DeckEvent.LeaveCentre).still()).isEqualTo(start)
+            assertWithMessage("$over").that(s.after(DeckEvent.Home).still()).isEqualTo(start)
+            assertWithMessage("$over").that(s.after(DeckEvent.ShowLayout(0)).still()).isEqualTo(start)
         }
         assertThat(edited.after(DeckEvent.EndEdit(save = false))).isEqualTo(start)
     }
