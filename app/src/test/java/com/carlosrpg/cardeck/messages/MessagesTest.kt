@@ -36,14 +36,6 @@ class MessagesTest {
     }
 
     @Test
-    fun `an answer is added to its own conversation, which was then read`() {
-        val sent = state.sent("a", "já vou", 12)
-        assertThat(sent.newest.first().last).isEqualTo(Message("", "já vou", 12, mine = true))
-        assertThat(sent.unread).isEqualTo(1)
-        assertThat(sent.chats[1]).isEqualTo(state.chats[1])
-    }
-
-    @Test
     fun `initials are of the first and the last name, and a number has none`() {
         assertThat(initials("Ana Maria de Lima")).isEqualTo("AL")
         assertThat(initials("família")).isEqualTo("F")

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lido em voz alta. -->
+    <string name="talk_says">%1$s diz: %2$s</string>
+    <string name="talk_says_in">%1$s, em %2$s, diz: %3$s</string>
+    <string name="talk_voice_message">uma mensagem de voz</string>
+
+    <string name="talk_heard_nothing">Não ouvi nada</string>
+    <string name="talk_ear_failed">Não consegui ouvir. O carro está com internet?</string>
+    <string name="talk_no_ear">Para falar é preciso o QuickSettings com a permissão do microfone, ou um reconhecedor de voz e a permissão do microfone do CarDeck</string>
+    <string name="talk_in_call">Não durante uma ligação</string>
+    <string name="talk_no_voice">Não há uma voz para ler em voz alta</string>
+    <string name="talk_unsure">Pode ter sido enviada. Veja a conversa antes de enviar de novo.</string>
+    <string name="talk_not_sent">Não foi enviada: a conversa não está mais aqui</string>
+    <string name="talk_no_access">As mensagens precisam do acesso às notificações</string>
+
+    <string name="talk_example">“Abrir o Waze”</string>
+    <string name="talk_help">Posso abrir um app, uma página ou um layout. Diga “abrir o Waze”, “mensagens” ou “próximo layout”.</string>
+    <string name="talk_opening">Abrindo %1$s</string>
+    <string name="talk_done">Pronto</string>
+
+    <string name="talk_need_microphone">Microfone</string>
+    <string name="talk_gives_microphone">Falar com o deck sem o QuickSettings.</string>
+</resources>

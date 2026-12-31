@@ -33,6 +33,10 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
 
+    <!-- Dictation and the Voice button where QuickSettings is not there to listen. Granted over adb. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
     <application
         android:name=".shell.DeckApp"
         android:allowBackup="false"
@@ -64,7 +68,8 @@
 
         <service
             android:name=".shell.DeckService"
-            android:exported="false" />
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
 
         <service
             android:name=".window.DeckAccessibilityService"

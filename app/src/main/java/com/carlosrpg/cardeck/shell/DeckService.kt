@@ -237,6 +237,14 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             _state.map { it.wanted && it.hidden == null }.distinctUntilChanged().collectLatest { if (it) deck.gps.listen() }
         }
         lifecycleScope.launch {
+            // Hidden for the camera or whatever else: nothing is read aloud and nobody is listened to.
+            _state.map { it.wanted && it.hidden == null }.distinctUntilChanged().collect {
+                if (it) return@collect
+                deck.messages.quiet()
+                deck.voice.stop()
+            }
+        }
+        lifecycleScope.launch {
             _state.map { it.wanted && it.hidden == null }.distinctUntilChanged().collectLatest { if (it) deck.updater.watch() }
         }
         lifecycleScope.launch {
@@ -777,6 +785,9 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         const val ACTION_RETURN = "return"
         /** Up and listening, for the diagnostics; after a kill as [ACTION_RETURN]. */
         const val ACTION_IDLE = "idle"
+
+        /** Nothing but the start itself: Android 11 gives a service the microphone only when it was started with a window showing. */
+        const val ACTION_MICROPHONE = "microphone"
 
         /** Null while the service is not up. */
         val running = MutableStateFlow<DeckService?>(null)

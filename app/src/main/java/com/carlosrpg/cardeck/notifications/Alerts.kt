@@ -30,19 +30,26 @@ data class AlertsState(val ready: Boolean = false, val all: List<Alert> = emptyL
     fun looked() = copy(seen = maxOf(seen, all.maxOfOrNull { it.time } ?: 0))
 }
 
-/**
- * What the interface reads and asks of the notifications. **There is no real feed yet**: without one there is nothing on the list, so
- * nothing to ask either. The one to come fills [state] from the listener, and [dismiss] and [press] go to Android.
- */
-class Alerts(first: AlertsState = AlertsState()) {
+/** What the interface reads and asks of the notifications. Without a [source] it is the simulation. Main thread only. */
+class Alerts(first: AlertsState = AlertsState(), private val source: AlertsSource? = null) {
     private val _state = MutableStateFlow(first)
     val state: StateFlow<AlertsState> = _state.asStateFlow()
 
-    /** Only those the driver has seen on the list: one that arrives meanwhile stays. */
-    fun dismiss(keys: Set<String>) = _state.update { it.without(keys) }
+    /** All that there are now. */
+    fun show(all: List<Alert>) = _state.update { it.copy(ready = true, all = all) }
 
-    @Suppress("UNUSED_PARAMETER")
-    fun press(alert: Alert, action: AlertAction) = dismiss(setOf(alert.key))
+    /** Only those the driver has seen on the list: one that arrives meanwhile stays. */
+    fun dismiss(keys: Set<String>) {
+        val seen = _state.value.all.filter { it.key in keys }
+        _state.update { it.without(keys) }
+        source?.dismiss(seen)
+    }
+
+    /** The real one stays until its app takes it away. */
+    fun press(alert: Alert, action: AlertAction) = source?.press(alert, action) ?: dismiss(setOf(alert.key))
+
+    /** After its app was asked to open. */
+    fun open(alert: Alert) = source?.open(alert) ?: Unit
 
     fun look() = _state.update(AlertsState::looked)
 }

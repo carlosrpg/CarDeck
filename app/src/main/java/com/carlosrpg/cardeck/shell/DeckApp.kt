@@ -26,10 +26,11 @@ import com.carlosrpg.cardeck.cluster.ClusterFeeds
 import com.carlosrpg.cardeck.cluster.SimulatedCluster
 import com.carlosrpg.cardeck.media.MediaRepository
 import com.carlosrpg.cardeck.messages.Messages
+import com.carlosrpg.cardeck.messages.PhoneMessenger
 import com.carlosrpg.cardeck.model.ConfigStore
 import com.carlosrpg.cardeck.nav.NavFeed
 import com.carlosrpg.cardeck.notifications.Alerts
-import com.carlosrpg.cardeck.notifications.AlertsState
+import com.carlosrpg.cardeck.notifications.AlertsFeed
 import com.carlosrpg.cardeck.shell.lab.DICTATED
 import com.carlosrpg.cardeck.shell.lab.Lab
 import com.carlosrpg.cardeck.shell.lab.sampleAlerts
@@ -43,10 +44,14 @@ import com.carlosrpg.cardeck.trip.TripStore
 import com.carlosrpg.cardeck.trip.Trips
 import com.carlosrpg.cardeck.trip.readTrip
 import com.carlosrpg.cardeck.update.Updater
+import com.carlosrpg.cardeck.voice.CarEar
+import com.carlosrpg.cardeck.voice.Speaker
 import com.carlosrpg.cardeck.voice.Voice
+import com.carlosrpg.cardeck.voice.obey
 import com.carlosrpg.cardeck.weather.WeatherRepository
 import com.carlosrpg.cardeck.window.CarSignals
 import com.carlosrpg.cardeck.window.DeckAccessibilityService
+import com.carlosrpg.cardeck.window.HideReason
 import com.carlosrpg.cardeck.window.RvcSignal
 import com.desaysv.ivi.vdb.event.id.rvc.VDEventRvc
 import java.io.File
@@ -56,11 +61,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the whole process shares, wired by hand. */
 class DeckApp : Application() {
@@ -86,10 +94,21 @@ class DeckApp : Application() {
     }
     val trips by lazy { if (mock != null) Trips(sampleTrips()) else Trips(recorder = recorder) }
 
-    // Only their interface exists: outside the simulation they are empty, and say that this version cannot do it yet.
-    val alerts by lazy { Alerts(if (mock != null) sampleAlerts() else AlertsState()) }
-    val messages by lazy { if (mock != null) Messages(scope, sampleMessages(), DICTATED) else Messages(scope) }
-    val voice by lazy { Voice(scope, mock?.let { sampleVoice }) }
+    /** Null in the simulation, which has its own. */
+    val alertsFeed by lazy {
+        if (mock != null) null else AlertsFeed(this, scope, { alerts.show(it) }, { messages.show(it) }, ::isPlaced)
+    }
+    val alerts: Alerts by lazy { alertsFeed?.let { Alerts(source = it) } ?: Alerts(sampleAlerts()) }
+    val ear by lazy { CarEar(this, scope) { DeckService.start(this, DeckService.ACTION_MICROPHONE) } }
+    val messages: Messages by lazy {
+        alertsFeed?.let { Messages(scope, messenger = PhoneMessenger(this, it, ear, Speaker(this), ::say)) }
+            ?: Messages(scope, sampleMessages(), DICTATED)
+    }
+    val voice by lazy {
+        if (mock != null) Voice(scope, sampleVoice) else {
+            Voice(scope, ear = ear, hush = { messages.silence() }, tell = { say(getString(it)) }, obey = { obey(it) })
+        }
+    }
 
     /** Given over adb, with no callback to the app. */
     val notificationAccess: StateFlow<Boolean> by lazy {
@@ -118,6 +137,7 @@ class DeckApp : Application() {
             ClusterFeeds(controller.state.map { it?.config }.stateIn(scope, SharingStarted.Eagerly, null), car, media.state, weather.state),
         ).apply { start() }
         apps.start { controller.send(DeckEvent.Installed(it)) }
+        alertsFeed?.let { scope.launch { it.watch() } }
         scope.launch { DeckAccessibilityService.running.collect { if (it != null) DeckService.startAgain(this@DeckApp) } }
         scope.launch {
             // Time for the system to bind the service itself: forcing it would cut off one that is just connecting.
@@ -126,6 +146,24 @@ class DeckApp : Application() {
         }
         // For as long as the process runs, which the accessibility service keeps alive also with the deck closed.
         if (mock == null) recorder.start()
+    }
+
+    /** Not while the deck is hidden: that an answer may have gone out must be seen before it is sent again. */
+    private fun say(text: String) {
+        scope.launch {
+            DeckService.state.first { it.wanted && it.hidden == null }
+            DeckService.running.value?.say(text)
+        }
+    }
+
+    /** Waits for the window of [app], which was just asked to open: in its place, or over the whole screen, which hides the deck. */
+    private suspend fun isPlaced(app: String): Boolean {
+        val service = DeckService.running.value ?: return false
+        return withTimeoutOrNull(PLACED_MS) {
+            combine(service.arranged, DeckService.state) { all, state ->
+                all?.any { it.app == app && it.bounds != null } == true || state.hidden in OVER_WHOLE_SCREEN
+            }.first { it }
+        } != null
     }
 
     /** Null when the vendor's client cannot start here. */
@@ -156,6 +194,8 @@ class DeckApp : Application() {
         const val TAG = "DeckApp"
         const val BIND_GRACE_MS = 4_000L
         const val ACCESS_MS = 3_000L
+        const val PLACED_MS = 8_000L
+        val OVER_WHOLE_SCREEN = setOf(HideReason.OTHER_APP, HideReason.PROJECTION)
     }
 }
 

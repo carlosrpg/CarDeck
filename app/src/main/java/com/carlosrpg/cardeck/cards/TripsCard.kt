@@ -42,7 +42,7 @@ import java.time.ZoneId
 import java.time.temporal.WeekFields
 import java.util.Locale
 
-/** The trip under way, or the last one; before any is recorded, what the car itself counts. A tap opens the page. */
+/** The trip under way, or the last one; until the list has been read, what the car itself counts. A tap opens the page. */
 @Composable
 internal fun TripsCard(actions: CardActions) {
     val state by actions.trips.state.collectAsStateWithLifecycle()

@@ -102,7 +102,10 @@ private fun Line(actions: CardActions, state: MessagesState, chat: Chat) = Row(
             Words(chat.preview(actions), color = DeckTheme.colors.muted, maxLines = 1)
         }
         Column(verticalArrangement = spacedBy(4.dp), horizontalAlignment = Alignment.End) {
-            Words(whenText(chat.last.time), size = 16, color = DeckTheme.colors.muted, maxLines = 1)
+            Words(
+                listOf(chat.app, whenText(chat.last.time)).filter { it.isNotEmpty() }.joinToString(" · "), Modifier.widthIn(max = 260.dp),
+                size = 16, color = DeckTheme.colors.muted, maxLines = 1,
+            )
             Unread(chat.unread)
         }
     }
@@ -113,7 +116,7 @@ private fun Line(actions: CardActions, state: MessagesState, chat: Chat) = Row(
 private fun Conversation(actions: CardActions, state: MessagesState, chat: Chat) {
     // What was being answered here is not what is answered in the next one.
     DisposableEffect(chat.id) { onDispose { if (actions.messages.state.value.answer != null) actions.messages.quiet() } }
-    SheetFrame(chat.name, Modifier.fillMaxSize(), action = {
+    SheetFrame(listOf(chat.name, chat.app).filter { it.isNotEmpty() }.joinToString(" · "), Modifier.fillMaxSize(), action = {
         IconButton(DeckIcon.BACK, stringResource(R.string.messages_back)) { actions.showMessages() }
     }) {
         if (actions.showsMessages()) Bubbles(chat) else Hidden(chat)

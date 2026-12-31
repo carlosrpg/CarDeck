@@ -38,7 +38,10 @@ enum class Permissions(@param:StringRes val title: Int, @param:StringRes val giv
     LOCATION(
         R.string.need_location, R.string.gives_location, grant("ACCESS_COARSE_LOCATION"), grant("ACCESS_FINE_LOCATION"),
         grant("ACCESS_BACKGROUND_LOCATION"),
-    );
+    ),
+
+    /** Asked for only where QuickSettings does not listen for the deck. */
+    MICROPHONE(R.string.talk_need_microphone, R.string.talk_gives_microphone, grant("RECORD_AUDIO"));
 
     /** For the Android [user] that the car runs the apps as: without its number the shell would give some of them to another. */
     fun commands(user: Int = Process.myUid() / UIDS_PER_USER) = asks.map { "adb shell ${it.replace("USER", "$user")}" }
@@ -52,6 +55,8 @@ enum class Permissions(@param:StringRes val title: Int, @param:StringRes val giv
                 TASKS -> !Tasks.readable(context)
                 NOTIFICATIONS -> !hearsNotifications(context)
                 LOCATION -> LOCATIONS.any { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+                MICROPHONE -> !context.deck.ear.canListen() &&
+                    context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
             }
         }
 

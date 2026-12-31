@@ -349,13 +349,13 @@
     <string name="search_clear">Limpar a busca</string>
     <string name="alerts_open">Ver os avisos</string>
     <string name="alerts_none">Nenhum aviso</string>
-    <string name="alerts_not_ready">Os avisos ainda não estão disponíveis nesta versão</string>
+    <string name="alerts_not_ready">Esperando a lista de avisos</string>
     <string name="alerts_no_access">Os avisos precisam de uma permissão</string>
     <string name="alerts_clear">Limpar tudo</string>
     <string name="alerts_dismiss">Dispensar: %1$s</string>
     <string name="message_new">Nova mensagem</string>
     <string name="messages_none">Nenhuma mensagem</string>
-    <string name="messages_not_ready">As mensagens ainda não estão disponíveis nesta versão</string>
+    <string name="messages_not_ready">Esperando as mensagens</string>
     <string name="messages_in_motion">Mostrar o texto das mensagens com o carro em movimento</string>
     <string name="messages_back">Todas as conversas</string>
     <string name="message_you">Você</string>
@@ -421,10 +421,8 @@
     <string name="cluster_right_top">Direita, no alto</string>
     <string name="cluster_right_middle">Direita, no meio</string>
     <string name="cluster_right_bottom">Direita, embaixo</string>
-    <string name="voice_not_ready">A voz ainda não está disponível nesta versão</string>
     <string name="voice_idle">Toque e fale</string>
     <string name="voice_listening">Ouvindo…</string>
-    <string name="voice_example">“Qual é a minha autonomia?”</string>
     <string name="voice_working">Um momento…</string>
     <string name="voice_failed">Não entendi</string>
     <string name="voice_again">Perguntar de novo</string>

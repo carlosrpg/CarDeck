@@ -47,8 +47,9 @@ either missing the deck does not float: `BackdropActivity` shows what is missing
 | `appops set --user 10 com.carlosrpg.cardeck SYSTEM_ALERT_WINDOW allow` | The panes, and starting apps from the background |
 | `pm grant --user 10 com.carlosrpg.cardeck android.permission.WRITE_SECURE_SETTINGS` | The app switches its own accessibility service on, and again after a force-stop; the other services stay in the list |
 | `pm grant --user 10 com.carlosrpg.cardeck android.permission.DUMP` and `... PACKAGE_USAGE_STATS` | Recommended: moving an app that is already open ("App windows"). Without them the deck floats, but such an app may be refused its card. `DUMP` is also for seeing what is on the cluster: without it nothing is put there |
-| `cmd notification allow_listener com.carlosrpg.cardeck/.notifications.DeckNotificationListener 10` | The media of the apps and the next turn. Without it: only the car's own media, and no route |
+| `cmd notification allow_listener com.carlosrpg.cardeck/.notifications.DeckNotificationListener 10` | The media of the apps, the next turn, the notifications and the messages. Without it: only the car's own media |
 | `pm grant --user 10 com.carlosrpg.cardeck android.permission.ACCESS_COARSE_LOCATION`, the same with `ACCESS_FINE_LOCATION` and `ACCESS_BACKGROUND_LOCATION` | The weather, and the GPS speed as one more reason to refuse. Without them: neither |
+| `pm grant --user 10 com.carlosrpg.cardeck android.permission.RECORD_AUDIO` | Dictation and the Voice button without QuickSettings, through the system's speech recogniser |
 
 The car runs apps as user 10; the app writes the number of the user it runs as. What is missing is listed on the page of the backdrop (while
 the deck cannot float), in the diagnostics, in the first run and in the settings, tab Permissões, where a card's "How to allow" leads. Only the first two keep
@@ -360,9 +361,9 @@ the room it gets and not by its name for a size; the gallery of the diagnostics 
   the user's map apps. Lanes and a button to stop the route, which QuickSettings has, are left out.
 - Weather: the pictures of the sky are drawn once and rendered in six ways (`WeatherArt`). The clock card shows the weather under the time.
 - Notifications: the whole card is one button, to the page. Messages: a tap on a conversation opens it, and the button at the driver's end
-  reads it aloud. Trips: the trip under way or the last one; with nothing recorded, what the car itself counts.
-- **Their feeds do not exist yet**, only the models and the states the interface reads (`Alerts`, `Messages`, `Voice`): `ready`
-  false says "not available in this version yet". The simulation of the emulator build and the gallery fills them (`SampleFeeds.kt`).
+  reads it aloud. Trips: the trip under way or the last one, or that there is none yet.
+- Alerts, messages, trips and voice are invented in the emulator build and the gallery (`SampleFeeds.kt`). In the car `ready` false says that
+  Android's list, or the file of the trips, has not been read yet.
 
 ### Feeds
 
@@ -392,6 +393,20 @@ the room it gets and not by its name for a size; the gallery of the diagnostics 
   (settings, tab Carro; always in reais). The trip under way is on the disk every 30 s, so a kill goes on with the same trip; the last 2000
   trips are in `trips.json`, a file that cannot be read is kept as `.bad`. Trips have no place names: finding them
   would send exact positions to a service.
+- **Notifications and messages** (`AlertsFeed`): Android's own list, less what is not news (running services, the route, the player, downloads
+  under way, what its app marked as minimal, a group's summary beside its members). Every 30 s the list is compared with Android's and a link
+  that is down is asked for again. A conversation exists only while its notification does: WhatsApp Automotive takes it back when its owner's
+  phone leaves the car, so nothing is kept, written down or logged. Reading aloud marks as read only here; the app is told by "mark as read".
+- **Answers**: a conversation is its notification and who is in it, so an answer is dropped when an app shows another person under the same
+  notification. To WhatsApp Automotive directly, which says whether it went out, but only when the conversation's account is the only one
+  open; in any doubt, and to any other app, through the answer button of its notification, which belongs to one account and only says that
+  the app has it. When it cannot be known whether it went out the driver is told, and no "try again" is offered.
+- **The owner's other apps** (`OwnApp`): asked only when signed with the same key, over a link that does not end the deck when they die.
+- **Voice** (`Ear`, `Speaker`): listens through QuickSettings (it knows how to hear on this car), else through the system's recogniser.
+  QuickSettings may send the sound to Google with the key set in it, the recogniser to its maker. Reads with the car's own voice, else
+  Android's. When the deck hides, and in a call, reading and the recogniser stop at once. **A dictation by QuickSettings cannot be stopped
+  yet**: it keeps its microphone until the sentence ends, and may still send it to Google; the deck drops what comes back. The Voice button
+  opens an app, a page or a layout, in Portuguese or English; never a control of the car.
 - The simulated media, route and weather are made only where `DeckApp.mock` is, or inside the gallery, which has actions of its own.
 
 QuickSettings (`../QuickSettings`, same owner, read-only for this project) is the reference implementation for car, media,

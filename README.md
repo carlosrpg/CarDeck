@@ -27,6 +27,7 @@ carries data, not one that only charges. Then one of:
 | Move open apps (recommended) | An app that is already open goes to its card; the list of open apps | `adb shell pm grant --user 10 com.carlosrpg.cardeck android.permission.DUMP`<br>`adb shell pm grant --user 10 com.carlosrpg.cardeck android.permission.PACKAGE_USAGE_STATS` |
 | Notification access | Music of the apps, next turn, notifications | `adb shell cmd notification allow_listener com.carlosrpg.cardeck/.notifications.DeckNotificationListener 10` |
 | Location | Weather, GPS speed as a second check | `adb shell pm grant --user 10 com.carlosrpg.cardeck android.permission.ACCESS_COARSE_LOCATION`<br>`adb shell pm grant --user 10 com.carlosrpg.cardeck android.permission.ACCESS_FINE_LOCATION`<br>`adb shell pm grant --user 10 com.carlosrpg.cardeck android.permission.ACCESS_BACKGROUND_LOCATION` |
+| Microphone | Speaking to the deck without QuickSettings | `adb shell pm grant --user 10 com.carlosrpg.cardeck android.permission.RECORD_AUDIO` |
 
 The car runs its apps as user 10. The app's settings show what is missing, with the right number. The permissions stay after a restart
 and an update. Updating, going back to the car's launcher, removing and troubleshooting are on the site.

@@ -66,7 +66,11 @@ private fun One(alert: Alert, actions: CardActions) {
     val apps by actions.apps.collectAsStateWithLifecycle()
     // The system's own, for example, has nothing to open.
     val opens = apps.any { it.packageName == alert.app }
-    val press = if (opens) Modifier.press(shape, DeckTheme.colors.button) { actions.openApp(alert.app) } else {
+    val open = {
+        actions.openApp(alert.app)
+        actions.alerts.open(alert)
+    }
+    val press = if (opens) Modifier.press(shape, DeckTheme.colors.button, onClick = open) else {
         Modifier.background(DeckTheme.colors.button, shape)
     }
     Row(press.fillMaxWidth().padding(start = 18.dp, top = 8.dp, end = 8.dp, bottom = 8.dp), spacedBy(Space.gap)) {

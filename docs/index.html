@@ -79,7 +79,7 @@
         <article><h3>Driver assist</h3><p>With the car's own rules, and a second tap before a safety function goes off.</p></article>
         <article><h3>Media and next turn</h3><p>From the apps and from the car's own sources.</p></article>
         <article><h3>Weather and clock</h3><p>The forecast for where the car is.</p></article>
-        <article class="wide coming"><h3>On the way</h3><p>Messages, notifications, voice, trips and the instrument cluster have their pages, but are not finished.</p></article>
+        <article class="wide coming"><h3>New, not yet tried on a car</h3><p>Messages read aloud and answered, notifications, opening apps by voice, the log of your trips with what they cost, and Waze, Google Maps or your own values on the instrument cluster.</p></article>
       </div>
       <div class="trio">
         <figure><img class="screen" src="img/edit.webp" width="540" height="720" loading="lazy" alt="The layout editor, with cards outlined and corners to pull"><figcaption>Edit a layout with a finger</figcaption></figure>
@@ -193,6 +193,13 @@
             <pre><code>adb shell pm grant --user 10 com.carlosrpg.cardeck android.permission.ACCESS_COARSE_LOCATION</code></pre>
             <pre><code>adb shell pm grant --user 10 com.carlosrpg.cardeck android.permission.ACCESS_FINE_LOCATION</code></pre>
             <pre><code>adb shell pm grant --user 10 com.carlosrpg.cardeck android.permission.ACCESS_BACKGROUND_LOCATION</code></pre>
+            </details>
+          </div></li>
+          <li class="grant"><div>
+            <h4>Microphone <span class="tag">Optional</span></h4>
+            <details><summary>Details and command</summary>
+            <p>Dictated answers and the Voice button, where QuickSettings is not there to listen. The speech recogniser of the system may send the sound to its maker.</p>
+            <pre><code>adb shell pm grant --user 10 com.carlosrpg.cardeck android.permission.RECORD_AUDIO</code></pre>
             </details>
           </div></li>
         </ul>

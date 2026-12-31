@@ -86,6 +86,7 @@ $Strings = @{
         ChkTasks          = 'Move open apps'
         ChkNotif          = 'Notification access'
         ChkLocation       = 'Location (weather, GPS speed)'
+        ChkMicrophone     = 'Microphone (speaking to the deck without QuickSettings)'
         FinalFailed       = 'NOT DONE: some steps FAILED. Fix them and run this again; the manual commands are on https://carlosrpg.github.io/CarDeck/'
         FinalPending      = 'ALMOST DONE. Still to do on the car: {0}.'
         FinalDone         = 'ALL DONE. CarDeck is set up.'
@@ -150,6 +151,7 @@ $Strings = @{
         ChkTasks          = 'Mover apps abertos'
         ChkNotif          = 'Acesso às notificações'
         ChkLocation       = 'Localização (tempo, velocidade do GPS)'
+        ChkMicrophone     = 'Microfone (falar com o deck sem o QuickSettings)'
         FinalFailed       = 'NÃO CONCLUÍDO: algumas etapas FALHARAM. Corrija e rode isto de novo; os comandos manuais estão em https://carlosrpg.github.io/CarDeck/pt/'
         FinalPending      = 'QUASE LÁ. Ainda falta fazer na central: {0}.'
         FinalDone         = 'TUDO PRONTO. O CarDeck está configurado.'
@@ -457,7 +459,8 @@ $grants = @(
     @{ Id = 'ChkLocation'; Commands = @(
         'pm grant --user USER com.carlosrpg.cardeck android.permission.ACCESS_COARSE_LOCATION',
         'pm grant --user USER com.carlosrpg.cardeck android.permission.ACCESS_FINE_LOCATION',
-        'pm grant --user USER com.carlosrpg.cardeck android.permission.ACCESS_BACKGROUND_LOCATION') }
+        'pm grant --user USER com.carlosrpg.cardeck android.permission.ACCESS_BACKGROUND_LOCATION') },
+    @{ Id = 'ChkMicrophone'; Commands = @('pm grant --user USER com.carlosrpg.cardeck android.permission.RECORD_AUDIO') }
 )
 
 # Some permissions are the same for all users of the car, others are listed under each of them.

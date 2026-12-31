@@ -47,10 +47,10 @@ internal fun VoiceSheet(state: VoiceState, modifier: Modifier, onListen: () -> U
             Orb(state)
             Column(Modifier.weight(1f), spacedBy(8.dp)) {
                 val (small, large) = when (state) {
-                    VoiceState.Unavailable -> null to stringResource(R.string.voice_not_ready)
+                    VoiceState.Unavailable -> null to stringResource(R.string.talk_no_ear)
                     VoiceState.Idle -> null to stringResource(R.string.voice_idle)
                     is VoiceState.Listening -> stringResource(R.string.voice_listening) to
-                        state.heard.ifEmpty { stringResource(R.string.voice_example) }
+                        state.heard.ifEmpty { stringResource(R.string.talk_example) }
                     is VoiceState.Working -> stringResource(R.string.voice_working) to state.heard
                     is VoiceState.Answer -> state.heard to state.text
                     VoiceState.Failed -> null to stringResource(R.string.voice_failed)

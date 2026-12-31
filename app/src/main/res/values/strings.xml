@@ -354,13 +354,13 @@
     <string name="search_clear">Clear the search</string>
     <string name="alerts_open">See the notifications</string>
     <string name="alerts_none">No notifications</string>
-    <string name="alerts_not_ready">Notifications are not available in this version yet</string>
+    <string name="alerts_not_ready">Waiting for the list of notifications</string>
     <string name="alerts_no_access">Notifications need a permission</string>
     <string name="alerts_clear">Clear all</string>
     <string name="alerts_dismiss">Dismiss: %1$s</string>
     <string name="message_new">New message</string>
     <string name="messages_none">No messages</string>
-    <string name="messages_not_ready">Messages are not available in this version yet</string>
+    <string name="messages_not_ready">Waiting for the messages</string>
     <string name="messages_in_motion">Show message text while the car moves</string>
     <string name="messages_back">All conversations</string>
     <string name="message_you">You</string>
@@ -426,10 +426,8 @@
     <string name="cluster_right_top">Right, top</string>
     <string name="cluster_right_middle">Right, middle</string>
     <string name="cluster_right_bottom">Right, bottom</string>
-    <string name="voice_not_ready">Voice is not available in this version yet</string>
     <string name="voice_idle">Tap and speak</string>
     <string name="voice_listening">Listening…</string>
-    <string name="voice_example">“What is my range?”</string>
     <string name="voice_working">One moment…</string>
     <string name="voice_failed">I did not understand</string>
     <string name="voice_again">Ask again</string>
