@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -75,13 +76,13 @@ private val NAMES = listOf(
 
 /** The pages as large as on the car's screen, held so or turned, with what they do; below, the states that a tap does not reach. */
 @Composable
-internal fun PageSamples(grid: Grid) {
+internal fun PageSamples(grid: Grid, start: Start) {
     val scope = rememberCoroutineScope()
     val installed = LocalContext.current.deck.apps.installed
-    var page by rememberSaveable { mutableIntStateOf(0) }
-    var content by rememberSaveable { mutableIntStateOf(0) }
-    var moving by rememberSaveable { mutableStateOf(false) }
-    var right by rememberSaveable { mutableStateOf(false) }
+    var page by rememberSaveable { mutableIntStateOf(start.page) }
+    var content by rememberSaveable { mutableIntStateOf(start.content) }
+    var moving by rememberSaveable { mutableStateOf(start.moving) }
+    var right by rememberSaveable { mutableStateOf(start.right) }
     val size = if (grid == Grid.PORTRAIT) Modifier.size(769.dp, 1022.dp) else Modifier.size(1069.dp, 722.dp)
     val side = if (right) DriverSide.RIGHT else DriverSide.LEFT
 
@@ -106,7 +107,10 @@ internal fun PageSamples(grid: Grid) {
         }
     }
 
-    LazyColumn(contentPadding = PaddingValues(bottom = 14.dp), verticalArrangement = spacedBy(Space.gap)) {
+    LazyColumn(
+        state = rememberLazyListState(start.item), contentPadding = PaddingValues(bottom = 14.dp),
+        verticalArrangement = spacedBy(Space.gap),
+    ) {
         items(NAMES.chunked(4).withIndex().toList()) { (row, four) ->
             val names = NAMES.map { stringResource(it) }
             Segments(four.map { stringResource(it) }, page - row * 4, alike = names) { page = row * 4 + it }

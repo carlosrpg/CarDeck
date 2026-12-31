@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -162,7 +163,7 @@ private val sampleRoute = Route(
 /** What each card says when things are not as they should be, or do not fit. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun CardStates() {
+internal fun CardStates(start: Start) {
     val scope = rememberCoroutineScope()
     val car = remember { CarRepository(MockCar(), scope, { Gear.P }) }
     val installed = LocalContext.current.deck.apps.installed
@@ -197,7 +198,10 @@ internal fun CardStates() {
         Feeds(trips = Trips(sampleTrips().copy(current = null))), Feeds(trips = Trips(TripsState(ready = true))), Feeds(trips = Trips()),
     )
     val weather = WeatherProblem.entries.map { Feeds(weather = WeatherState(problem = it)) } + Feeds(weather = WeatherState())
-    LazyColumn(contentPadding = PaddingValues(bottom = 14.dp), verticalArrangement = spacedBy(Space.gap)) {
+    LazyColumn(
+        state = rememberLazyListState(start.item), contentPadding = PaddingValues(bottom = 14.dp),
+        verticalArrangement = spacedBy(Space.gap),
+    ) {
         item {
             DeckCard {
                 FlowRow(horizontalArrangement = spacedBy(14.dp), verticalArrangement = spacedBy(Space.gap)) {

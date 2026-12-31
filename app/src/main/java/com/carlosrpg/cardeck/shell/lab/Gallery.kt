@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -104,25 +105,7 @@ internal fun Gallery(onClose: () -> Unit) {
                 val names = partNames.map { stringResource(it) }
                 names.chunked(3).forEachIndexed { row, three -> Segments(three, part - row * 3, alike = names) { part = row * 3 + it } }
             }
-            when (part) {
-                0 -> LazyColumn(contentPadding = PaddingValues(bottom = 14.dp), verticalArrangement = spacedBy(Space.gap)) {
-                    item { Examples() }
-                    item { Bar() }
-                    item { Controls() }
-                    item { Rail() }
-                    item { States() }
-                    item { Lists() }
-                    item { Heading(stringResource(R.string.gallery_icons)) }
-                    items(DeckIcon.entries.chunked(12)) { line ->
-                        DeckCard(Modifier.fillMaxWidth()) {
-                            Row { line.forEach { Box(Modifier.weight(1f), Alignment.Center) { Glyph(it, label = it.name, size = 34) } } }
-                        }
-                    }
-                }
-                3 -> CardStates()
-                4, 5 -> PageSamples(if (part == 4) Grid.PORTRAIT else Grid.LANDSCAPE)
-                else -> CardSizes(if (part == 1) Grid.PORTRAIT else Grid.LANDSCAPE)
-            }
+            GalleryPart(part)
         }
         when (over) {
             R.string.gallery_sheet -> Box(Modifier.fillMaxSize().padding(14.dp), Alignment.BottomCenter) {
@@ -130,6 +113,37 @@ internal fun Gallery(onClose: () -> Unit) {
             }
             R.string.gallery_dialog -> Warning { over = null }
         }
+    }
+}
+
+/** Where a part of the gallery starts: [item] is the first one of its list to be seen. For pictures by adb. */
+internal class Start(
+    val page: Int = 0, val content: Int = 0, val moving: Boolean = false, val right: Boolean = false, val item: Int = 0,
+)
+
+@Composable
+internal fun GalleryPart(part: Int, start: Start = Start()) {
+    when (part) {
+        0 -> LazyColumn(
+            state = rememberLazyListState(start.item), contentPadding = PaddingValues(bottom = 14.dp),
+            verticalArrangement = spacedBy(Space.gap),
+        ) {
+            item { Examples() }
+            item { Bar() }
+            item { Controls() }
+            item { Rail() }
+            item { States() }
+            item { Lists() }
+            item { Heading(stringResource(R.string.gallery_icons)) }
+            items(DeckIcon.entries.chunked(12)) { line ->
+                DeckCard(Modifier.fillMaxWidth()) {
+                    Row { line.forEach { Box(Modifier.weight(1f), Alignment.Center) { Glyph(it, label = it.name, size = 34) } } }
+                }
+            }
+        }
+        3 -> CardStates(start)
+        4, 5 -> PageSamples(if (part == 4) Grid.PORTRAIT else Grid.LANDSCAPE, start)
+        else -> CardSizes(if (part == 1) Grid.PORTRAIT else Grid.LANDSCAPE, start)
     }
 }
 
@@ -145,19 +159,22 @@ private val partNames = listOf(
 /** As large as they are beside the rail and the bar on the car's screen, held so or turned. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CardSizes(grid: Grid) {
+private fun CardSizes(grid: Grid, start: Start) {
     val scope = rememberCoroutineScope()
     val mock = remember { MockCar() }
     val installed = LocalContext.current.deck.apps.installed
     var silent by rememberSaveable { mutableStateOf(false) }
-    var driver by rememberSaveable { mutableStateOf(DriverSide.LEFT) }
+    var driver by rememberSaveable { mutableStateOf(if (start.right) DriverSide.RIGHT else DriverSide.LEFT) }
     var said by remember { mutableStateOf<Verdict?>(null) }
     val feeds = remember { Feeds() }
     val actions = remember {
         SampleActions(CarRepository(mock, scope, { Gear.P }), installed, feeds, scope, { driver }) { scope.launch { said = it() } }
     }
     val area = if (grid == Grid.PORTRAIT) PxRect(0, 0, 769, 1022) else PxRect(0, 0, 1069, 722)
-    LazyColumn(contentPadding = PaddingValues(bottom = 14.dp), verticalArrangement = spacedBy(Space.gap)) {
+    LazyColumn(
+        state = rememberLazyListState(start.item), contentPadding = PaddingValues(bottom = 14.dp),
+        verticalArrangement = spacedBy(Space.gap),
+    ) {
         item {
             ToggleRow(stringResource(R.string.gallery_silent), silent, filled = true) {
                 silent = it

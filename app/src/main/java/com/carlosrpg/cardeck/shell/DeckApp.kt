@@ -78,6 +78,9 @@ class DeckApp : Application() {
 
     /** The simulated car of the emulator build; null in the car. */
     val mock = if (BuildConfig.USE_MOCK) MockSignals() else null
+
+    /** Invented messages, notifications, voice and trips; false in a debug build with this file, to try the real feeds beside the mock car. */
+    private val samples by lazy { mock != null && !(BuildConfig.DEBUG && File(filesDir, "real-feeds").exists()) }
     lateinit var controller: DeckController private set
     val apps by lazy { Apps(this, scope) }
     val gps by lazy { GpsSpeed(this) }
@@ -92,11 +95,11 @@ class DeckApp : Application() {
             controller.ready().config.let { TripPrices(it.litrePrice, it.kwhPrice) }
         })
     }
-    val trips by lazy { if (mock != null) Trips(sampleTrips()) else Trips(recorder = recorder) }
+    val trips by lazy { if (samples) Trips(sampleTrips()) else Trips(recorder = recorder) }
 
     /** Null in the simulation, which has its own. */
     val alertsFeed by lazy {
-        if (mock != null) null else AlertsFeed(this, scope, { alerts.show(it) }, { messages.show(it) }, ::isPlaced)
+        if (samples) null else AlertsFeed(this, scope, { alerts.show(it) }, { messages.show(it) }, ::isPlaced)
     }
     val alerts: Alerts by lazy { alertsFeed?.let { Alerts(source = it) } ?: Alerts(sampleAlerts()) }
     val ear by lazy { CarEar(this, scope) { DeckService.start(this, DeckService.ACTION_MICROPHONE) } }
@@ -105,7 +108,7 @@ class DeckApp : Application() {
             ?: Messages(scope, sampleMessages(), DICTATED)
     }
     val voice by lazy {
-        if (mock != null) Voice(scope, sampleVoice) else {
+        if (samples) Voice(scope, sampleVoice) else {
             Voice(scope, ear = ear, hush = { messages.silence() }, tell = { say(getString(it)) }, obey = { obey(it) })
         }
     }
@@ -145,7 +148,7 @@ class DeckApp : Application() {
             DeckAccessibilityService.enable(this@DeckApp)
         }
         // For as long as the process runs, which the accessibility service keeps alive also with the deck closed.
-        if (mock == null) recorder.start()
+        if (!samples) recorder.start()
     }
 
     /** Not while the deck is hidden: that an answer may have gone out must be seen before it is sent again. */
