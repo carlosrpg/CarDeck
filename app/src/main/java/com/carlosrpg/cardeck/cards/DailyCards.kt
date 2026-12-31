@@ -91,18 +91,22 @@ internal fun FavouritesCard(actions: CardActions) = DeckCard(Modifier.fillMaxSiz
         val gap = 10.dp
         val across = ((maxWidth + gap) / (100.dp + gap)).toInt().coerceAtLeast(1)
         val down = ((maxHeight + gap) / (90.dp + gap)).toInt().coerceAtLeast(1)
-        val height = (maxHeight - gap * (down - 1)) / down
         val places = across * down
         val apps = favouriteApps(all, actions.favourites) { it.packageName }
         // With none chosen these are only the first installed: a full card would not say that they can be chosen.
         val shown = if (actions.favourites.isEmpty()) apps.take(places - 1) else apps
+        val more = all.isNotEmpty() && shown.size < places
+        // A few share the whole card.
+        val count = (shown.size + if (more) 1 else 0).coerceIn(1, places)
+        val rows = (count + across - 1) / across
+        val height = (maxHeight - gap * (rows - 1)) / rows
         LazyVerticalGrid(
-            GridCells.Fixed(across), Modifier.fillMaxSize(), verticalArrangement = spacedBy(gap), horizontalArrangement = spacedBy(gap),
+            GridCells.Fixed((count + rows - 1) / rows), Modifier.fillMaxSize(), verticalArrangement = spacedBy(gap), horizontalArrangement = spacedBy(gap),
         ) {
             items(shown, { it.packageName }) { app ->
                 AppTile(app.name, app.icon, DeckIcon.APPS, Modifier.fillMaxWidth().height(height)) { actions.openApp(app.packageName) }
             }
-            if (all.isNotEmpty() && shown.size < places) item {
+            if (more) item {
                 AppTile(
                     stringResource(R.string.favourites_choose), null, DeckIcon.STAR, Modifier.fillMaxWidth().height(height),
                     actions::chooseFavourites,
@@ -113,10 +117,13 @@ internal fun FavouritesCard(actions: CardActions) = DeckCard(Modifier.fillMaxSiz
 }
 
 @Composable
-private fun AppTile(name: String, picture: ImageBitmap?, icon: DeckIcon, modifier: Modifier, onClick: () -> Unit) = Column(
-    modifier.press(DeckTheme.style.tile, DeckTheme.colors.button, onClick = onClick).padding(horizontal = 6.dp, vertical = 8.dp),
-    spacedBy(8.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
+private fun AppTile(name: String, picture: ImageBitmap?, icon: DeckIcon, modifier: Modifier, onClick: () -> Unit) = BoxWithConstraints(
+    modifier.press(DeckTheme.style.tile, DeckTheme.colors.button, onClick = onClick).padding(horizontal = 9.dp, vertical = 7.dp),
 ) {
-    if (picture == null) Glyph(icon, size = 40) else Image(picture, null, Modifier.size(44.dp))
-    FittedWords(name, Modifier.weight(1f, fill = false).fillMaxWidth(), 16, maxLines = 2, bold = true, align = TextAlign.Center)
+    // What two lines of text leave.
+    val size = (maxHeight - 46.dp).coerceIn(32.dp, 56.dp)
+    Column(Modifier.fillMaxSize(), spacedBy(6.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+        if (picture == null) Glyph(icon, size = size.value.toInt() - 4) else Image(picture, null, Modifier.size(size))
+        FittedWords(name, Modifier.weight(1f, fill = false).fillMaxWidth(), 16, maxLines = 2, bold = true, align = TextAlign.Center)
+    }
 }

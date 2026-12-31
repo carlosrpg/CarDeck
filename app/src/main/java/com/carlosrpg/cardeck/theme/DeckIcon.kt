@@ -32,6 +32,9 @@ enum class DeckIcon(private val path: String, private val filled: Boolean = fals
     // Car modes and energy
     DRIVE_MODE("M3.5 17a8.5 8.5 0 0 1 17 0M12 17l3.6-5.6M2.5 20h19"),
     REGEN("M20 12a8 8 0 1 1-2.34-5.66M20 4v4.5h-4.5M12.5 8l-2 4h3l-2 4"),
+    REGEN_LOW("M6 9l6 6 6-6"),
+    REGEN_MEDIUM("M6 6l6 6 6-6M6 12l6 6 6-6"),
+    REGEN_HIGH("M6 3l6 6 6-6M6 9l6 6 6-6M6 15l6 6 6-6"),
     BATTERY(BATTERY_SHAPE),
     BATTERY_MODE("$BATTERY_SHAPE M11 9l-2 3h3l-2 3"),
     BATTERY_INITIAL("M12 21.5s-6.5-6-6.5-11.2a6.5 6.5 0 1 1 13 0c0 5.2-6.5 11.2-6.5 11.2M12.9 6.6l-2.4 3.6h3l-2.4 3.6"),

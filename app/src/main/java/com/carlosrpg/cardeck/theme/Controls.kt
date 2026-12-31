@@ -135,9 +135,11 @@ fun DeckCard(
             verticalArrangement = spacedBy(8.dp),
         ) {
             if (title != null) {
-                Row(horizontalArrangement = spacedBy(8.dp)) {
-                    Words(title, Modifier.weight(1f).semantics { heading() }, TextSize.LABEL, color = colors.muted, maxLines = 1)
-                    trailing?.let { Words(it, size = TextSize.LABEL, color = colors.muted, maxLines = 1) }
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                    FittedWords(title, Modifier.weight(1f, fill = false).semantics { heading() }, color = colors.muted)
+                    trailing?.let {
+                        FittedWords(it, Modifier.weight(1.6f, fill = false).padding(start = 8.dp), color = colors.muted, align = TextAlign.End)
+                    }
                 }
             }
             content()
@@ -238,13 +240,13 @@ fun IconButton(
 
 /**
  * A button of the rail. The [fixed] ones look different, and so does the one whose page is open. Its [text] is never cut.
- * [onCard]: a button of a card, for a choice or something that is [on] or off.
+ * [onCard]: a button of a card, for a choice or something that is [on] or off. [alike]: the texts of its row, for letters of one size.
  * [picture], an app's own icon, takes the place of [icon].
  */
 @Composable
 fun RailButton(
     icon: DeckIcon, text: String, modifier: Modifier = Modifier, on: Boolean = false, fixed: Boolean = false, enabled: Boolean = true,
-    picture: ImageBitmap? = null, onCard: Boolean = false, onClick: () -> Unit,
+    picture: ImageBitmap? = null, onCard: Boolean = false, alike: List<String> = emptyList(), onClick: () -> Unit,
 ) {
     val colors = DeckTheme.colors
     val (fill, ink) = when {
@@ -268,7 +270,7 @@ fun RailButton(
             val height = with(LocalDensity.current) { (maxHeight - size.dp - gap).roundToPx() }
             Column(verticalArrangement = spacedBy(gap), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (picture == null) Glyph(icon, size = size) else Image(picture, null, Modifier.size(size.dp))
-                FittedWords(text, width, height)
+                FittedWords(text, width, height, alike = alike)
             }
         }
     }
@@ -308,7 +310,7 @@ fun Segments(options: List<String>, selected: Int, modifier: Modifier = Modifier
                         .press(DeckTheme.style.button, fill, enabled, Role.RadioButton, on) { onSelect(i) }
                         .padding(horizontal = 6.dp),
                     Alignment.Center,
-                ) { FittedWords(option, Modifier, bold = true, align = TextAlign.Center) }
+                ) { FittedWords(option, Modifier, bold = true, align = TextAlign.Center, alike = options) }
             }
         }
     }
@@ -503,17 +505,18 @@ private fun Modifier.slide(
     })
 }
 
-/** On, off, or a dash when the car does not say. [text] in place of the usual words. */
+/** On, off, or a dash when the car does not say. [text] in place of the usual words. [alike]: as in [FittedWords]. */
 @Composable
 fun Flag(
     on: Boolean?, modifier: Modifier = Modifier, text: String = stringResource(if (on == true) R.string.active else R.string.inactive),
+    alike: List<String> = emptyList(),
 ) {
     val colors = DeckTheme.colors
     FittedWords(
         if (on == null) NONE else text,
         modifier.background(if (on == true) colors.accent else colors.track, DeckTheme.style.flag)
             .padding(horizontal = 12.dp, vertical = 6.dp).clearAndSetSemantics { },
-        TextSize.LABEL, color = if (on == true) colors.onAccent else colors.text,
+        TextSize.LABEL, color = if (on == true) colors.onAccent else colors.text, alike = alike,
     )
 }
 

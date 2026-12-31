@@ -1,6 +1,7 @@
 package com.carlosrpg.cardeck.cards
 
 import androidx.compose.foundation.layout.Arrangement.spacedBy
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -34,6 +36,7 @@ import com.carlosrpg.cardeck.theme.DeckTheme
 import com.carlosrpg.cardeck.theme.FittedWords
 import com.carlosrpg.cardeck.theme.Gauge
 import com.carlosrpg.cardeck.theme.IconButton
+import com.carlosrpg.cardeck.theme.Numeral
 import com.carlosrpg.cardeck.theme.RailButton
 import com.carlosrpg.cardeck.theme.Words
 
@@ -57,7 +60,8 @@ internal fun ClimateCard(actions: CardActions) = DeckCard(Modifier.fillMaxSize()
         val across = if (maxWidth < 300.dp) 3 else switches.size
         val under = maxHeight >= 200.dp + SWITCH * ((switches.size + across - 1) / across)
         val beside = !under && maxWidth >= 440.dp
-        val apart = car.sync == false && (under && maxWidth >= 330.dp || maxWidth >= 600.dp)
+        // Also while the car does not say: a dial would come and go with its answers.
+        val apart = car.sync != true && (under && maxWidth >= 330.dp || maxWidth >= 600.dp)
         val driver = Dial(
             if (apart) R.string.climate_driver else R.string.card_climate, R.string.label_temperature, car.cabinTempC, TEMP_RANGE,
             ::degrees, repo::stepTemp,
@@ -71,6 +75,8 @@ internal fun ClimateCard(actions: CardActions) = DeckCard(Modifier.fillMaxSize()
             Row(Modifier.weight(1f), spacedBy(12.dp)) {
                 val mine = @Composable {
                     dials.toDriver(actions).forEach { dial ->
+                        // Three gauges side by side are too small for what the driver looks for.
+                        if (under && dial === fan) return@forEach Level(fan, actions, Modifier.width(76.dp).fillMaxHeight())
                         val level = if (dials.size == 1) car.fanLevel?.let { stringResource(R.string.climate_fan, it) } else null
                         DialView(dial, level, actions, Modifier.weight(1f).fillMaxHeight())
                     }
@@ -108,9 +114,10 @@ private fun switches(actions: CardActions, car: CarState): List<Switch> {
 @Composable
 private fun SwitchRow(row: List<Switch>, actions: CardActions, modifier: Modifier) = Row(modifier.fillMaxWidth(), spacedBy(8.dp)) {
     val unavailable = stringResource(R.string.unavailable)
+    val texts = row.map { stringResource(it.label) }
     row.toDriver(actions).forEach {
         val button = Modifier.weight(1f).fillMaxHeight().semantics { if (it.on == null) stateDescription = unavailable }
-        RailButton(it.icon, stringResource(it.label), button, it.on == true, enabled = it.on != null, onCard = true) {
+        RailButton(it.icon, stringResource(it.label), button, it.on == true, enabled = it.on != null, onCard = true, alike = texts) {
             actions.tell { it.set(it.on != true) }
         }
     }
@@ -124,16 +131,32 @@ private fun DialView(dial: Dial, beside: String?, actions: CardActions, modifier
         FittedWords(stringResource(dial.label), Modifier.weight(1f).semantics { heading() }, color = muted)
         beside?.let { Words(it, color = muted, maxLines = 1) }
     }
-    val name = stringResource(dial.name)
-    Gauge(shareOf(value, dial.range), value?.let(dial.text).orNone(), name, Modifier.weight(1f).fillMaxWidth())
+    Gauge(shareOf(value, dial.range), value?.let(dial.text).orNone(), stringResource(dial.name), Modifier.weight(1f).fillMaxWidth())
     Row(horizontalArrangement = spacedBy(8.dp)) {
         val button = Modifier.weight(1f).height(56.dp)
-        // LO and HI are a step outside the range.
-        IconButton(DeckIcon.MINUS, stringResource(R.string.less, name), button, enabled = value != null && value > dial.range.first) {
-            actions.tell { dial.step(-1) }
-        }
-        IconButton(DeckIcon.PLUS, stringResource(R.string.more, name), button, enabled = value != null && value < dial.range.last) {
-            actions.tell { dial.step(1) }
-        }
+        Step(dial, -1, actions, button)
+        Step(dial, 1, actions, button)
     }
+}
+
+/** A [dial] without its gauge, in a narrow column: more, the value, less. */
+@Composable
+private fun Level(dial: Dial, actions: CardActions, modifier: Modifier) =
+    Column(modifier, spacedBy(8.dp), Alignment.CenterHorizontally) {
+        FittedWords(stringResource(dial.label), Modifier.semantics { heading() }, color = DeckTheme.colors.muted)
+        val button = Modifier.fillMaxWidth().height(56.dp)
+        val name = stringResource(dial.name)
+        Step(dial, 1, actions, button)
+        Box(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = name }, Alignment.Center) {
+            Numeral(dial.value?.let(dial.text).orNone(), 40)
+        }
+        Step(dial, -1, actions, button)
+    }
+
+/** One less or one more. LO and HI are a step outside the range. */
+@Composable
+private fun Step(dial: Dial, by: Int, actions: CardActions, modifier: Modifier) {
+    val label = stringResource(if (by < 0) R.string.less else R.string.more, stringResource(dial.name))
+    val works = dial.value != null && if (by < 0) dial.value > dial.range.first else dial.value < dial.range.last
+    IconButton(if (by < 0) DeckIcon.MINUS else DeckIcon.PLUS, label, modifier, enabled = works) { actions.tell { dial.step(by) } }
 }

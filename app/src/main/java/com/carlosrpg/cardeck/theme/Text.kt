@@ -48,23 +48,28 @@ fun Words(
     fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium, textAlign = align, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
 )
 
-/** Text that is never cut: one too long for [width] and [height], in pixels, gets narrower and then smaller letters. */
+/**
+ * Text that is never cut: one too long for [width] and [height], in pixels, gets narrower and then smaller letters. [alike]: the texts of
+ * the buttons beside it, which have the same space, so that all get the letters of the longest.
+ */
 @Composable
 internal fun FittedWords(
     text: String, width: Int, height: Int, size: Int = TextSize.SMALL, maxLines: Int = 2, bold: Boolean = true,
-    color: Color = LocalContentColor.current, align: TextAlign = TextAlign.Center,
+    color: Color = LocalContentColor.current, align: TextAlign = TextAlign.Center, alike: List<String> = emptyList(),
 ) {
     val measurer = rememberTextMeasurer()
     val font = DeckTheme.style.font
-    val style = remember(text, width, height, size, maxLines, bold, align, font) {
+    val style = remember(text, alike, width, height, size, maxLines, bold, align, font) {
         fun style(size: Int, family: FontFamily) = TextStyle(
             fontSize = size.sp, lineHeight = (size * 1.25f).sp, fontFamily = family, textAlign = align, fontFeatureSettings = TABULAR,
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium,
         )
-        val narrow = (size downTo 10).map { style(it, Condensed) }
-        (listOf(style(size, font)) + narrow).firstOrNull {
-            val measured = measurer.measure(text, it, constraints = Constraints(maxWidth = width))
-            measured.lineCount <= maxLines && measured.size.height <= height && measured.multiParagraph.minIntrinsicWidth <= width
+        val narrow = (size downTo SMALLEST).map { style(it, Condensed) }
+        (listOf(style(size, font)) + narrow).firstOrNull { style ->
+            (alike + text).all {
+                val measured = measurer.measure(it, style, constraints = Constraints(maxWidth = width))
+                measured.lineCount <= maxLines && measured.size.height <= height && measured.multiParagraph.minIntrinsicWidth <= width
+            }
         } ?: narrow.last()
     }
     val widest = with(LocalDensity.current) { width.toDp() }
@@ -75,10 +80,13 @@ internal fun FittedWords(
 @Composable
 fun FittedWords(
     text: String, modifier: Modifier, size: Int = TextSize.LABEL, maxLines: Int = 1, bold: Boolean = false,
-    color: Color = LocalContentColor.current, align: TextAlign = TextAlign.Start,
+    color: Color = LocalContentColor.current, align: TextAlign = TextAlign.Start, alike: List<String> = emptyList(),
 ) = BoxWithConstraints(modifier, if (align == TextAlign.Center) Alignment.Center else Alignment.CenterStart) {
-    FittedWords(text, constraints.maxWidth, constraints.maxHeight, size, maxLines, bold, color, align)
+    FittedWords(text, constraints.maxWidth, constraints.maxHeight, size, maxLines, bold, color, align, alike)
 }
+
+/** Smaller letters cannot be read at a glance. */
+private const val SMALLEST = 13
 
 /** Digits of one width, or a value would move what is beside it at each change. */
 private const val TABULAR = "tnum"

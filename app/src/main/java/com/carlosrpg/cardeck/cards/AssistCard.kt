@@ -69,16 +69,19 @@ internal fun AssistCard(actions: CardActions) = DeckCard(Modifier.fillMaxSize(),
     DisposableEffect(repo) { onDispose(repo::forgetQuestion) }
     val warning = car.collisionWarning
     fun aid(icon: DeckIcon, name: Int, on: Boolean?, assist: Assist) = Aid(icon, name, on) { repo.setAssist(assist, on != true) }
-    listOf(
+    val aids = listOf(
         aid(DeckIcon.BRAKE, R.string.assist_brake, car.aeb, Assist.AEB),
         Aid(DeckIcon.WARNING, R.string.assist_collision, warning?.let { it != FcwLevel.OFF }, warning?.label, repo::cycleCollisionWarning),
         aid(DeckIcon.AUTO_HOLD, R.string.car_auto_hold, car.autoHold, Assist.AUTO_HOLD),
         aid(DeckIcon.LANE, R.string.assist_lane, car.laneKeep, Assist.LANE),
-    ).chunked(2).forEachIndexed { y, row ->
+    )
+    val names = aids.map { stringResource(it.name) }
+    val states = aids.map { it.state() }
+    aids.chunked(2).forEachIndexed { y, row ->
         Row(Modifier.weight(1f), spacedBy(8.dp)) {
             row.forEachIndexed { x, aid ->
                 val index = y * 2 + x
-                AidTile(aid, answer?.takeIf { it.aid == index }?.text, Modifier.weight(1f).fillMaxHeight()) {
+                AidTile(aid, names, states, answer?.takeIf { it.aid == index }?.text, Modifier.weight(1f).fillMaxHeight()) {
                     scope.launch {
                         answer = when (val verdict = aid.tap()) {
                             is Verdict.Allowed -> verdict.hint?.let { Answer(index, it.text, REASON_MS) }
@@ -93,14 +96,18 @@ internal fun AssistCard(actions: CardActions) = DeckCard(Modifier.fillMaxSize(),
 }
 
 @Composable
-private fun AidTile(aid: Aid, answer: Int?, modifier: Modifier, onClick: () -> Unit) {
+private fun Aid.state() = stringResource(level ?: when (on) {
+    true -> R.string.active
+    false -> R.string.inactive
+    null -> R.string.unavailable
+})
+
+/** [names] and [states] of all the tiles, for letters of one size. */
+@Composable
+private fun AidTile(aid: Aid, names: List<String>, states: List<String>, answer: Int?, modifier: Modifier, onClick: () -> Unit) {
     val colors = DeckTheme.colors
     val shape = DeckTheme.style.tile
-    val state = stringResource(aid.level ?: when (aid.on) {
-        true -> R.string.active
-        false -> R.string.inactive
-        null -> R.string.unavailable
-    })
+    val state = aid.state()
     val name = stringResource(aid.name)
     BoxWithConstraints(
         modifier.press(shape, colors.button, aid.on != null, Role.Switch, aid.on, onClick)
@@ -118,9 +125,9 @@ private fun AidTile(aid: Aid, answer: Int?, modifier: Modifier, onClick: () -> U
         Column(Modifier.fillMaxSize(), Arrangement.SpaceBetween) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 if (!narrow) Glyph(aid.icon, size = 28)
-                Flag(aid.on, text = state)
+                Flag(aid.on, text = state, alike = states)
             }
-            FittedWords(name, Modifier.fillMaxWidth(), bold = true)
+            FittedWords(name, Modifier.fillMaxWidth(), bold = true, alike = names)
         }
     }
 }

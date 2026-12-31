@@ -28,6 +28,9 @@ class MockCar(private val car: MockCarBus = MockCarBus()) : CarBus by car {
     /** As the real one: the speed item stays at 0, and the display's has no reading at a stop. */
     fun setSpeed(kmh: Int) = put(Item.DISPLAY_SPEED, if (kmh == 0) 0xFF else kmh shr 8, if (kmh == 0) 0xFF else kmh and 0xFF)
 
+    /** LO and HI too, which no control of the deck asks for. */
+    fun setTemperature(celsius: Int) = car.sendItemValue(VDEventCarInfo.MODULE_HVAC, CabinTempSpec.ITEM_WRITE, CabinTempSpec.toRaw(celsius))
+
     fun setIgnition(on: Boolean) = put(Item.IGNITION, if (on) 2 else 0)
 
     fun put(item: Item, vararg values: Int) =

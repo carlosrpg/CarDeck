@@ -70,22 +70,26 @@ internal fun CarModeCard(actions: CardActions) =
             DeckIcon.BATTERY_MODE, R.string.car_battery_mode, BatteryMode.entries.map { it.label }, car.batteryMode?.ordinal,
             listOf(DeckIcon.BATTERY_INITIAL, DeckIcon.BATTERY_SMART, DeckIcon.BATTERY_FORCED),
         ) { repo.setBatteryMode(BatteryMode.entries[it]) }
-        val regen = Mode(DeckIcon.REGEN, R.string.car_regen, RegenLevel.entries.map { it.label }, car.regen?.ordinal) {
-            repo.setRegen(RegenLevel.entries[it])
-        }
+        val regen = Mode(
+            DeckIcon.REGEN, R.string.car_regen, RegenLevel.entries.map { it.label }, car.regen?.ordinal,
+            listOf(DeckIcon.REGEN_LOW, DeckIcon.REGEN_MEDIUM, DeckIcon.REGEN_HIGH),
+        ) { repo.setRegen(RegenLevel.entries[it]) }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val across = if (maxWidth >= 440.dp) 2 else 1
+            val short = maxWidth < 240.dp
             val four = across == 2 || maxHeight >= 250.dp
             val line = maxHeight / if (across == 2) 2 else if (four) 4 else 3
             val naming = if (line >= 82.dp) Naming.NAME else if (maxWidth < 300.dp) Naming.NONE else Naming.ICON
             // Null is the hold target.
             val lines = if (four) listOf(drive, battery, regen, null) else listOf(battery, regen, null)
+            // Where the lines have no names their buttons are one block, with letters of one size.
+            val alike = (battery.values + regen.values).map { stringResource(it) }
             Column(Modifier.fillMaxSize(), spacedBy(8.dp, Alignment.CenterVertically)) {
                 lines.chunked(across).forEach { row ->
                     Row(Modifier.weight(1f, fill = false).heightIn(max = 104.dp), spacedBy(18.dp)) {
                         row.forEach { mode ->
                             val place = Modifier.weight(1f).fillMaxHeight()
-                            if (mode == null) Hold(actions, car, naming, place) else ModeLine(mode, actions, naming, place)
+                            if (mode == null) Hold(actions, car, naming, place) else ModeLine(mode, actions, naming, alike, short, place)
                         }
                     }
                 }
@@ -94,20 +98,23 @@ internal fun CarModeCard(actions: CardActions) =
     }
 
 @Composable
-private fun ModeLine(mode: Mode, actions: CardActions, naming: Naming, modifier: Modifier) {
+private fun ModeLine(mode: Mode, actions: CardActions, naming: Naming, alike: List<String>, short: Boolean, modifier: Modifier) {
     val name = stringResource(mode.name)
     Named(name, null, mode.icon, naming, modifier.semantics { contentDescription = name }) { place ->
+        val texts = mode.values.map {
+            stringResource(if (it == R.string.battery_smart && naming == Naming.NAME && short) R.string.battery_smart_short else it)
+        }
         if (naming == Naming.NONE && mode.icons.isNotEmpty()) {
             Row(place.selectableGroup(), spacedBy(6.dp)) {
-                mode.values.forEachIndexed { i, value ->
+                texts.forEachIndexed { i, text ->
                     RailButton(
-                        mode.icons[i], stringResource(value), Modifier.weight(1f).fillMaxHeight(), i == mode.now, enabled = mode.works,
-                        onCard = true,
+                        mode.icons[i], text, Modifier.weight(1f).fillMaxHeight(), i == mode.now, enabled = mode.works,
+                        onCard = true, alike = alike,
                     ) { actions.tell { mode.set(i) } }
                 }
             }
         } else {
-            Segments(mode.values.map { stringResource(it) }, mode.now ?: -1, place, mode.works) { actions.tell { mode.set(it) } }
+            Segments(texts, mode.now ?: -1, place, mode.works) { actions.tell { mode.set(it) } }
         }
     }
 }
@@ -140,7 +147,8 @@ private fun Named(
     Naming.NONE -> Box(modifier) { content(Modifier.fillMaxSize()) }
     Naming.ICON -> Row(modifier, spacedBy(12.dp), Alignment.CenterVertically) {
         Glyph(icon, color = DeckTheme.colors.muted)
-        content(Modifier.weight(1f).fillMaxHeight())
+        // Its own height, or the buttons would be over the middle of the line, where the icon is.
+        content(Modifier.weight(1f))
     }
     Naming.NAME -> Column(modifier, spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), spacedBy(8.dp)) {

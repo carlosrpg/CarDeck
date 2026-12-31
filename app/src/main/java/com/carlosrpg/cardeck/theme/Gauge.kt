@@ -61,8 +61,9 @@ fun Gauge(value: Float?, number: String, label: String, modifier: Modifier = Mod
             Skin.BLOCKS -> .5f to .23f
             else -> .5f to .26f
         }
-        // Four digits have to fit where three do.
-        val font = (side.value * size * minOf(1f, 3.4f / number.length)).roundToInt()
+        // Alone on its scale it can be larger. Four digits have to fit where three do.
+        val alone = if (unit == null && style.skin != Skin.CHRONO && style.skin != Skin.MATRIX) 1.25f else 1f
+        val font = (side.value * size * alone * minOf(1f, 3.4f / number.length)).roundToInt()
         Box(Modifier.size(side), BiasAlignment(0f, centre * 2 - 1)) {
             if (style.skin == Skin.MATRIX) {
                 Numeral(number, font, unit = unit, unitSize = TextSize.SMALL)
@@ -94,11 +95,11 @@ private fun DrawScope.scale(skin: Skin, colors: DeckColors, value: Float?, secon
             }
         }
         Skin.CHRONO -> {
-            bar(154f, 18f, 1f, colors.track)
-            bar(154f, 18f, p, colors.accent)
+            bar(160f, 18f, 1f, colors.track)
+            bar(160f, 18f, p, colors.accent)
             if (second != null) {
-                bar(177f, 8f, 1f, colors.track)
-                bar(177f, 8f, second, colors.accent2)
+                bar(183f, 8f, 1f, colors.track)
+                bar(183f, 8f, second, colors.accent2)
             }
         }
         Skin.HORIZON -> {

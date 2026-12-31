@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,7 +89,7 @@ private fun Source(percent: Int?, km: Int?, name: Int, icon: DeckIcon?, color: C
         if (named) FittedWords(label, Modifier, TextSize.SMALL, color = muted)
         Row(horizontalArrangement = spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (!named && icon != null && km != null) Glyph(icon, size = 17, color = muted)
-            Words(range, size = TextSize.SMALL, color = if (named) DeckTheme.colors.text else muted, maxLines = 1)
+            Words(range, size = if (named || icon != null) TextSize.SMALL else 13, color = if (named) DeckTheme.colors.text else muted, maxLines = 1)
         }
     }
 }
@@ -120,13 +121,22 @@ internal fun ConsumptionCard(actions: CardActions) = DeckCard(
     }
 }
 
+/** The width of "16,3" for its size, in the widest of the fonts. */
+private const val DIGITS = 2.15f
+
 @Composable
 private fun Use(value: Double?, unit: String, name: Int, icon: DeckIcon, color: Color, modifier: Modifier) =
     BoxWithConstraints(modifier, Alignment.CenterStart) {
-        val size = minOf(maxHeight.value * .8f, maxWidth.value * .23f, 96f).toInt()
-        Row(horizontalArrangement = spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Glyph(icon, size = 34, color = color)
-            Numeral(oneDecimal(value, Locale.getDefault()), size, color = DeckTheme.colors.text)
+        val small = maxWidth < 240.dp
+        val gap = if (small) 8 else 12
+        val glyph = if (small) 28 else 34
+        // The names take 74 in the smallest letters.
+        val size = minOf(maxHeight.value * .8f, maxWidth.value * .23f, (maxWidth.value - glyph - 2 * gap - 74) / DIGITS, 96f).toInt()
+        Row(horizontalArrangement = spacedBy(gap.dp), verticalAlignment = Alignment.CenterVertically) {
+            Glyph(icon, size = glyph, color = color)
+            // The names of both are in a column.
+            val number = Modifier.widthIn(min = (size * DIGITS).dp)
+            Numeral(oneDecimal(value, Locale.getDefault()), size, number, DeckTheme.colors.text)
             Column(Modifier.weight(1f)) {
                 FittedWords(stringResource(name), Modifier.fillMaxWidth(), bold = true)
                 FittedWords(unit, Modifier.fillMaxWidth(), TextSize.SMALL, color = DeckTheme.colors.muted)
