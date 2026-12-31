@@ -212,6 +212,8 @@ class Lab(private val app: DeckApp) {
         }
         appendLine("apps ${s.apps}")
         app.signals.raw.value.let { appendLine("last camera reads: video ${it.videoMs} ms, reversing ${it.reversingMs} ms") }
+        appendLine("== car, as last read on this page")
+        app.car.raw.value.forEach { (item, raw) -> appendLine("$item ${item.module}/${item.id} $raw") }
         s.results.forEach { (check, r) ->
             appendLine("== $check: ${r.answer}")
             r.lines.forEach { appendLine("   $it") }

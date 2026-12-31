@@ -18,6 +18,8 @@ logic, or a contract break. Say exactly what to change.
 Commits as `carlosrpg <759671+carlosrpg@users.noreply.github.com>` (set in this repo's git config). For `gh` and `git push` use the
 `carlosrpg` account: `export GH_TOKEN=$(gh auth token --user carlosrpg)`. Never `gh auth switch`. No other personal, employer or
 private server names in any file, commit or PR.
+Known exception: the squash commits that GitHub makes when merging carry the account's own address, until the owner turns on e-mail
+privacy in the account's settings. Until then `gh pr merge --author-email` with the noreply address is refused as invalid.
 
 ## Build
 

@@ -125,6 +125,8 @@ class LabActivity : ComponentActivity() {
                 Words(stringResource(R.string.lab_try_camera), size = 22)
             }
             deck.mock?.let { item { MockButtons(it) } }
+            item { CarValues(deck.car) }
+            deck.mock?.let { item { MockCarButtons(it.bus, deck.car) } }
             items(Check.entries) { check ->
                 val result = state.results[check]
                 Row(horizontalArrangement = spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
