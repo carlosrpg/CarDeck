@@ -65,6 +65,8 @@ val BuiltinAction.label
         BuiltinAction.VOICE -> R.string.quick_voice
         BuiltinAction.NOTIFICATIONS -> R.string.card_notifications
         BuiltinAction.TRIPS -> R.string.trips_title
+        BuiltinAction.HOME -> R.string.rail_home
+        BuiltinAction.BACK -> R.string.rail_back
     }
 
 val BuiltinAction.icon
@@ -83,6 +85,8 @@ val BuiltinAction.icon
         BuiltinAction.VOICE -> DeckIcon.VOICE
         BuiltinAction.NOTIFICATIONS -> DeckIcon.NOTIFICATIONS
         BuiltinAction.TRIPS -> DeckIcon.TRIP
+        BuiltinAction.HOME -> DeckIcon.HOME
+        BuiltinAction.BACK -> DeckIcon.BACK
     }
 
 /** [car] has the [group] of this action. */
@@ -135,6 +139,11 @@ fun QuickAction.button(service: DeckService, state: DeckState, car: CarState): Q
         }
         BuiltinAction.CLUSTER -> BuiltinAction.CLUSTER.page(Page.CLUSTER)
         BuiltinAction.TRIPS -> BuiltinAction.TRIPS.page(Page.TRIPS)
+        BuiltinAction.HOME -> {
+            val home = state.page == null && state.centre == null && state.zoom == null
+            QuickButton(DeckIcon.HOME, stringResource(R.string.rail_home), home) { send(DeckEvent.Home) }
+        }
+        BuiltinAction.BACK -> QuickButton(DeckIcon.BACK, stringResource(R.string.rail_back)) { service.goBack() }
         BuiltinAction.MESSAGES -> {
             BuiltinAction.MESSAGES.page(Page.MESSAGES, service.deck.messages.state.collectAsStateWithLifecycle().value.unread)
         }

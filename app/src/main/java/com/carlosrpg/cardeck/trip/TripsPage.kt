@@ -80,7 +80,7 @@ internal fun TripsPage(actions: CardActions, open: String?, ask: Ask?, send: (De
     val zone = ZoneId.systemDefault()
     val today = now().toLocalDate()
     Box(Modifier.fillMaxSize()) {
-        SheetFrame(stringResource(R.string.trips_title), Modifier.fillMaxSize(), action = {
+        SheetFrame(stringResource(R.string.trips_title), Modifier.fillMaxSize(), actions::goBack, action = {
             if (state.trips.isNotEmpty()) BigButton(stringResource(R.string.trips_clear)) { send(DeckEvent.Question(Ask.ClearTrips)) }
         }) {
             LazyColumn(Modifier.fillMaxSize(), verticalArrangement = spacedBy(Space.gap)) {
@@ -245,9 +245,7 @@ private fun Sure(title: Int, text: Int, yes: Int, send: (DeckEvent) -> Unit, onY
 
 @Composable
 private fun DetailSheet(actions: CardActions, trip: Trip, now: Boolean, onDelete: () -> Unit) = SheetFrame(
-    trip.way(), Modifier.fillMaxSize(), action = {
-        IconButton(DeckIcon.BACK, stringResource(R.string.trips_back)) { actions.showTrips() }
-    },
+    trip.way(), Modifier.fillMaxSize(), { actions.showTrips() }, stringResource(R.string.trips_back),
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), spacedBy(Space.gap)) {
         val day = dayText(trip.day(ZoneId.systemDefault()), now().toLocalDate())

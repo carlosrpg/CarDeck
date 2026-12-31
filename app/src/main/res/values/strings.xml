@@ -31,7 +31,7 @@
     <string name="lab_working">Working, wait…</string>
     <string name="lab_not_ready">The accessibility service is not on: the tests cannot run yet.</string>
     <string name="title_bar">Title bar of the apps</string>
-    <string name="title_bar_how">Android may draw a bar with buttons at the top of each app, and CarDeck covers it. If the top of the apps is cut, choose “Without title bar”; if the maximize and close buttons show, choose “With title bar”.</string>
+    <string name="title_bar_how">Android may draw a bar with buttons at the top of each app, and CarDeck covers it. If the top of the apps is cut, choose “Without title bar”; if the maximize and close buttons show, choose “With title bar”. The apps adjust by themselves when you go back to the deck.</string>
     <string name="title_bar_is">Measured: %1$s. In use: %2$s.</string>
     <string name="title_bar_unknown">not yet</string>
     <string name="title_bar_auto">Automatic</string>
@@ -488,7 +488,7 @@
     <string name="layouts_restore_title">Restore the ready-made layouts?</string>
     <string name="layouts_restore_text">The bottom bar and the Navigation and Video cards go back to how they were at first. Your own layouts stay in the list.</string>
     <string name="rail_places">Your five buttons</string>
-    <string name="rail_places_how">Home, Back, Apps, Open and Settings are fixed. Tap one of your five, then what it should be.</string>
+    <string name="rail_places_how">Apps, Open and Settings are fixed. Tap one of your five, then what it should be.</string>
     <string name="rail_actions">Actions</string>
     <string name="rail_apps_too">Apps</string>
     <string name="rail_favourites_how">Choose them and their order</string>

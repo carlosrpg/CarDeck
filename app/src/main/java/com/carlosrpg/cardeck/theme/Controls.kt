@@ -55,6 +55,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -82,6 +83,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.model.BuiltinCard
+import com.carlosrpg.cardeck.model.DriverSide
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -161,16 +163,26 @@ fun DeckBar(modifier: Modifier = Modifier, content: @Composable RowScope.() -> U
     }
 }
 
-/** The frame of a page or a sheet. [onClose] null: no close button, as on the pages of the rail. [action] is at the end of the title. */
+/**
+ * The frame of a page or a sheet. [onClose]: its way out, always at the driver's end of the title; null only where the content has one.
+ * [back]: where that leads, when it is to another page and not out. [action] is at the other end.
+ */
 @Composable
 fun SheetFrame(
-    title: String, modifier: Modifier = Modifier, onClose: (() -> Unit)? = null, action: @Composable () -> Unit = {},
+    title: String, modifier: Modifier = Modifier, onClose: (() -> Unit)? = null, back: String? = null, action: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) = SolidFrame(modifier.semantics { paneTitle = title }) {
     Row(Modifier.heightIn(min = Space.touch), spacedBy(Space.gap), Alignment.CenterVertically) {
+        val out = @Composable {
+            onClose?.let {
+                IconButton(if (back == null) DeckIcon.CLOSE else DeckIcon.BACK, back ?: stringResource(R.string.close), onClick = it)
+            }
+        }
+        val left = LocalDriver.current == DriverSide.LEFT
+        if (left) out()
         Heading(title, Modifier.weight(1f).semantics { heading() }, maxLines = 1)
         action()
-        onClose?.let { IconButton(DeckIcon.CLOSE, stringResource(R.string.close), onClick = it) }
+        if (!left) out()
     }
     content()
 }
@@ -263,9 +275,15 @@ fun RailButton(
                 .border(1.dp, if (onCard) Color.Transparent else colors.line, DeckTheme.style.button).padding(horizontal = 2.dp),
             Alignment.Center,
         ) {
-            // Ten buttons on a landscape screen are 66 high, and two lines of text take 38 of them.
+            // Two lines of text take 38 of a low one.
             val low = maxHeight < 76.dp
-            val side = if (low) 25 else 30
+            val side = when {
+                low -> 25
+                onCard -> 30
+                // The rail's eight: 121 high on a portrait screen, 84 on a landscape one.
+                maxHeight < 100.dp -> 32
+                else -> 44
+            }
             val gap = if (low) 2.dp else 6.dp
             // Not from edge to edge.
             val width = with(LocalDensity.current) { (maxWidth - if (onCard) 8.dp else 16.dp).roundToPx() }
@@ -364,14 +382,17 @@ fun Stepper(
     }
 }
 
-/** The layout switch of the dock: arrows, the name, and a dot for each of [count]. */
+/** The layout switch of the dock: arrows, the name, and a dot for each of [count]. [onName]: a tap on the name. */
 @Composable
-fun Pager(name: String, count: Int, selected: Int, modifier: Modifier = Modifier, onTurn: (Int) -> Unit) {
+fun Pager(name: String, count: Int, selected: Int, modifier: Modifier = Modifier, onName: () -> Unit, onTurn: (Int) -> Unit) {
     val colors = DeckTheme.colors
     Row(modifier.size(244.dp, 72.dp).background(colors.button, DeckTheme.style.button), verticalAlignment = Alignment.CenterVertically) {
         val end = Modifier.width(58.dp).fillMaxHeight()
         IconButton(DeckIcon.CHEVRON_LEFT, stringResource(R.string.previous_layout), end, fill = Color.Transparent) { onTurn(-1) }
-        Column(Modifier.weight(1f), spacedBy(8.dp), Alignment.CenterHorizontally) {
+        Column(
+            Modifier.weight(1f).fillMaxHeight().press(DeckTheme.style.button, Color.Transparent, onClick = onName),
+            spacedBy(8.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
+        ) {
             Words(name, size = 17, bold = true, maxLines = 1)
             Row(horizontalArrangement = spacedBy(7.dp)) {
                 repeat(count) { i ->
@@ -588,28 +609,46 @@ fun CheckRow(text: String, checked: Boolean, modifier: Modifier = Modifier, onCh
     }, {}) { onChange(!checked) }
 }
 
-/** The top of an app's card, which is one button. [mirrored]: the app's name is at the other end, where the driver is. */
+/**
+ * The top of an app's card, which is one button. [mirrored]: the app's name is at the other end, where the driver is. [onBack]: the app
+ * has the whole centre, and a button at the driver's end leads back to the layout.
+ */
 @Composable
 fun AppHeader(
     icon: @Composable () -> Unit, name: String, label: String, modifier: Modifier = Modifier, mirrored: Boolean = false,
-    onClick: () -> Unit,
+    onBack: (() -> Unit)? = null, onClick: () -> Unit,
 ) {
     val colors = DeckTheme.colors
     val shape = DeckTheme.style.card.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize)
-    Ink(colors.text) {
-        Row(
-            modifier.semantics { contentDescription = label }.press(shape, colors.solid, onClick = onClick)
-                .border(1.dp, colors.line, shape).padding(horizontal = 18.dp),
-            spacedBy(10.dp), Alignment.CenterVertically,
-        ) {
-            val arrow = @Composable { Glyph(DeckIcon.CHEVRON_DOWN, size = 22, color = colors.muted) }
-            if (mirrored) arrow() else icon()
-            Words(
-                name, Modifier.weight(1f).clearAndSetSemantics { }, TextSize.LABEL, bold = true, maxLines = 1,
-                align = if (mirrored) TextAlign.End else null,
-            )
-            if (mirrored) icon() else arrow()
+    val back = @Composable {
+        if (onBack != null) Ink(colors.onAccent) {
+            Row(
+                Modifier.fillMaxHeight().press(RectangleShape, colors.accent, onClick = onBack).padding(horizontal = 22.dp),
+                spacedBy(8.dp), Alignment.CenterVertically,
+            ) {
+                Glyph(DeckIcon.BACK)
+                Words(stringResource(R.string.back_to_layout), size = TextSize.LABEL, bold = true, maxLines = 1)
+            }
         }
+    }
+    Row(modifier.clip(shape).background(colors.solid).border(1.dp, colors.line, shape)) {
+        if (!mirrored) back()
+        Ink(colors.text) {
+            Row(
+                Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = label }
+                    .press(RectangleShape, Color.Transparent, onClick = onClick).padding(horizontal = 18.dp),
+                spacedBy(10.dp), Alignment.CenterVertically,
+            ) {
+                val arrow = @Composable { Glyph(DeckIcon.CHEVRON_DOWN, size = 22, color = colors.muted) }
+                if (mirrored) arrow() else icon()
+                Words(
+                    name, Modifier.weight(1f).clearAndSetSemantics { }, TextSize.LABEL, bold = true, maxLines = 1,
+                    align = if (mirrored) TextAlign.End else null,
+                )
+                if (mirrored) icon() else arrow()
+            }
+        }
+        if (mirrored) back()
     }
 }
 

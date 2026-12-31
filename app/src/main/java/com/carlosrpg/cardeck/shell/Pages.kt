@@ -96,7 +96,9 @@ internal fun AppsPage(service: DeckService, state: DeckState) {
     val found = remember(all, query, first) { search(all, query, first, { it.name }, { it.packageName }) }
     // The keyboard is over the end of the list.
     val hidden = service.covered()
-    SheetFrame(stringResource(R.string.apps_title), Modifier.fillMaxSize(), action = {
+    // Opened from a tab of the settings it leads back there.
+    val back = stringResource(R.string.rail_back).takeIf { starring && state.detail != null }
+    SheetFrame(stringResource(R.string.apps_title), Modifier.fillMaxSize(), { service.controller.send(DeckEvent.Back) }, back, {
         IconButton(DeckIcon.STAR, stringResource(R.string.apps_choose_favourites), main = starring) {
             service.controller.send(DeckEvent.Toggle(if (starring) Page.APPS else Page.FAVOURITES))
         }
@@ -184,7 +186,7 @@ internal fun OpenAppsPage(service: DeckService, state: DeckState) {
         }
     }
     val closing by service.closing.collectAsStateWithLifecycle()
-    SheetFrame(stringResource(R.string.open_layouts), Modifier.fillMaxSize()) {
+    SheetFrame(stringResource(R.string.open_layouts), Modifier.fillMaxSize(), { service.controller.send(DeckEvent.Back) }) {
         Row(horizontalArrangement = spacedBy(14.dp)) {
             config.active.forEachIndexed { i, id ->
                 val layout = config.layout(id) ?: return@forEachIndexed

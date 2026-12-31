@@ -107,6 +107,7 @@ internal class SampleActions(
         messagesInMotion = on
     }
 
+    override fun goBack() = Unit
     override fun showAlerts() = go(Page.NOTIFICATIONS, null)
     override fun showMessages(id: String?) = go(Page.MESSAGES, id)
     override fun showTrips(id: String?) = go(Page.TRIPS, id)

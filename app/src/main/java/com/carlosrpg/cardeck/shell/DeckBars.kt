@@ -58,6 +58,7 @@ import com.carlosrpg.cardeck.theme.IconButton
 import com.carlosrpg.cardeck.theme.Pager
 import com.carlosrpg.cardeck.theme.RailButton
 import com.carlosrpg.cardeck.theme.Stepper
+import com.carlosrpg.cardeck.theme.TextSize
 import com.carlosrpg.cardeck.theme.Words
 import com.carlosrpg.cardeck.update.UpdateDot
 import java.util.Locale
@@ -143,7 +144,7 @@ private fun phoneConnected(context: Context): Boolean {
 private const val A2DP_SINK = 11
 private const val HEADSET_CLIENT = 16
 
-/** Five fixed buttons and five of the user's. Also in a sheet, while the rail is hidden: a tap that goes elsewhere closes it first. */
+/** Three fixed buttons and the user's five. Also in a sheet, while the rail is hidden: a tap that goes elsewhere closes it first. */
 @Composable
 fun Rail(service: DeckService, state: DeckState) {
     val controller = service.controller
@@ -156,35 +157,31 @@ fun Rail(service: DeckService, state: DeckState) {
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 13.dp), spacedBy(7.dp)) {
         val button = Modifier.weight(1f).fillMaxWidth()
-        val home = state.page == null && state.centre == null && state.zoom == null
-        RailButton(DeckIcon.HOME, stringResource(R.string.rail_home), button, home, fixed = true, onClick = leaving {
-            controller.send(DeckEvent.Home)
-        })
-        RailButton(DeckIcon.BACK, stringResource(R.string.rail_back), button, fixed = true, onClick = leaving {
-            if (controller.send(DeckEvent.Back)) service.back()
-        })
-        listOf(
-            Triple(Page.APPS, DeckIcon.APPS, R.string.rail_apps), Triple(Page.OPEN_APPS, DeckIcon.OPEN_APPS, R.string.rail_open),
-            Triple(Page.SETTINGS, DeckIcon.SETTINGS, R.string.rail_settings),
-        ).forEach { (page, icon, name) ->
+
+        @Composable
+        fun Fixed(page: Page, icon: DeckIcon, name: Int) {
             val open = state.page == page || page == Page.APPS && state.page == Page.FAVOURITES
             Box(button) {
-                RailButton(icon, stringResource(name), Modifier.fillMaxSize(), open, fixed = true, onClick = leaving {
+                val text = stringResource(name)
+                RailButton(icon, text, Modifier.fillMaxSize(), open, fixed = true, size = TextSize.LABEL, onClick = leaving {
                     controller.send(DeckEvent.Toggle(if (open) state.page!! else page))
                 })
                 if (page == Page.SETTINGS && !open) UpdateDot(Modifier.align(Alignment.TopEnd).padding(8.dp))
             }
         }
+        Fixed(Page.APPS, DeckIcon.APPS, R.string.rail_apps)
+        Fixed(Page.OPEN_APPS, DeckIcon.OPEN_APPS, R.string.rail_open)
         quick.forEach {
             Box(button) {
                 RailButton(
-                    it.icon, it.text, Modifier.fillMaxSize(), it.on, picture = it.picture,
+                    it.icon, it.text, Modifier.fillMaxSize(), it.on, picture = it.picture, size = TextSize.LABEL,
                     onClick = if (it.stays) it.onClick else leaving(it.onClick),
                 )
                 // On the open page the button has the mark's own colour.
                 if (!it.on) Unread(it.unread, Modifier.align(Alignment.TopEnd).padding(6.dp))
             }
         }
+        Fixed(Page.SETTINGS, DeckIcon.SETTINGS, R.string.rail_settings)
     }
 }
 
@@ -212,7 +209,7 @@ fun Dock(service: DeckService, state: DeckState) = OnWallpaper {
             ?: state.config.currentLayout.title()
         val chosen = if (state.centre == null) state.config.selected else -1
         val pager = if (wide) Modifier.weight(380f).padding(horizontal = 6.dp) else if (opener) Modifier.width(210.dp) else Modifier
-        Pager(name, state.config.active.size, chosen, pager) { controller.send(DeckEvent.Turn(it)) }
+        Pager(name, state.config.active.size, chosen, pager, { controller.send(DeckEvent.Home) }) { controller.send(DeckEvent.Turn(it)) }
         val temperature = car.cabinTempC
         Stepper(
             temperature?.let(::degrees), stringResource(R.string.label_temperature), step,

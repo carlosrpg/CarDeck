@@ -5,6 +5,7 @@ import com.carlosrpg.cardeck.car.CarState
 import com.carlosrpg.cardeck.car.isMoving
 import com.carlosrpg.cardeck.editor.Hint
 import com.carlosrpg.cardeck.model.AppCardId
+import com.carlosrpg.cardeck.model.BuiltinAction
 import com.carlosrpg.cardeck.model.DeckConfig
 import com.carlosrpg.cardeck.model.DragKind
 import com.carlosrpg.cardeck.model.Grid
@@ -437,5 +438,31 @@ class DeckStateTest {
         val open = start.after(rail(false), DeckEvent.ToggleSheet(Sheet.Rail))
         assertThat(open.after(DeckEvent.Configure { it.copy(answerHome = false) }).sheet).isEqualTo(Sheet.Rail)
         assertThat(open.after(rail(true)).sheet).isNull()
+    }
+
+    /** What a visible button of each state sends; the rail and the dock are left out, because they may be hidden. */
+    @Test
+    fun `without Home and Back on the rail everything has its own way back to the layout`() {
+        val pages = Page.entries.map { DeckEvent.Open(it, null) } + DeckEvent.Open(Page.MESSAGES, "ana") + DeckEvent.Open(Page.TRIPS, "1") +
+            DeckEvent.Open(Page.FAVOURITES, "RAIL") + DeckEvent.Open(Page.WELCOME, "VIDEO") + DeckEvent.Open(Page.SETTINGS, "RAIL")
+        for (page in pages) {
+            var s = start.after(page)
+            // The way out of the first run closes it; the others go one step back.
+            repeat(3) { if (s.page != null) s = s.after(if (s.page == Page.WELCOME) DeckEvent.Home else DeckEvent.Back) }
+            assertWithMessage("$page").that(s).isEqualTo(start)
+        }
+        val sheets = listOf(Sheet.Switcher(AppCardId.NAV), Sheet.Switcher(null), Sheet.Choice(BuiltinAction.AC), Sheet.Rail, Sheet.Voice)
+        for (sheet in sheets) {
+            assertWithMessage("$sheet").that(start.after(DeckEvent.ToggleSheet(sheet), DeckEvent.CloseSheet)).isEqualTo(start)
+        }
+        for (over in listOf(DeckEvent.OpenApp(files), DeckEvent.Zoom(AppCardId.VIDEO))) {
+            val s = start.after(over)
+            assertWithMessage("$over").that(s).isNotEqualTo(start)
+            // The header, then the name and the arrows in the dock.
+            assertWithMessage("$over").that(s.after(DeckEvent.LeaveCentre)).isEqualTo(start)
+            assertWithMessage("$over").that(s.after(DeckEvent.Home)).isEqualTo(start)
+            assertWithMessage("$over").that(s.after(DeckEvent.Turn(1), DeckEvent.Turn(-1))).isEqualTo(start)
+        }
+        assertThat(edited.after(DeckEvent.EndEdit(save = false))).isEqualTo(start)
     }
 }

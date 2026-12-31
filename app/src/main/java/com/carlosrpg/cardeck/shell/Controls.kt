@@ -17,8 +17,10 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.carlosrpg.cardeck.model.DriverSide
 import com.carlosrpg.cardeck.model.PxRect
 import com.carlosrpg.cardeck.theme.DeckTheme
+import com.carlosrpg.cardeck.theme.LocalDriver
 import com.carlosrpg.cardeck.theme.Wallpaper
 import com.carlosrpg.cardeck.theme.isDark
 
@@ -42,6 +44,10 @@ internal fun PageLook(content: @Composable () -> Unit) {
 internal data class PanePlace(val bounds: PxRect, val screen: PxRect)
 
 internal val LocalPlace = staticCompositionLocalOf<PanePlace> { error("not in a pane") }
+
+@Composable
+internal fun Placed(place: PanePlace, driver: DriverSide, content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalPlace provides place, LocalDriver provides driver, content = content)
 
 /** For the strip and the dock, which have the car's bars behind them: the pane's part of the wallpaper, joining the backdrop's. */
 @Composable

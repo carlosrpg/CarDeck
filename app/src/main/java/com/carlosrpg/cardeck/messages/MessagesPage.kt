@@ -71,7 +71,7 @@ internal fun MessagesPage(actions: CardActions, open: String?) {
     if (chat != null) return Conversation(actions, state, chat)
     // It is gone: or the first Back would do nothing that can be seen.
     if (open != null) LaunchedEffect(open) { actions.showMessages() }
-    SheetFrame(stringResource(R.string.card_messages), Modifier.fillMaxSize()) {
+    SheetFrame(stringResource(R.string.card_messages), Modifier.fillMaxSize(), actions::goBack) {
         if (state.chats.isEmpty()) return@SheetFrame NoMessages(actions, state)
         LazyColumn(Modifier.weight(1f), verticalArrangement = spacedBy(Space.gap)) {
             items(state.newest, { it.id }) { Line(actions, state, it) }
@@ -122,9 +122,9 @@ private fun Conversation(actions: CardActions, state: MessagesState, chat: Chat)
     }
     val alerts by actions.alerts.state.collectAsStateWithLifecycle()
     val open = alerts.all.find { it.chat == chat.id }?.let { actions.opening(it) }
-    SheetFrame(listOf(chat.name, chat.app).filter { it.isNotEmpty() }.joinToString(" · "), Modifier.fillMaxSize(), action = {
+    val title = listOf(chat.name, chat.app).filter { it.isNotEmpty() }.joinToString(" · ")
+    SheetFrame(title, Modifier.fillMaxSize(), { actions.showMessages() }, stringResource(R.string.messages_back), {
         open?.let { BigButton(stringResource(R.string.talk_open_app), onClick = it) }
-        IconButton(DeckIcon.BACK, stringResource(R.string.messages_back)) { actions.showMessages() }
     }) {
         if (actions.showsMessages()) Bubbles(chat) else Hidden(chat)
         Answering(actions, state, chat)

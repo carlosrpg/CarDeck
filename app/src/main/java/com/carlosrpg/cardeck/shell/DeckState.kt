@@ -122,6 +122,9 @@ data class DeckState(
         get() = fullScreen != null ||
             moving && page == null && editor == null && video == null && config.videoWarning && windows.keys.any(config::isVideoApp)
 
+    /** Something lies over the cards. */
+    val covered get() = editor != null || page != null || sheet != null || warning
+
     /** Before [app] opens over the whole screen, where its picture cannot be covered: "only audio" does not answer that. */
     fun mustAsk(app: String) = moving && video != VideoAnswer.KEEP && config.videoWarning && config.isVideoApp(app)
 

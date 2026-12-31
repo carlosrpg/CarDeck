@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -112,6 +113,7 @@ internal fun Header(service: DeckService, state: DeckState, app: String, card: A
         { AppIcon(app, 28) }, appName(app), label ?: stringResource(R.string.app_options, appName(app)),
         (if (card == null) Modifier else hold).fillMaxWidth().height((service.frame.headerHeight / service.frame.unit).dp),
         mirrored = state.config.driverSide == DriverSide.RIGHT,
+        onBack = { service.controller.send(DeckEvent.LeaveCentre); Unit }.takeIf { card == null || state.zoom != null },
     ) { service.controller.send(DeckEvent.ToggleSheet(Sheet.Switcher(card))) }
 }
 
@@ -145,7 +147,7 @@ private fun Quiet() {
     }
 }
 
-/** The installed apps of [card] side by side under its header, then "full screen"; for the app in the centre only the way back. */
+/** The installed apps of [card] side by side under its header, then "full screen" and "close"; for the centre's only the ways back. */
 @Composable
 internal fun Switcher(service: DeckService, state: DeckState, card: AppCardId?) {
     val spot = state.spots.find { it.card == card } ?: return
@@ -153,7 +155,7 @@ internal fun Switcher(service: DeckService, state: DeckState, card: AppCardId?) 
     val apps = def?.apps?.filter { it in state.installed } ?: listOfNotNull(spot.app)
     val frame = service.frame
     val at = frame.cell(spot.cell)
-    val places = apps.size + 1
+    val places = apps.size + 2
     val centre = frame.centre
     // A narrow card has no space for the names: the strip may be wider than it.
     val width = maxOf(at.width / frame.unit - 20, places * 124f + 20).coerceAtMost(centre.width / frame.unit - 20)
@@ -183,6 +185,10 @@ internal fun Switcher(service: DeckService, state: DeckState, card: AppCardId?) 
             stringResource(text), Modifier.weight(1f).height(height), selected = false, enabled = true, null,
             { Glyph(if (zoomed) DeckIcon.REDUCE else DeckIcon.ENLARGE, size = 30) },
         ) { send(if (card == null) DeckEvent.LeaveCentre else DeckEvent.Zoom(card)) }
+        Option(
+            stringResource(R.string.close), Modifier.weight(1f).height(height), selected = false, enabled = true, null,
+            { Glyph(DeckIcon.CLOSE, size = 30) },
+        ) { send(DeckEvent.CloseSheet) }
     }
 }
 
@@ -214,13 +220,14 @@ private fun Notice(app: String?, text: String, buttons: @Composable () -> Unit) 
     Modifier.fillMaxSize().background(DeckTheme.colors.solid, DeckTheme.style.card),
 ) {
     // The header is over the top of an app's.
-    Column(
-        Modifier.fillMaxSize().padding(top = if (app == null) 0.dp else 40.dp),
-        spacedBy(Space.gap, Alignment.CenterVertically), Alignment.CenterHorizontally,
-    ) {
-        app?.let { AppIcon(it, 56) }
-        Words(text, size = 20, align = TextAlign.Center)
-        buttons()
+    BoxWithConstraints(Modifier.fillMaxSize().padding(top = if (app == null) 0.dp else 44.dp)) {
+        // In a small card three lines and two buttons need all of it, and the header has the icon too.
+        val roomy = maxHeight >= 290.dp
+        Column(Modifier.fillMaxSize(), spacedBy(Space.gap, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+            if (roomy) app?.let { AppIcon(it, 56) }
+            Words(text, size = 20, align = TextAlign.Center)
+            buttons()
+        }
     }
 }
 
@@ -271,4 +278,6 @@ internal fun Empty(service: DeckService, state: DeckState, card: AppCardId) = No
             service.controller.send(DeckEvent.ToggleSheet(Sheet.Switcher(card)))
         }
     }
+    // It has no header.
+    if (state.zoom != null) BigButton(stringResource(R.string.back_to_layout)) { service.controller.send(DeckEvent.LeaveCentre) }
 }

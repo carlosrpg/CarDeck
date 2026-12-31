@@ -17,6 +17,12 @@ fun DeckApp.obey(said: String): String {
         DeckService.running.value?.openApp(command.app)
         return getString(R.string.talk_opening, apps.find(command.app)?.name ?: command.app)
     }
+    if (command == Command.Back) {
+        // The voice's own sheet is not what the driver means.
+        controller.send(DeckEvent.CloseSheet)
+        DeckService.running.value?.goBack()
+        return getString(R.string.talk_done)
+    }
     controller.send(
         when (command) {
             is Command.Show -> DeckEvent.ShowLayout(command.slot)

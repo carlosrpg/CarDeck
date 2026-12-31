@@ -64,6 +64,7 @@ class WindowEngine(
 
     /** The packages that the last [arrange] had to start. */
     private var started = emptySet<String>()
+    private var probes = 0
 
     /**
      * Makes the screen show exactly these apps. [targets]: package name, or `package/class`, to pixels; they must not overlap. For a
@@ -165,15 +166,17 @@ class WindowEngine(
         // Until its owner is known the deck would take the window for another app's.
         _arranging.value = mapOf(context.packageName to at)
         ProbeActivity.seen.value = null
-        ProbeActivity.wanted.value = true
+        ProbeActivity.wanted.value = ++probes
         try {
-            val flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION
-            if (start(Intent(context, ProbeActivity::class.java).addFlags(flags), options(FREEFORM, at)) != null) return null
+            // A task of its own each time: one that was cut short may still be closing.
+            val intent = Intent(context, ProbeActivity::class.java).putExtra(ProbeActivity.TURN, probes)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            if (start(intent, options(FREEFORM, at)) != null) return null
             val seen = withTimeoutOrNull(PROBE_MS) { ProbeActivity.seen.filterNotNull().first() }
             Log.i(TAG, "title bar: $seen, asked ${at.text()}")
             seen?.takeIf { it.bounds.near(at) && it.titleBar < at.height / 2 }?.titleBar
         } finally {
-            ProbeActivity.wanted.value = false
+            ProbeActivity.wanted.value = 0
             _arranging.value = emptyMap()
         }
     }
@@ -198,6 +201,11 @@ class WindowEngine(
     /** How many tasks each of [packages] has; more than one is a duplicate. Null: the task list cannot be read. */
     suspend fun taskCounts(packages: Set<String>): Map<String, Int>? =
         tasks.read()?.let { all -> packages.associateWith { p -> all.count { it.packageName == p && it.display == CENTRE } } }
+
+    /** An app that was given up has come to its place after all. */
+    fun adopt(app: String, at: PxRect) {
+        _placed.value += app to at
+    }
 
     /** Forgets the apps: the deck no longer floats. */
     fun release() {

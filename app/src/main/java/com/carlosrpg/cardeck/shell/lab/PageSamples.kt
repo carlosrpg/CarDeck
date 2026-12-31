@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +60,7 @@ import com.carlosrpg.cardeck.shell.Page
 import com.carlosrpg.cardeck.shell.deck
 import com.carlosrpg.cardeck.shell.on
 import com.carlosrpg.cardeck.theme.BigButton
+import com.carlosrpg.cardeck.theme.LocalDriver
 import com.carlosrpg.cardeck.theme.Segments
 import com.carlosrpg.cardeck.theme.Space
 import com.carlosrpg.cardeck.theme.ToggleRow
@@ -113,7 +115,7 @@ internal fun PageSamples(grid: Grid, start: Start) {
         }
     }
 
-    LazyColumn(
+    CompositionLocalProvider(LocalDriver provides side) { LazyColumn(
         state = rememberLazyListState(start.item), contentPadding = PaddingValues(bottom = 14.dp),
         verticalArrangement = spacedBy(Space.gap),
     ) {
@@ -172,7 +174,7 @@ internal fun PageSamples(grid: Grid, start: Start) {
         if (which == Page.CLUSTER) items(ClusterView.entries.drop(1)) {
             Sample(which, feeds = remember { Feeds() }, start = DeckConfig(cluster = it))
         }
-    }
+    } }
 }
 
 /** The settings, the first run and the editor over a deck of their own: everything on them works, and none of it is kept. */

@@ -40,7 +40,7 @@ import com.carlosrpg.cardeck.theme.press
 internal fun AlertsPage(actions: CardActions) {
     val state by actions.alerts.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.all) { actions.alerts.look() }
-    SheetFrame(stringResource(R.string.card_notifications), Modifier.fillMaxSize(), action = {
+    SheetFrame(stringResource(R.string.card_notifications), Modifier.fillMaxSize(), actions::goBack, action = {
         val shown = state.all.map { it.key }.toSet()
         if (shown.isNotEmpty()) BigButton(stringResource(R.string.alerts_clear)) { actions.alerts.dismiss(shown) }
     }) {

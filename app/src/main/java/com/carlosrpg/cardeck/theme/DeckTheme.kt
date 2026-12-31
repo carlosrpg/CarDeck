@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.carlosrpg.cardeck.model.DriverSide
 import com.carlosrpg.cardeck.model.Skin
 import com.carlosrpg.cardeck.model.ThemeMode
 
@@ -111,6 +112,9 @@ object DeckTheme {
     val palette: DeckPalette @Composable @ReadOnlyComposable get() = LocalPalette.current
     val window: WindowColors @Composable @ReadOnlyComposable get() = LocalWindowColors.current
 }
+
+/** Where a page has its way out. */
+val LocalDriver = staticCompositionLocalOf { DriverSide.LEFT }
 
 @Composable
 fun DeckTheme(skin: Skin, dark: Boolean, content: @Composable () -> Unit) {

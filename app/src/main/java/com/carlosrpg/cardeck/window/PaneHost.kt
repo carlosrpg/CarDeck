@@ -5,12 +5,16 @@ import android.content.Context
 import android.graphics.PixelFormat
 import android.util.Log
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.ComposeView
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.AbstractComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.Density
@@ -26,15 +30,30 @@ import com.carlosrpg.cardeck.model.PxRect
 /**
  * Our windows over the screen. Each one takes every touch in its bounds, drawn or not, unless it says otherwise. Main thread only. If
  * the system refuses one, all are removed and [onFailure] is called: a deck with a hole would let a tap reach what is behind it.
+ * [onBack]: Android's own Back, which only a pane that has the focus gets; without one it goes to the app in front.
  */
-class PaneHost<T>(private val owner: T, private val onFailure: (Throwable) -> Unit)
+class PaneHost<T>(private val owner: T, private val onBack: () -> Unit, private val onFailure: (Throwable) -> Unit)
     where T : Context, T : LifecycleOwner, T : SavedStateRegistryOwner {
 
     /** [context] made the window and has to remove it: the accessibility service for [bar] ones. */
     private class Pane(
-        val view: View, val context: Context, val bar: Boolean, var bounds: PxRect, var focusable: Boolean = false,
+        val view: PaneView, val context: Context, val bar: Boolean, var bounds: PxRect, var focusable: Boolean = false,
         var off: Boolean = false, val touchable: Boolean = true,
     )
+
+    private class PaneView(context: Context, private val onBack: () -> Unit) : AbstractComposeView(context) {
+        var content by mutableStateOf<@Composable () -> Unit>({})
+
+        @Composable
+        override fun Content() = content()
+
+        override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+            if (super.dispatchKeyEvent(event)) return true
+            if (event.keyCode != KeyEvent.KEYCODE_BACK) return false
+            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) onBack()
+            return true
+        }
+    }
 
     private val panes = LinkedHashMap<String, Pane>()
 
@@ -67,7 +86,7 @@ class PaneHost<T>(private val owner: T, private val onFailure: (Throwable) -> Un
         guarded {
             val old = panes[id]
             if (old != null && old.bar == bar) {
-                (old.view as ComposeView).setContent(drawn)
+                old.view.content = drawn
                 old.off = off
                 setVisibility(old)
                 if (old.bounds != bounds || old.focusable != focusable) {
@@ -79,11 +98,11 @@ class PaneHost<T>(private val owner: T, private val onFailure: (Throwable) -> Un
             }
             remove(id)
             val context: Context = if (bar) checkNotNull(DeckAccessibilityService.running.value) { "no accessibility service" } else owner
-            val view = ComposeView(context).apply {
+            val view = PaneView(context, onBack).apply {
                 setViewTreeLifecycleOwner(owner)
                 setViewTreeSavedStateRegistryOwner(owner)
                 setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
-                setContent(drawn)
+                this.content = drawn
             }
             add(id, Pane(view, context, bar, bounds, focusable, off, touchable))
         }

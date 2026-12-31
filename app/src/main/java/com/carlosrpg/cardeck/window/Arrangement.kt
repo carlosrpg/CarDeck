@@ -36,6 +36,20 @@ fun attributed(apps: List<AppWindow>, asked: Map<String, PxRect>, before: Set<St
     if (owner == null) w else w.copy(packageName = owner)
 }
 
+/** The apps that were given up for taking too long, and their places, where one may still come up. */
+fun List<AppReport>.waited() = filter { it.outcome == Outcome.TIMED_OUT }.associate { it.app.substringBefore('/') to it.target }
+
+/** The reports with those of [waited] that are among [apps] now in their places; null: none is. [others]: as in [attributed]. */
+fun List<AppReport>.withLate(apps: List<AppWindow>, others: Set<String>): List<AppReport>? {
+    val waited = waited()
+    val come = attributed(apps, waited, others).filter { w -> waited[w.packageName]?.near(w.bounds) == true }.map { it.packageName }
+    if (come.isEmpty()) return null
+    return map {
+        val late = it.outcome == Outcome.TIMED_OUT && it.app.substringBefore('/') in come
+        if (late) it.copy(outcome = Outcome.PLACED, bounds = it.target) else it
+    }
+}
+
 /**
  * Chooses the next step from what is on screen. [targets]: package to pixels, in the order to open them; they do not overlap.
  * Pure: the engine performs each step, waits, and asks again with what it sees then.

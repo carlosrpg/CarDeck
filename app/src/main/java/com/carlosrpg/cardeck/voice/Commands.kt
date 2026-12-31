@@ -12,6 +12,7 @@ sealed interface Command {
     data class Turn(val by: Int) : Command
     data class Go(val page: Page) : Command
     data object Home : Command
+    data object Back : Command
 }
 
 /**
@@ -20,6 +21,11 @@ sealed interface Command {
  */
 fun command(said: String, apps: List<Pair<String, String>>, layouts: List<String>): Command? {
     val words = words(said)
+    // Before the verbs, which "voltar" is too: "voltar ao Waze".
+    if (words.any { it in BACK }) {
+        if (words.all { it in BACK || it in GO }) return Command.Back
+        if (words.all { it in BACK || it in GO || it in LAYOUT }) return Command.Home
+    }
     val verbs = words.takeWhile { it in VERBS }.size
     // "Show open apps": what looks like a second verb may belong to the name.
     return if (verbs == 0) find(words, apps, layouts, asked = false)
@@ -69,6 +75,8 @@ private val VERBS = wordSet(
     "abrir abre abra open launch start run iniciar inicia inicie mostrar mostra mostre show ir va vai go ver veja see trocar troca " +
         "troque mudar muda mude switch change usar usa use voltar volta volte",
 )
+private val BACK = wordSet("voltar volta volte back")
+private val GO = wordSet("ir va go ao")
 private val HOME = wordSet("inicio inicial home")
 private val LAYOUT = wordSet("layout layouts leiaute")
 private val NEXT = wordSet("proximo seguinte outro next other another")

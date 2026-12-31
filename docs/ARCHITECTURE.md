@@ -230,7 +230,8 @@ header.
 bar itself; from 14 on that is off, in 15 it is gone, and whether the system draws one is up to the maker of the car. Before the first
 app comes the deck opens `ProbeActivity`, a transparent window of its own that takes no touch, in that app's place for half a second, and
 reads how far below the top of the window the content begins. The value is kept with the build of the system and the density, and measured
-again when either is another. Until then, or when it fails (the window did not come within 3 seconds or came up elsewhere; the next start tries again):
+again when either is another. Until then, or when it fails (the window did not come within 3 seconds or came up elsewhere; the next five
+starts then do without it, because it holds back the first app, and the one after them tries again):
 42 dp up to Android 13, none from 14 on. The diagnostics show the value and let the user choose "with" or "without"; the open windows then
 move by themselves. Not yet seen on the car.
 
@@ -239,8 +240,11 @@ wallpaper's look.
 
 **An app that leaves its place** by any other way (enlarged, dragged) hides the deck, as any app in front does. When nothing but the
 deck's own apps hid it, the deck puts them back by itself (`Strays`): once, and not again within a minute, so that it never fights the
-user or an app that insists. It then stays hidden until Home. It never does so with another app, the camera or a projection in front, or
+user or an app that insists. It then stays hidden until the car's Home button. It never does so with another app, the camera or a projection in front, or
 for an app that the deck itself opened over the whole screen.
+
+**An app that takes too long** to open gets a card that says so, with a line left open so that its window can be noticed under it. When it
+comes to its place after all, the card goes and the app is one of the deck's again (`withLate`).
 
 **An app that is gone** from its place for a second, closed or crashed, leaves a card that says so (`Lost`). After Back the layout
 returns instead, when the app had the whole centre, after a fifth of a second. The apps under it may show again when it closes: they are never taken for its screens.
@@ -302,14 +306,14 @@ updater looks while the deck can be seen.
   driver on the left; `DeckConfig.cards` gives the cards as shown.
 - **The rail can be hidden** (`showRail`, on at first), for more space: the cards and the app windows take its width. A button at the
   driver's end of the status strip hides and shows it, as does a switch in the settings. While it is hidden a button in the dock opens
-  it over the cards as a sheet for a moment, with all ten buttons. The eye stays where it is, and no hide rule depends on the rail.
+  it over the cards as a sheet for a moment, with all eight buttons. The eye stays where it is, and no hide rule depends on the rail.
 - **Restoring the presets** puts the three first layouts back in the dock and the two first app cards as they were; the user's own stay.
   An app card can be deleted only when no layout has it, and the two first ones never.
 - Three active layouts, changed with the dock's arrows. Any number of saved layouts. The user can edit, create, duplicate,
   rename and delete their own; editing a preset saves a copy.
-- Rail: five fixed buttons (Início, Voltar, Apps, Abertos, Ajustes) and five the user picks. Defaults: Cluster, Arquivos,
+- Rail: Apps, Abertos, the five that the user picks, Ajustes. Defaults: Cluster, Arquivos,
   Android Auto, CarPlay, Mensagens. Others offered: drive/battery mode, regeneration, auto hold, recirculation, A/C, voice,
-  notifications, trips, any installed app. There is no cameras button. The buttons of Mensagens and Avisos carry the number of what is new, as
+  notifications, trips, Início, Voltar, any installed app. There is no cameras button. The buttons of Mensagens and Avisos carry the number of what is new, as
   does the bell in the status strip.
 - A button for a mode of the car (drive, battery, regeneration) opens its values side by side in a sheet: none cycles.
 - Stored as versioned JSON; an unreadable or invalid file falls back to defaults and keeps the bad file beside it (`.bad`),
@@ -330,7 +334,7 @@ updater looks while the deck can be seen.
   will do: free, swap, does not fit (`LayoutDraft.drop`).
 - Each orientation is edited on its own, also the one that the screen does not have, drawn smaller. In a new layout the other one follows
   the one being drawn until it is touched.
-- A layout with no card in an orientation cannot be saved. Whatever shows something else (Início, the arrows, a page, an app) asks first
+- A layout with no card in an orientation cannot be saved. Whatever shows something else (the car's Home, the arrows, a page, an app) asks first
   when there are changes: save, discard or go on; and then does what was asked. The warning about video waits: no video is seen under it.
 - An app card is created and changed here and in the settings in one form (`DeckState.form`), and is saved at once: it is the same card in
   every layout. The form asks before it drops changes or deletes the card.
@@ -338,13 +342,20 @@ updater looks while the deck can be seen.
 ## Behaviour
 
 - **First run**: look, layout and driver's side, permissions, the notice about video. Each choice is made at once. Skipping or finishing
-  sets `welcomed`; Início only puts it off until the next start. The settings open it again. Back goes one step back, and
+  sets `welcomed`; its close button and the car's Home only put it off until the next start. The settings open it again. Back goes one step back, and
   closes it on the first one.
 - **Settings**: tabs in `DeckState.detail`, side by side, so Back closes the page, after a form or a question (`DeckState.ask`) over it. A
   changed form, or a new name of a layout, asks first. In portrait the tabs are over the page, in landscape at the driver's side.
-- **Voltar**: closes the topmost of: warning or sheet, editor (asks when there are changes), page (first from a conversation or a trip to its list). With none open it sends Android's
+- **Ways back**: the rail has no Início and no Voltar unless the user puts them there, so nothing may need them. Every page has its close or
+  back button in its head, at the driver's end (`SheetFrame`, `LocalDriver`); an app over the centre and a zoomed card have "back to the
+  layout" in the header at the same end; the dock's arrows and the layout's name also bring the layout back. A test in `DeckStateTest` goes
+  through all of them. By voice: "voltar" and "início".
+- **Android's own Back** goes to the window with the focus. Over the cards nothing of the deck has it, so the app in use gets it. A page, a
+  sheet, the editor and a question take the focus and are closed by it as by Voltar (`PaneHost`), or it would act unseen on the app below.
+  The car's gesture, a swipe from the edge of the screen, was not yet seen with the deck.
+- **Voltar** (a button that the user may put on the rail, or by voice): closes the topmost of: warning or sheet, editor (asks when there are changes), page (first from a conversation or a trip to its list). With none open it sends Android's
   Back to the app in use (accessibility service); an app in the centre area that has nothing to go back to closes and the layout returns.
-- **Início**: closes everything and shows the active layout. **Apps**: every installed app with search, whose text
+- **Início** (the same, and the car's Home button): closes everything and shows the active layout. **Apps**: every installed app with search, whose text
   and place in the list are kept for the next time; one opens over the whole
   centre area with the bars still visible. **Abertos**: the three active layouts and the running apps.
   Known limit: an app that closed by itself is opened again when a page is opened and closed.
@@ -507,7 +518,7 @@ in the prototype's units: 1 dp is one unit, 900 across the short side. The diagn
 - `ContrastTest` keeps every text at 4.5:1 or better on what can be behind it. A new colour or surface goes in it.
 - Disabled is faded; a value the car does not give is null, shown as a dash, and takes no touch. A slider reports only its release,
   and not a vertical swipe; the caller then shows the asked value until the car answers.
-- A rail button makes a long name narrower or smaller, never cut. At ten buttons on a landscape screen there is room for two short lines.
+- A rail button makes a long name narrower or smaller, never cut. With eight buttons they are 121 units high on a portrait screen and 84 on a landscape one.
 
 Touch targets at least 76 px at 1440x1920; when in doubt, larger. English and Brazilian Portuguese (`values`, `values-pt-rBR`);
 no hard-coded text. No binary fonts for now: system families only.

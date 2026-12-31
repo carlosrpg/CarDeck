@@ -241,7 +241,7 @@ private fun Bar() {
     var fan by remember { mutableIntStateOf(3) }
     var layout by remember { mutableIntStateOf(0) }
     DeckBar(Modifier.height(96.dp)) {
-        Pager(stringResource(R.string.gallery_layout), 3, layout) { layout = (layout + it).mod(3) }
+        Pager(stringResource(R.string.gallery_layout), 3, layout, onName = {}) { layout = (layout + it).mod(3) }
         Stepper(
             "$temperature°", stringResource(R.string.label_temperature), canLess = temperature > 16, canMore = temperature < 30,
             onLess = { temperature-- }, onMore = { temperature++ },
@@ -260,8 +260,8 @@ private fun Controls() {
     var fan by remember { mutableIntStateOf(3) }
     Row(Modifier.height(124.dp), spacedBy(Space.gap)) {
         val rail = Modifier.size(92.dp, 124.dp)
-        RailButton(DeckIcon.HOME, stringResource(R.string.rail_home), rail, on = true, fixed = true) {}
-        RailButton(DeckIcon.BACK, stringResource(R.string.rail_back), rail, fixed = true) {}
+        RailButton(DeckIcon.APPS, stringResource(R.string.rail_apps), rail, on = true, fixed = true) {}
+        RailButton(DeckIcon.OPEN_APPS, stringResource(R.string.rail_open), rail, fixed = true) {}
         RailButton(DeckIcon.CLUSTER, "Cluster", rail, on = true) {}
         RailButton(DeckIcon.MESSAGE, stringResource(R.string.gallery_messages), rail) {}
         DeckCard(Modifier.weight(1f).fillMaxHeight(), BuiltinCard.CLIMATE, stringResource(R.string.gallery_fan_level, fan)) {
@@ -273,15 +273,15 @@ private fun Controls() {
     }
 }
 
-/** The longest names of the rail, on buttons as high as ten of them are on a portrait and on a landscape screen. */
+/** The longest names of the rail, on buttons as high as eight of them are on a portrait and on a landscape screen. */
 @Composable
 private fun Rail() = Column(verticalArrangement = spacedBy(7.dp)) {
-    for (height in listOf(95, 65)) Row(horizontalArrangement = spacedBy(7.dp)) {
+    for (height in listOf(121, 84)) Row(horizontalArrangement = spacedBy(7.dp)) {
         listOf(
             DeckIcon.ANDROID_AUTO to "Android Auto", DeckIcon.NOTIFICATIONS to stringResource(R.string.gallery_notifications),
             DeckIcon.SETTINGS to stringResource(R.string.gallery_settings), DeckIcon.MESSAGE to stringResource(R.string.gallery_messages),
             DeckIcon.RECIRCULATION to stringResource(R.string.gallery_recirculation), DeckIcon.CLOSE to stringResource(R.string.leave),
-        ).forEach { (icon, name) -> RailButton(icon, name, Modifier.size(91.dp, height.dp)) {} }
+        ).forEach { (icon, name) -> RailButton(icon, name, Modifier.size(91.dp, height.dp), size = TextSize.LABEL) {} }
     }
 }
 
@@ -324,7 +324,10 @@ private fun Lists() = SheetFrame(stringResource(R.string.gallery_lists), Modifie
     Row(horizontalArrangement = spacedBy(Space.gap)) {
         TextLine(text, stringResource(R.string.search), Modifier.weight(1f), DeckIcon.SEARCH) { text = it }
     }
-    AppHeader({ Glyph(DeckIcon.NAVIGATE) }, "Waze", stringResource(R.string.gallery_app_label), Modifier.fillMaxWidth().height(48.dp)) {}
+    for (back in listOf(null, {})) {
+        val label = stringResource(R.string.gallery_app_label)
+        AppHeader({ Glyph(DeckIcon.NAVIGATE) }, "Waze", label, Modifier.fillMaxWidth().height(56.dp), onBack = back) {}
+    }
 }
 
 @Composable

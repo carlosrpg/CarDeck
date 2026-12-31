@@ -124,7 +124,8 @@ class DeckFrame(
 
     fun cell(rect: CellRect) = grid.toPx(rect, centre, gap)
 
-    val headerHeight = maxOf(u(48), caption)
+    /** Enough for a finger: with an app over the whole centre the way back is in it. */
+    val headerHeight = maxOf(u(56), caption)
 
     /** Where the window of the app in this cell goes. */
     fun window(rect: CellRect) = cell(rect).let { it.copy(top = it.top + headerHeight - caption) }

@@ -63,6 +63,8 @@ class CommandsTest {
         assertThat(said("apps abertos")).isEqualTo(Command.Go(Page.OPEN_APPS))
         assertThat(said("voltar para o início")).isEqualTo(Command.Home)
         assertThat(said("go home")).isEqualTo(Command.Home)
+        for (back in listOf("voltar", "volta", "back", "go back")) assertThat(said(back)).isEqualTo(Command.Back)
+        assertThat(said("voltar ao layout")).isEqualTo(Command.Home)
     }
 
     @Test

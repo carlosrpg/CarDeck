@@ -35,6 +35,31 @@ fun titleBarHeight(choice: TitleBarChoice, measured: Int?, sdk: Int, usual: Int)
     TitleBarChoice.AUTO -> measured ?: if (sdk <= Build.VERSION_CODES.TIRAMISU) usual else 0
 }
 
+/** When to measure, in a start of the app. [waits]: how many starts to leave out, after one in which it failed. */
+class Attempts(private var waits: Int, private val keep: (Int) -> Unit) {
+    /** Null: not asked in this start. */
+    private var left: Int? = null
+
+    /** Each time that it was cut short, but not for ever. */
+    fun may(): Boolean {
+        val n = left ?: if (waits > 0) 0.also { keep(--waits) } else TRIES
+        left = maxOf(n - 1, 0)
+        return n > 0
+    }
+
+    /** Each failure holds back the first app for seconds: a system that refuses the window is not asked at every start. */
+    fun failed() {
+        left = 0
+        waits = STARTS
+        keep(waits)
+    }
+
+    private companion object {
+        const val TRIES = 3
+        const val STARTS = 5
+    }
+}
+
 /** The height of that bar: measured once for each version of the system, unless the user knows better. */
 class TitleBar(private val context: Context) {
     /** [system]: where [height] was measured. */
@@ -48,29 +73,26 @@ class TitleBar(private val context: Context) {
         ),
     )
     val state: StateFlow<State> = _state.asStateFlow()
-    private var tries = 0
-
     private val density get() = context.resources.displayMetrics.density
     private val system get() = "${Build.FINGERPRINT} $density"
+    private val attempts = Attempts(if (store.getString("failed on", null) == system) store.getInt("waits", 0) else 0) { waits ->
+        store.edit { putInt("waits", waits).putString("failed on", system) }
+    }
 
     /** Null: not measured on this version of the system. */
     val measured get() = _state.value.run { height.takeIf { system == this@TitleBar.system } }
     val height get() = titleBarHeight(_state.value.choice, measured, Build.VERSION.SDK_INT, ceil(USUAL_DP * density).toInt())
 
-    /** Whether to measure now. Each time that it was cut short, but not for ever. */
-    fun mayMeasure() = measured == null && tries++ < TRIES
+    fun mayMeasure() = measured == null && attempts.may()
 
     fun choose(choice: TitleBarChoice) {
         store.edit { putString("choice", choice.name) }
         _state.update { it.copy(choice = choice) }
     }
 
-    /** Null: it did not work, and is not tried again until the next start. */
+    /** Null: it did not work. */
     fun measured(height: Int?) {
-        if (height == null) {
-            tries = TRIES
-            return
-        }
+        if (height == null) return attempts.failed()
         val here = system
         store.edit { putInt("height", height).putString("system", here) }
         _state.update { it.copy(height = height, system = here) }
@@ -79,7 +101,6 @@ class TitleBar(private val context: Context) {
     private companion object {
         /** 57 pixels on the Android 11 emulator. */
         const val USUAL_DP = 42
-        const val TRIES = 3
     }
 }
 
@@ -95,16 +116,18 @@ class ProbeActivity : ComponentActivity() {
         val content = View(this)
         setContentView(content)
         // Counts from the moment that the window is there. A bar of the system's own may come a little after it.
-        content.postDelayed({ seen.value = look(content) }, SETTLE_MS)
+        val turn = intent.getIntExtra(TURN, 0)
+        content.postDelayed({ if (wanted.value == turn) look(content)?.let { seen.value = it } }, SETTLE_MS)
         lifecycleScope.launch {
-            wanted.first { !it }
+            wanted.first { it != turn }
             finishAndRemoveTask()
         }
     }
 
-    private fun look(content: View): Seen {
+    /** Null: the window has gone. */
+    private fun look(content: View): Seen? {
+        val insets = content.rootWindowInsets ?: return null
         val at = windowManager.currentWindowMetrics.bounds
-        val insets = content.rootWindowInsets
         val top = IntArray(2).also(content::getLocationInWindow)[1] - insets.getInsets(WindowInsets.Type.statusBars()).top
         val told = insets.getInsets(WindowInsets.Type.captionBar()).top
         return Seen(PxRect(at.left, at.top, at.right, at.bottom), maxOf(top, told, 0))
@@ -113,8 +136,10 @@ class ProbeActivity : ComponentActivity() {
     companion object {
         private const val SETTLE_MS = 400L
 
-        /** False: it goes, also when it comes up too late. */
-        internal val wanted = MutableStateFlow(false)
+        internal const val TURN = "turn"
+
+        /** The number of the window that is waited for, each has its own; any other goes, also one that comes up too late. 0: none. */
+        internal val wanted = MutableStateFlow(0)
         internal val seen = MutableStateFlow<Seen?>(null)
     }
 }

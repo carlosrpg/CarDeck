@@ -30,7 +30,7 @@
     <string name="lab_working">Trabalhando, espere…</string>
     <string name="lab_not_ready">O serviço de acessibilidade não está ligado: ainda não dá para testar.</string>
     <string name="title_bar">Barra de título dos apps</string>
-    <string name="title_bar_how">O Android pode desenhar uma barra com botões no topo de cada app, e o CarDeck a cobre. Se o topo dos apps aparecer cortado, escolha “Sem barra de título”; se os botões de maximizar e fechar aparecerem, escolha “Com barra de título”.</string>
+    <string name="title_bar_how">O Android pode desenhar uma barra com botões no topo de cada app, e o CarDeck a cobre. Se o topo dos apps aparecer cortado, escolha “Sem barra de título”; se os botões de maximizar e fechar aparecerem, escolha “Com barra de título”. Os apps se ajustam sozinhos quando você volta ao deck.</string>
     <string name="title_bar_is">Medida: %1$s. Em uso: %2$s.</string>
     <string name="title_bar_unknown">ainda não</string>
     <string name="title_bar_auto">Automático</string>
@@ -483,7 +483,7 @@
     <string name="layouts_restore_title">Restaurar os layouts prontos?</string>
     <string name="layouts_restore_text">A barra inferior e os cards Navegação e Vídeo voltam a ser como no início. Seus layouts continuam na lista.</string>
     <string name="rail_places">Seus cinco botões</string>
-    <string name="rail_places_how">Início, Voltar, Apps, Abertos e Ajustes são fixos. Toque em um dos seus cinco e depois no que ele deve ser.</string>
+    <string name="rail_places_how">Apps, Abertos e Ajustes são fixos. Toque em um dos seus cinco e depois no que ele deve ser.</string>
     <string name="rail_actions">Ações</string>
     <string name="rail_apps_too">Apps</string>
     <string name="rail_favourites_how">Escolha quais e em que ordem</string>

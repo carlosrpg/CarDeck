@@ -71,7 +71,6 @@
             android:name=".window.ProbeActivity"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:launchMode="singleTask"
             android:taskAffinity="com.carlosrpg.cardeck.probe"
             android:theme="@style/Theme.CarDeck.Unseen" />
 

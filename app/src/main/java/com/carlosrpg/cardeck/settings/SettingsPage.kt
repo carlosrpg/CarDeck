@@ -92,7 +92,7 @@ internal fun SettingsPage(
     val set = SetConfig { change -> send(DeckEvent.Configure { it.change() }) }
     val tab = SettingsTab.entries.find { it.name == state.detail } ?: SettingsTab.LAYOUTS
     val choose = { to: SettingsTab -> send(DeckEvent.Open(Page.SETTINGS, to.name)) }
-    SheetFrame(stringResource(R.string.rail_settings), Modifier.fillMaxSize()) {
+    SheetFrame(stringResource(R.string.rail_settings), Modifier.fillMaxSize(), { send(DeckEvent.Back) }) {
         val body = @Composable { modifier: Modifier ->
             Box(modifier) {
                 // Each from its own beginning.

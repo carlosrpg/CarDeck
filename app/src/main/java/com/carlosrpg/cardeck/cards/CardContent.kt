@@ -70,6 +70,9 @@ interface CardActions {
     val messagesInMotion: Boolean
     fun allowMessagesInMotion(on: Boolean)
 
+    /** Closes the page that is open. */
+    fun goBack()
+
     /** Opens their page. */
     fun showAlerts()
 

@@ -74,7 +74,7 @@ internal fun ClusterPage(
     var place by remember { mutableIntStateOf(CLUSTER_SIDE) }
     val map = config.cluster == ClusterView.WAZE || config.cluster == ClusterView.GOOGLE_MAPS
     val widgets = config.cluster == ClusterView.WIDGETS || map && config.clusterWidgets
-    SheetFrame(stringResource(R.string.cluster_title), Modifier.fillMaxSize()) {
+    SheetFrame(stringResource(R.string.cluster_title), Modifier.fillMaxSize(), actions::goBack) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val choice = @Composable { modifier: Modifier ->
                 Column(modifier, spacedBy(Space.gap)) {

@@ -16,7 +16,6 @@ import android.util.Log
 import android.view.WindowInsets
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import androidx.savedstate.SavedStateRegistry
@@ -50,6 +49,8 @@ import com.carlosrpg.cardeck.window.cut
 import com.carlosrpg.cardeck.window.hideReason
 import com.carlosrpg.cardeck.window.text
 import com.carlosrpg.cardeck.window.tiles
+import com.carlosrpg.cardeck.window.waited
+import com.carlosrpg.cardeck.window.withLate
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -220,7 +221,8 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         super.onCreate()
         startForeground(NOTIFICATION_ID, notification())
         engine = WindowEngine(this, BackdropActivity::class.java, DeckAccessibilityService::current, Tasks(this, lifecycleScope))
-        panes = PaneHost(this) { stopFloating() }
+        // The diagnostics have pages of their own.
+        panes = PaneHost(this, { if (following) controller.send(DeckEvent.Back) }) { stopFloating() }
         measure()
         if (wasOpen(this)) {
             val returns = store.getString("returns", null).orEmpty().split(',').mapNotNull(String::toLongOrNull)
@@ -431,6 +433,11 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         draw()
     }
 
+    /** As Android's own Back would: the topmost thing of the deck, or else the app in use. */
+    fun goBack() {
+        if (controller.send(DeckEvent.Back)) back()
+    }
+
     /** For the app in use. An app over the centre that is not there has nothing to go back to: the layout returns. */
     fun back() {
         val state = controller.state.value ?: return
@@ -582,8 +589,19 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             controller.send(DeckEvent.PanesGone)
         }
         val screen = DeckAccessibilityService.current()
+        val waited = _arranged.value.orEmpty().waited()
+        val late = _arranged.value?.withLate(screen?.apps.orEmpty(), engine.others)
+        if (late != null) {
+            (waited.keys - late.waited().keys).forEach {
+                Log.i(TAG, "late: $it")
+                engine.adopt(it, waited.getValue(it))
+                past = past.copy(whole = past.whole - it)
+            }
+            _arranged.value = late
+        }
         val reason = if (missing) HideReason.SCREEN_UNKNOWN else hideReason(
-            deck.signals.gear(), deck.signals.camera(), screen, engine.placed.value, engine.arranging.value, ownPage.value,
+            deck.signals.gear(), deck.signals.camera(), screen, waited + engine.placed.value, engine.arranging.value,
+            ownPage.value,
         )
         if (reason != _state.value.hidden) Log.i(TAG, "hidden: $reason ${screen?.apps?.map { "${it.packageName} ${it.bounds.text()}" }}")
         val was = panes.hidden
@@ -612,20 +630,19 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             if (may == true) engine.showBackdrop()
         }
         // Both have to see every look, so neither may be skipped.
-        val late = leftovers.toCover(reason, apps, engine.placed.value, now)
+        val leftover = leftovers.toCover(reason, apps, engine.placed.value, now)
         val stray = strays.toReturn(reason, apps, cells + engine.placed.value, now)
         if (onPurpose) strays.forget()
         if (following) past = past.seen(reason, strays.alone, raise)
-        if (late || stray && !onPurpose) engine.showBackdrop()
+        if (leftover || stray && !onPurpose) engine.showBackdrop()
         if (reason != null) return
         if ((screen?.keyboard != null) != keyboard) {
             keyboard = !keyboard
             draw()
         }
-        if (was) {
-            arrangeIfNeeded()
-            draw()
-        }
+        if (was) arrangeIfNeeded()
+        if (was || late != null) draw()
+        if (late != null) fitLater()
         lookForApps(screen ?: return)
     }
 
@@ -690,8 +707,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         arranging = lifecycleScope.launch {
             val reports = engine.arrange(wanted, frame.usable, leftovers.packages.toSet())
             // Given up, but it may still come up.
-            val slow = reports.filter { it.outcome == Outcome.TIMED_OUT }.associate { it.app.substringBefore('/') to it.target }
-            leftovers.cut(slow, SystemClock.elapsedRealtime())
+            leftovers.cut(reports.waited(), SystemClock.elapsedRealtime())
             _arranged.value = reports
             val (there, absent) = reports.partition { it.bounds != null }
             fun List<AppReport>.packages() = map { it.app.substringBefore('/') }.toSet()
@@ -699,11 +715,16 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             val opened = absent.filter { it.outcome != Outcome.NOT_INSTALLED && it.outcome != Outcome.ON_CLUSTER }
             past = past.copy(whole = past.whole - there.packages() + opened.packages())
             draw()
-            fitting = lifecycleScope.launch {
-                for (wait in FIT_MS) {
-                    delay(wait)
-                    if (scene?.sheet == null && !keyboard) engine.refitStarted()
-                }
+            fitLater()
+        }
+    }
+
+    private fun fitLater() {
+        fitting?.cancel()
+        fitting = lifecycleScope.launch {
+            for (wait in FIT_MS) {
+                delay(wait)
+                if (scene?.sheet == null && !keyboard) engine.refitStarted()
             }
         }
     }
@@ -757,7 +778,11 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         tiles.areas.forEachIndexed { i, area ->
             add("area $i", area.bounds.cut(frame.centre), focusable = now.focus in area.cards) { AreaCards(area.cards) { base.pane(it) } }
         }
-        absent.forEach { add("missing ${it.app}", frame.cell(base.apps.getValue(it.app))) { base.missing(it) } }
+        absent.forEach {
+            val cell = frame.cell(base.apps.getValue(it.app))
+            // It may still come up there, and has to be seen when it does.
+            add("missing ${it.app}", if (it.outcome == Outcome.TIMED_OUT) cell.butOneLine() else cell) { base.missing(it) }
+        }
         frame.edges(if (beneath == null) taken else emptyList()).forEachIndexed { i, r -> add("edge $i", r) { OnWallpaper {} } }
         tiles.gaps.forEachIndexed { i, r -> add("gap $i", r.cut(frame.centre)) { OnWallpaper {} } }
         if (scene == null) return
@@ -778,7 +803,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
     /** In the user's theme, and knowing its place on the screen. */
     private fun dressed(bounds: PxRect, content: @Composable () -> Unit): @Composable () -> Unit {
         val (config, place) = config to PanePlace(bounds, frame.screen)
-        return { DeckTheme(config.skin, config.mode.isDark()) { CompositionLocalProvider(LocalPlace provides place, content = content) } }
+        return { DeckTheme(config.skin, config.mode.isDark()) { Placed(place, config.driverSide, content) } }
     }
 
     private fun measure() {

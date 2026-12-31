@@ -66,7 +66,8 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
         state.grid,
         apps = state.windows,
         panes = state.spots.filter { it.app == null || it.app in state.closed }.associate { key(it) to it.cell },
-        focus = Scene.SHEET.takeIf { state.editor != null || state.page in WITH_TEXT },
+        // With the focus Android's own Back closes it; without it the app below would get that, unseen.
+        focus = Scene.SHEET.takeIf { state.covered },
         strip = { Strip(service, state) },
         // Under a page the windows stay where they were when a setting moves the rail: they must not show behind it.
         rail = { OnWallpaper { Rail(service, state) } },
@@ -75,7 +76,7 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
         missing = { Missing(service, state, it) },
         over = { app, bounds, report -> overApp(service, state, app, bounds, report, holdToEdit) },
         gone = { Gone(service, it) { service.retry() } },
-        sheet = if (state.editor != null || state.page != null || state.sheet != null || state.warning) { { Centre() } } else null,
+        sheet = if (state.covered) { { Centre() } } else null,
         again = { DeckScene(service, state).scene() },
     )
 
@@ -107,6 +108,10 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
     override val messagesInMotion get() = config.messagesInMotion
     override fun allowMessagesInMotion(on: Boolean) {
         service.controller.send(DeckEvent.Configure { it.copy(messagesInMotion = on) })
+    }
+
+    override fun goBack() {
+        service.controller.send(DeckEvent.Back)
     }
 
     override fun showAlerts() = show(Page.NOTIFICATIONS)
@@ -261,8 +266,6 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
     }
 }
 
-/** The pages with something to type in. */
-private val WITH_TEXT = setOf(Page.APPS, Page.FAVOURITES, Page.SETTINGS)
 private const val RISE_MS = 160
 
 /** Longer than Android's own, because the cards are full of buttons that a driver may press slowly. */
