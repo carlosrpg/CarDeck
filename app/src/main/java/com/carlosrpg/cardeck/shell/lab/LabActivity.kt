@@ -40,7 +40,6 @@ import com.carlosrpg.cardeck.theme.Words
 import com.carlosrpg.cardeck.window.Camera
 import com.carlosrpg.cardeck.window.DeckAccessibilityService
 import com.carlosrpg.cardeck.window.HideReason
-import com.carlosrpg.cardeck.window.Tasks
 import kotlinx.coroutines.launch
 
 /** "Diagnostics": starts the checks and shows their results, large enough to photograph. The deck stays away while it is in front. */
@@ -96,6 +95,8 @@ class LabActivity : ComponentActivity() {
                     BigButton(stringResource(R.string.lab_run_all), Modifier.weight(2f), main = true, size = 28) { run(Check.entries) }
                     BigButton(stringResource(R.string.open_deck), Modifier.weight(1f), size = 24) {
                         startActivity(Intent(this@LabActivity, BackdropActivity::class.java))
+                        // Left open, it would come up over the deck when the process is started again.
+                        finishAndRemoveTask()
                     }
                     BigButton(stringResource(R.string.leave), Modifier.weight(1f), size = 24) {
                         DeckService.running.value?.leave()
@@ -105,7 +106,7 @@ class LabActivity : ComponentActivity() {
             }
             item { BigButton(stringResource(R.string.gallery_open), Modifier.fillMaxWidth(), size = 24) { gallery = true } }
             if (access == null) item { Words(stringResource(R.string.lab_not_ready), size = 24, color = warn) }
-            if (!Tasks.readable(this@LabActivity)) item { Commands(Permissions.TASKS) }
+            Permissions.lacking(this@LabActivity).minus(Permissions.ACCESSIBILITY).forEach { item { Commands(it) } }
             item { Words(stringResource(R.string.lab_apps), size = 22) }
             itemsIndexed(state.apps) { i, pkg ->
                 BigButton("${i + 1}: ${installed.firstOrNull { it.first == pkg }?.second ?: pkg}", Modifier.fillMaxWidth(), size = 24) { picking = i }
@@ -124,7 +125,10 @@ class LabActivity : ComponentActivity() {
                 }
                 Words(stringResource(R.string.lab_try_camera), size = 22)
             }
-            deck.mock?.let { item { MockButtons(it) } }
+            deck.mock?.let {
+                item { MockButtons(it) }
+                item { MockFeedButtons() }
+            }
             item { CarValues(deck.car) }
             deck.mock?.let { item { MockCarButtons(it.bus, deck.car) } }
             items(Check.entries) { check ->

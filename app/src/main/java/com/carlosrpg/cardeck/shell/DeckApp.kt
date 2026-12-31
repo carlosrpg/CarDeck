@@ -8,15 +8,23 @@ import app.jconfig.carbus.carinfo.CarBus
 import app.jconfig.carbus.carinfo.CarInfoProxy
 import app.jconfig.carbus.carinfo.TelemetryIds
 import app.jconfig.carbus.carinfo.VDEventCarInfo
+import app.jconfig.carbus.media.CarMedia
+import app.jconfig.carbus.media.VdbusCarMedia
 import app.jconfig.carbus.mock.MockBus
 import app.jconfig.carbus.mock.MockCarEventTransport
+import app.jconfig.carbus.mock.MockCarMedia
 import app.jconfig.carbus.vdbus.CarEventClient
 import com.carlosrpg.cardeck.BuildConfig
 import com.carlosrpg.cardeck.apps.Apps
 import com.carlosrpg.cardeck.car.CarRepository
+import com.carlosrpg.cardeck.car.GpsSpeed
 import com.carlosrpg.cardeck.car.MockCar
+import com.carlosrpg.cardeck.media.MediaRepository
 import com.carlosrpg.cardeck.model.ConfigStore
+import com.carlosrpg.cardeck.nav.NavFeed
 import com.carlosrpg.cardeck.shell.lab.Lab
+import com.carlosrpg.cardeck.shell.lab.simulatedForecast
+import com.carlosrpg.cardeck.weather.WeatherRepository
 import com.carlosrpg.cardeck.window.CarSignals
 import com.carlosrpg.cardeck.window.DeckAccessibilityService
 import com.carlosrpg.cardeck.window.RvcSignal
@@ -26,6 +34,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** What the whole process shares, wired by hand. */
@@ -38,6 +51,20 @@ class DeckApp : Application() {
     val mock = if (BuildConfig.USE_MOCK) MockSignals() else null
     lateinit var controller: DeckController private set
     val apps by lazy { Apps(this, scope) }
+    val gps by lazy { GpsSpeed(this) }
+    lateinit var media: MediaRepository private set
+    val nav by lazy { NavFeed(this, scope) }
+    val weather by lazy { WeatherRepository(this, scope, mock?.let { { simulatedForecast() } }) }
+
+    /** Given over adb, with no callback to the app. */
+    val notificationAccess: StateFlow<Boolean> by lazy {
+        flow {
+            while (true) {
+                emit(Permissions.hearsNotifications(this@DeckApp))
+                delay(ACCESS_MS)
+            }
+        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.WhileSubscribed(), true)
+    }
     val lab by lazy { Lab(this) }
 
     override fun onCreate() {
@@ -45,15 +72,11 @@ class DeckApp : Application() {
         val bus: CarBus = mock?.bus ?: CarInfoProxy
         // On the main thread, or the vendor's proxy never connects.
         bus.init(this)
-        val events = mock?.let { CarEventClient(MockCarEventTransport(it.events)) } ?: try {
-            CarEventClient.create(this)
-        } catch (e: RuntimeException) {
-            null.also { Log.w(TAG, "no VDBus", e) }
-        } catch (e: LinkageError) {
-            null.also { Log.w(TAG, "no VDBus", e) }
-        }
+        val events = mock?.let { CarEventClient(MockCarEventTransport(it.events)) } ?: vendor { CarEventClient.create(this) }
+        val carMedia: CarMedia? = if (mock != null) MockCarMedia() else vendor { VdbusCarMedia.create(this).apply { bind() } }
+        media = MediaRepository(this, scope, carMedia)
         signals = CarSignals(bus, events)
-        car = CarRepository(bus, scope, signals::gear, ::hideClimatePanel)
+        car = CarRepository(bus, scope, signals::gear, ::hideClimatePanel, gps = gps::kmh)
         controller = DeckController(ConfigStore(File(filesDir, "deck.json")), scope).apply { start(apps::packages) }
         apps.start { controller.send(DeckEvent.Installed(it)) }
         scope.launch { DeckAccessibilityService.running.collect { if (it != null) DeckService.startAgain(this@DeckApp) } }
@@ -62,6 +85,15 @@ class DeckApp : Application() {
             delay(BIND_GRACE_MS)
             DeckAccessibilityService.enable(this@DeckApp)
         }
+    }
+
+    /** Null when the vendor's client cannot start here. */
+    private fun <T : Any> vendor(start: () -> T): T? = try {
+        start()
+    } catch (e: RuntimeException) {
+        null.also { Log.w(TAG, "no VDBus", e) }
+    } catch (e: LinkageError) {
+        null.also { Log.w(TAG, "no VDBus", e) }
     }
 
     /**
@@ -82,6 +114,7 @@ class DeckApp : Application() {
     private companion object {
         const val TAG = "DeckApp"
         const val BIND_GRACE_MS = 4_000L
+        const val ACCESS_MS = 3_000L
     }
 }
 

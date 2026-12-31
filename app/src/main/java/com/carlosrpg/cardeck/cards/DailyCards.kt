@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,6 +36,7 @@ import com.carlosrpg.cardeck.theme.DeckTheme
 import com.carlosrpg.cardeck.theme.FittedWords
 import com.carlosrpg.cardeck.theme.Glyph
 import com.carlosrpg.cardeck.theme.Numeral
+import com.carlosrpg.cardeck.theme.Words
 import com.carlosrpg.cardeck.theme.press
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
@@ -57,10 +59,12 @@ fun now(): LocalDateTime {
     return now
 }
 
-/** The time as large as the card allows, over the day. */
+/** The time as large as the card allows, over the day and, when it is known, the weather. */
 @Composable
-internal fun ClockCard() = DeckCard(Modifier.fillMaxSize(), BuiltinCard.CLOCK) {
+internal fun ClockCard(actions: CardActions) = DeckCard(Modifier.fillMaxSize(), BuiltinCard.CLOCK) {
     val now = now()
+    val weather by actions.weather.collectAsStateWithLifecycle()
+    val forecast = weather.forecast
     val locale = Locale.getDefault()
     val time = timeText(now, DateFormat.is24HourFormat(LocalContext.current), locale)
     val weekday = dateText(now, "EEEE", locale)
@@ -68,7 +72,7 @@ internal fun ClockCard() = DeckCard(Modifier.fillMaxSize(), BuiltinCard.CLOCK) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // Five characters are 2.6 times as wide as their size, in the widest digits.
         val oneLine = maxWidth >= 300.dp
-        val size = minOf(maxWidth.value / 2.65f, (maxHeight.value - 60) / 1.05f).toInt()
+        val size = minOf(maxWidth.value / 2.65f, (maxHeight.value - if (forecast == null) 60 else 124) / 1.05f).toInt()
         Column(Modifier.fillMaxSize(), spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
             Numeral(time, size)
             val muted = DeckTheme.colors.muted
@@ -78,6 +82,14 @@ internal fun ClockCard() = DeckCard(Modifier.fillMaxSize(), BuiltinCard.CLOCK) {
             } else {
                 FittedWords(weekday, line, 20, bold = true, align = TextAlign.Center)
                 FittedWords(date, line, color = muted, align = TextAlign.Center)
+            }
+            if (forecast != null) Row(line.padding(top = 6.dp), spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+                SkyArt(forecast.sky, forecast.isDay, 48.dp, label = stringResource(forecast.sky.label))
+                Numeral("${forecast.tempC}°", 28)
+                if (oneLine) Column {
+                    Words(stringResource(forecast.sky.label), size = 16, maxLines = 1)
+                    forecast.today()?.let { Words(range(it), size = 16, color = muted, maxLines = 1) }
+                }
             }
         }
     }

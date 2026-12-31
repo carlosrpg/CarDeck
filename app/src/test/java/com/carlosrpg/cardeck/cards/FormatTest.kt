@@ -79,4 +79,9 @@ class FormatTest {
         assertThat(dateText(at, "EEEE", Locale.US)).isEqualTo("Wednesday")
         assertThat(dateText(at, "EEE, d MMM", brazil)).isEqualTo("Qua, 30 dez")
     }
+
+    @Test
+    fun `the length of a track`() {
+        assertThat(listOf(0L, 65_900, 3_725_000).map(::lengthText)).containsExactly("0:00", "1:05", "1:02:05").inOrder()
+    }
 }

@@ -44,9 +44,15 @@ either missing the deck does not float: `BackdropActivity` shows what is missing
 
 | Command (`adb shell ...`) | For |
 |---|---|
-| `appops set com.carlosrpg.cardeck SYSTEM_ALERT_WINDOW allow` | The panes, and starting apps from the background |
-| `pm grant com.carlosrpg.cardeck android.permission.WRITE_SECURE_SETTINGS` | The app switches its own accessibility service on, and again after a force-stop; the other services stay in the list |
-| `pm grant com.carlosrpg.cardeck android.permission.DUMP` and `... PACKAGE_USAGE_STATS` | Recommended: moving an app that is already open ("App windows"). Without them the deck floats, but such an app may be refused its card |
+| `appops set --user 10 com.carlosrpg.cardeck SYSTEM_ALERT_WINDOW allow` | The panes, and starting apps from the background |
+| `pm grant --user 10 com.carlosrpg.cardeck android.permission.WRITE_SECURE_SETTINGS` | The app switches its own accessibility service on, and again after a force-stop; the other services stay in the list |
+| `pm grant --user 10 com.carlosrpg.cardeck android.permission.DUMP` and `... PACKAGE_USAGE_STATS` | Recommended: moving an app that is already open ("App windows"). Without them the deck floats, but such an app may be refused its card |
+| `cmd notification allow_listener com.carlosrpg.cardeck/.notifications.DeckNotificationListener 10` | The media of the apps and the next turn. Without it: only the car's own media, and no route |
+| `pm grant --user 10 com.carlosrpg.cardeck android.permission.ACCESS_COARSE_LOCATION`, the same with `ACCESS_FINE_LOCATION` and `ACCESS_BACKGROUND_LOCATION` | The weather, and the GPS speed as one more reason to refuse. Without them: neither |
+
+The car runs apps as user 10; the app writes the number of the user it runs as. What is missing is listed on the page of the backdrop (while
+the deck cannot float), in the diagnostics and at the top of the settings page, where a card's "How to allow" leads. Only the first two keep
+the deck from floating (`Permissions.missing`). The fine location is asked for because the car may have no source of a position but its GPS.
 
 ### When the deck must get out of the way
 
@@ -283,7 +289,30 @@ the room it gets and not by its name for a size; the gallery of the diagnostics 
 - Climate: the fan is the same control as the temperature. The passenger's has its place while the zones are apart and there is room.
 - Car mode: the values of each mode side by side. The drive mode is only in the larger sizes, because the car then shows its own picker.
   The hold target can be set only when the last reading of the car itself, not an asked value, is Forced (`canHold`).
-- Media, Navigation, Weather, Trips, Notifications and Messages are placeholders until their feeds exist.
+- Media: one cell high it is a strip, with buttons as high as the strip and the progress along its lower edge. A tap beside the buttons
+  opens the app that plays. What has no length (radio, live) shows no progress.
+- Navigation: only what the map app says; a part it leaves out is left out, not guessed. A tap opens the app; without a route the card offers
+  the user's map apps. Lanes and a button to stop the route, which QuickSettings has, are left out.
+- Weather: the pictures of the sky are drawn once and rendered in six ways (`WeatherArt`). The clock card shows the weather under the time.
+- Trips, Notifications and Messages are placeholders until their feeds exist.
+
+### Feeds
+
+- **Media** (`MediaRepository`): the media sessions of the apps, and the car's own sources (Bluetooth, USB, CarPlay, Android Auto, radio)
+  through `CarMedia`, polled every 2 s and only while no app plays. The one that plays has the card, an app before the car; when none does,
+  the one already on it stays, also after a restart (`chosenSession`, `CarPlace`). The car takes it from an app that does not play when its
+  source changes to another, because the radio never says that it plays. No answer from the car is not a change: it may be a read that failed.
+  An app that only loads has the card after one that plays, and the car is asked meanwhile. A command goes out only from a tap, to the car
+  one at a time. A car read that hangs, or an app's cover, is waited for, never repeated. Covers are decoded off the main thread at up to 512 px, again only when they change.
+- **Notifications** (`DeckNotificationListener`): the one listener of the app. It keeps nothing and passes each call on to the feeds, so a new
+  feed is one more line in it. Its class name is in the adb command: renaming it takes the access away.
+- **Navigation** (`NavFeed`, pure rules in `Route.kt`): a notification of the navigation category, or an ongoing one of a known map app.
+  The apps change the order of their texts, so each piece is known by its form (time, duration, distance), in English and Portuguese. The
+  turn comes from the patched Waze's own data, else the app's arrow as a one-colour shape, else the words.
+- **Weather** (`WeatherRepository`): Open-Meteo, no key. Only the position rounded to two decimals leaves the car, with no identifier, and
+  only while a card shows the weather: every 30 min; after a failure at 15 s, 30 s, 1, 2, 4 and then every 5 min. The place name comes from
+  Android's geocoder, for the same rounded position. The last answer is kept in the app's files and shown for up to 6 h.
+- The simulated media, route and weather are made only where `DeckApp.mock` is, or inside the gallery, which has actions of its own.
 
 QuickSettings (`../QuickSettings`, same owner, read-only for this project) is the reference implementation for car, media,
 navigation, weather, trips, notifications, messages and cluster. Port what is needed, cut what is not; keep its comments about
@@ -313,7 +342,8 @@ the car's quirks. Both apps can be installed together: never clear Trip B, never
   so that a double tap does not confirm, and at most 5 s after it (`CONFIRM_MS`). A card only shows "tap again" for that time.
 - **Below 10 km/h** must be proven: by item 119, the speed on the display, or by the gear in P read at the tap. Item 0 reads 0 on the
   move, so it can only refuse. Item 119 has no reading at a stop: standing in D is refused as well, and the driver is told to use P.
-  QuickSettings also holds the GPS speed against this gate; the deck has no location yet.
+  The GPS speed (`GpsSpeed`) can only refuse too, here and in the video rule: it is never shown and never proves that the car is slow. It takes
+  the positions other apps ask for (passive provider), up to 5 s old and 30 m wrong; below 5 km/h it counts as nothing.
 - Drive mode, which QuickSettings does not have, is gated as in the stock settings: ignition on, and in EV+ no way
   out of Eco. Snow, mud, sand and off-road are not offered, but Eco, Normal and Sport can be chosen from them, as on the stock page.
   Which modes this car has is not known; only Eco was seen. The windscreen defrost's item is not yet seen on the car.

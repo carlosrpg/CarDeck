@@ -23,6 +23,7 @@ import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.car.Verdict
 import com.carlosrpg.cardeck.cards.CardActions
 import com.carlosrpg.cardeck.cards.CardContent
+import com.carlosrpg.cardeck.media.MediaCommand
 import com.carlosrpg.cardeck.model.AppCardId
 import com.carlosrpg.cardeck.model.BuiltinCard
 import com.carlosrpg.cardeck.model.CellSize
@@ -66,6 +67,17 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
 
     override fun openApp(packageName: String) = service.openApp(packageName)
     override fun tell(control: suspend () -> Verdict) = service.tell(control)
+
+    override val media get() = service.deck.media.state
+    override fun command(command: MediaCommand) = service.deck.media.send(command)
+    override val route get() = service.deck.nav.route
+    override val mapApps get() = config.appCards.find { it.id == AppCardId.NAV.id }?.let { listOfNotNull(it.chosen) + it.apps }.orEmpty()
+    override val weather get() = service.deck.weather.state
+    override fun retryWeather() = service.deck.weather.retry()
+    override val notificationAccess get() = service.deck.notificationAccess
+    override fun showPermissions() {
+        service.controller.send(DeckEvent.Toggle(Page.SETTINGS))
+    }
 
     private fun key(spot: Spot) = spot.card?.key ?: "centre"
 

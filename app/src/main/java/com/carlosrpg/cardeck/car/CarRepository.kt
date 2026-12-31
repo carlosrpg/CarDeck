@@ -54,6 +54,7 @@ class CarRepository(
     /** Hides the car's climate panel at once, before the close request reaches the car. */
     private val hideClimatePanel: () -> Unit = {},
     private val now: () -> Long = SystemClock::elapsedRealtime,
+    private val gps: () -> Int? = { null },
 ) {
     private val _state = MutableStateFlow(CarState())
 
@@ -351,7 +352,7 @@ class CarRepository(
         // Taken in the same breath: tend() may put the last known gear back at any time.
         val seen = synchronized(lock) {
             publish {
-                car = decode(car, values.orEmpty(), groups)
+                car = decode(car, values.orEmpty(), groups).copy(gpsSpeedKmh = gps())
                 groups.forEach { readAt[it] = at }
             }
             car
@@ -380,7 +381,7 @@ class CarRepository(
         val at = now()
         publish {
             val old = groups.filterTo(HashSet()) { at - (readAt[it] ?: at) > STALE_MS }
-            car = decode(car, emptyMap(), old).copy(gear = gear())
+            car = decode(car, emptyMap(), old).copy(gear = gear(), gpsSpeedKmh = gps())
         }
     }
 

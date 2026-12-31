@@ -123,4 +123,26 @@ class GatesTest {
         assertThat(stepped(0, 1, FAN_RANGE)).isEqualTo(1) // off
         assertThat(stepped(0, -1, FAN_RANGE)).isNull()
     }
+
+    @Test
+    fun `the GPS can refuse, never allow`() {
+        assertThat(assistGate(Assist.AEB, on = true, confirmed = false, car.copy(gpsSpeedKmh = 10))).isEqualTo(no(Reason.TOO_FAST))
+        assertThat(assistGate(Assist.AEB, on = true, confirmed = false, car.copy(gpsSpeedKmh = 9))).isEqualTo(sent)
+        val fast = car.copy(speedKmh = 60, displaySpeedKmh = 60)
+        val unknown = car.copy(speedKmh = null, displaySpeedKmh = null)
+        for (gps in listOf(null, 0, 5)) {
+            assertThat(assistGate(Assist.AEB, on = true, confirmed = false, fast.copy(gpsSpeedKmh = gps))).isEqualTo(no(Reason.TOO_FAST))
+            assertThat(assistGate(Assist.AEB, on = true, confirmed = false, unknown.copy(gpsSpeedKmh = gps)))
+                .isEqualTo(no(Reason.NOT_PARKED))
+        }
+        assertThat(warningAfter(car.copy(gpsSpeedKmh = 60))).isEqualTo(FcwLevel.NEAR)
+    }
+
+    @Test
+    fun `an old GPS speed and the wandering of a car that stands count for nothing`() {
+        assertThat(gpsKmh(40, 1_000)).isEqualTo(40)
+        assertThat(gpsKmh(40, 6_000)).isNull()
+        assertThat(gpsKmh(40, -1)).isNull()
+        assertThat(gpsKmh(4, 0)).isNull()
+    }
 }
