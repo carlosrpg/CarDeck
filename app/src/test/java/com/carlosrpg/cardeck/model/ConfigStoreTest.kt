@@ -96,12 +96,12 @@ class ConfigStoreTest {
         val c = changed {
             put("active", listOf("painel", "painel", "gone", "duo"))
             put("selected", 7)
-            put("quick", listOf("voice", "nope", "voice", "app:"))
+            put("quick", listOf("regen", "nope", "regen", "app:", "cluster"))
         }
         assertThat(c.active).containsExactly("painel", "duo", "mini").inOrder()
         assertThat(c.selected).isEqualTo(2)
         assertThat(c.quick).containsExactly(
-            BuiltinAction.VOICE, BuiltinAction.CLUSTER, BuiltinAction.FILES, BuiltinAction.ANDROID_AUTO, BuiltinAction.CARPLAY,
+            BuiltinAction.REGEN, BuiltinAction.AC, BuiltinAction.FILES, BuiltinAction.ANDROID_AUTO, BuiltinAction.CARPLAY,
         ).inOrder()
     }
 

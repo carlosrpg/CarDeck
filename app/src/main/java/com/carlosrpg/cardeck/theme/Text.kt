@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
@@ -17,6 +18,7 @@ import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -59,7 +61,8 @@ internal fun FittedWords(text: String, width: Int) {
             measured.lineCount <= 2 && measured.multiParagraph.minIntrinsicWidth <= width
         } ?: narrow.last()
     }
-    Text(text, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val widest = with(LocalDensity.current) { width.toDp() }
+    Text(text, Modifier.widthIn(max = widest), style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 
 /** A title. */

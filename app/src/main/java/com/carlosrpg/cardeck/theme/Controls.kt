@@ -1,6 +1,7 @@
 package com.carlosrpg.cardeck.theme
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,6 +34,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
@@ -51,10 +53,12 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -230,11 +234,14 @@ fun IconButton(
     ) { Glyph(icon, label = label, size = size) }
 }
 
-/** A button of the rail. The [fixed] ones look different, and so does the one whose page is open. Its [text] is never cut inside a word. */
+/**
+ * A button of the rail. The [fixed] ones look different, and so does the one whose page is open. Its [text] is never cut inside a word.
+ * [picture], an app's own icon, takes the place of [icon].
+ */
 @Composable
 fun RailButton(
     icon: DeckIcon, text: String, modifier: Modifier = Modifier, on: Boolean = false, fixed: Boolean = false, enabled: Boolean = true,
-    onClick: () -> Unit,
+    picture: ImageBitmap? = null, onClick: () -> Unit,
 ) {
     val colors = DeckTheme.colors
     val (fill, ink) = when {
@@ -251,9 +258,11 @@ fun RailButton(
         ) {
             // Ten buttons on a landscape screen are 66 high, and two lines of text take 38 of them.
             val low = maxHeight < 76.dp
-            val width = constraints.maxWidth
+            // Not from edge to edge.
+            val width = with(LocalDensity.current) { (maxWidth - 8.dp).roundToPx() }
             Column(verticalArrangement = spacedBy(if (low) 2.dp else 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Glyph(icon, size = if (low) 25 else 30)
+                val size = if (low) 25 else 30
+                if (picture == null) Glyph(icon, size = size) else Image(picture, null, Modifier.size(size.dp))
                 FittedWords(text, width)
             }
         }
@@ -562,21 +571,27 @@ fun CheckRow(text: String, checked: Boolean, modifier: Modifier = Modifier, onCh
     }, {}) { onChange(!checked) }
 }
 
-/** The label of an app's window, over it. [name] null: no space for it. [many]: a tap opens the switcher. */
+/** The top of an app's card, which is one button. [mirrored]: the app's name is at the other end, where the driver is. */
 @Composable
-fun AppChip(
-    icon: @Composable () -> Unit, name: String?, label: String, modifier: Modifier = Modifier, many: Boolean = false, onClick: () -> Unit,
+fun AppHeader(
+    icon: @Composable () -> Unit, name: String, label: String, modifier: Modifier = Modifier, mirrored: Boolean = false,
+    onClick: () -> Unit,
 ) {
-    val colors = DeckTheme.window
+    val colors = DeckTheme.colors
+    val shape = DeckTheme.style.card.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize)
     Ink(colors.text) {
         Row(
-            modifier.sizeIn(minWidth = 60.dp, minHeight = 60.dp).semantics { contentDescription = label }
-                .press(RoundedCornerShape(18.dp), colors.back, onClick = onClick).padding(horizontal = 16.dp),
-            spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
+            modifier.semantics { contentDescription = label }.press(shape, colors.solid, onClick = onClick)
+                .border(1.dp, colors.line, shape).padding(horizontal = 18.dp),
+            spacedBy(10.dp), Alignment.CenterVertically,
         ) {
-            icon()
-            name?.let { Words(it, Modifier.clearAndSetSemantics { }, TextSize.LABEL, bold = true, maxLines = 1) }
-            if (many) Glyph(DeckIcon.CHEVRON_DOWN, size = 20)
+            val arrow = @Composable { Glyph(DeckIcon.CHEVRON_DOWN, size = 22, color = colors.muted) }
+            if (mirrored) arrow() else icon()
+            Words(
+                name, Modifier.weight(1f).clearAndSetSemantics { }, TextSize.LABEL, bold = true, maxLines = 1,
+                align = if (mirrored) TextAlign.End else null,
+            )
+            if (mirrored) icon() else arrow()
         }
     }
 }

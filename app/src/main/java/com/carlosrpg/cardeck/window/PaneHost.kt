@@ -24,14 +24,17 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.carlosrpg.cardeck.model.PxRect
 
 /**
- * Our windows over the screen. Each one takes every touch in its bounds, drawn or not. Main thread only. If the system refuses one,
- * all are removed and [onFailure] is called: a deck with a hole would let a tap reach what is behind it.
+ * Our windows over the screen. Each one takes every touch in its bounds, drawn or not, unless it says otherwise. Main thread only. If
+ * the system refuses one, all are removed and [onFailure] is called: a deck with a hole would let a tap reach what is behind it.
  */
 class PaneHost<T>(private val owner: T, private val onFailure: (Throwable) -> Unit)
     where T : Context, T : LifecycleOwner, T : SavedStateRegistryOwner {
 
     /** [context] made the window and has to remove it: the accessibility service for [bar] ones. */
-    private class Pane(val view: ComposeView, val context: Context, val bar: Boolean, var bounds: PxRect, var focusable: Boolean, var off: Boolean)
+    private class Pane(
+        val view: View, val context: Context, val bar: Boolean, var bounds: PxRect, var focusable: Boolean = false,
+        var off: Boolean = false, val touchable: Boolean = true,
+    )
 
     private val panes = LinkedHashMap<String, Pane>()
 
@@ -51,11 +54,11 @@ class PaneHost<T>(private val owner: T, private val onFailure: (Throwable) -> Un
     /**
      * Adds the pane [id], or moves and redraws it. Its content is measured in the prototype's units (1.dp is one pixel of the 900 wide
      * drawing). [bar]: above the car's own bars, through the accessibility service. A later pane is above an earlier one.
-     * [off]: not drawn and not touched, but it keeps its place in that order.
+     * [off]: not drawn and not touched, but it keeps its place in that order. [touchable] false: only a picture, touches go through it.
      */
     fun show(
         id: String, bounds: PxRect, unit: Float, bar: Boolean = false, focusable: Boolean = false, off: Boolean = false,
-        content: @Composable () -> Unit,
+        touchable: Boolean = true, content: @Composable () -> Unit,
     ) {
         if (bounds.width <= 0 || bounds.height <= 0) return remove(id)
         val drawn: @Composable () -> Unit = {
@@ -64,7 +67,7 @@ class PaneHost<T>(private val owner: T, private val onFailure: (Throwable) -> Un
         guarded {
             val old = panes[id]
             if (old != null && old.bar == bar) {
-                old.view.setContent(drawn)
+                (old.view as ComposeView).setContent(drawn)
                 old.off = off
                 setVisibility(old)
                 if (old.bounds != bounds || old.focusable != focusable) {
@@ -82,11 +85,25 @@ class PaneHost<T>(private val owner: T, private val onFailure: (Throwable) -> Un
                 setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
                 setContent(drawn)
             }
-            val pane = Pane(view, context, bar, bounds, focusable, off)
-            setVisibility(pane)
-            context.windows().addView(view, params(pane, id))
-            panes[id] = pane
+            add(id, Pane(view, context, bar, bounds, focusable, off, touchable))
         }
+    }
+
+    /** Takes the touches of [bounds], and draws nothing. */
+    fun block(id: String, bounds: PxRect) = guarded {
+        val old = panes[id]
+        if (old == null) {
+            add(id, Pane(View(owner), owner, bar = false, bounds))
+        } else if (old.bounds != bounds) {
+            old.bounds = bounds
+            old.update()
+        }
+    }
+
+    private fun add(id: String, pane: Pane) {
+        setVisibility(pane)
+        pane.context.windows().addView(pane.view, params(pane, id))
+        panes[id] = pane
     }
 
     /** Above every other of its layer, where only a window added last can be. Its content starts again if it has to move there. */
@@ -131,7 +148,7 @@ class PaneHost<T>(private val owner: T, private val onFailure: (Throwable) -> Un
             pane.bounds.width, pane.bounds.height, pane.bounds.left, pane.bounds.top,
             if (pane.bar) LayoutParams.TYPE_ACCESSIBILITY_OVERLAY else LayoutParams.TYPE_APPLICATION_OVERLAY,
             LayoutParams.FLAG_NOT_TOUCH_MODAL or LayoutParams.FLAG_LAYOUT_IN_SCREEN or LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-                if (pane.focusable) 0 else LayoutParams.FLAG_NOT_FOCUSABLE,
+                (if (pane.focusable) 0 else LayoutParams.FLAG_NOT_FOCUSABLE) or if (pane.touchable) 0 else LayoutParams.FLAG_NOT_TOUCHABLE,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.LEFT

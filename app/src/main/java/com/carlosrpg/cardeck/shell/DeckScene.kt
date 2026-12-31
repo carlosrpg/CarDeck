@@ -1,99 +1,126 @@
 package com.carlosrpg.cardeck.shell
 
-import android.content.Intent
-import androidx.compose.foundation.layout.Arrangement.spacedBy
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.carlosrpg.cardeck.R
+import com.carlosrpg.cardeck.cards.CardActions
+import com.carlosrpg.cardeck.cards.CardContent
 import com.carlosrpg.cardeck.model.AppCardId
 import com.carlosrpg.cardeck.model.BuiltinCard
-import com.carlosrpg.cardeck.model.CellRect
-import com.carlosrpg.cardeck.model.DeckConfig
-import com.carlosrpg.cardeck.model.Grid
-import com.carlosrpg.cardeck.shell.lab.LabActivity
+import com.carlosrpg.cardeck.model.CellSize
+import com.carlosrpg.cardeck.model.DriverSide
+import com.carlosrpg.cardeck.settings.SettingsPage
 import com.carlosrpg.cardeck.theme.BigButton
-import com.carlosrpg.cardeck.theme.DeckBar
-import com.carlosrpg.cardeck.theme.DeckCard
-import com.carlosrpg.cardeck.theme.DeckIcon
-import com.carlosrpg.cardeck.theme.Pager
-import com.carlosrpg.cardeck.theme.RailButton
-import com.carlosrpg.cardeck.theme.Space
-import com.carlosrpg.cardeck.theme.Words
-import com.carlosrpg.cardeck.window.AppReport
-import com.carlosrpg.cardeck.window.DeckAccessibilityService
-import com.carlosrpg.cardeck.window.Outcome
+import com.carlosrpg.cardeck.theme.CheckRow
+import com.carlosrpg.cardeck.theme.DeckTheme
+import com.carlosrpg.cardeck.theme.DialogFrame
+import com.carlosrpg.cardeck.window.DeckFrame
+import com.carlosrpg.cardeck.window.PROJECTIONS
 
-/** The active layout with its real apps; the other cards, the rail and the dock are placeholders until their own packages exist. */
-class DeckScene(private val service: DeckService, private val config: DeckConfig) {
-    fun scene(): Scene {
-        val grid = service.frame.grid
-        val (apps, rest) = config.placement(grid) { service.engine.resolve(it) != null }
-        return Scene(
-            grid, apps, rest, strip = { Strip() }, rail = { Rail() }, dock = { Dock() }, pane = { Placeholder(it) }, missing = { Missing(it) },
-            again = ::scene,
+/** Draws [state]: which windows and panes there are, and what is in each. */
+class DeckScene(private val service: DeckService, private val state: DeckState) : CardActions {
+    private val config get() = state.config
+
+    fun scene(): Scene = Scene(
+        state.grid,
+        apps = state.windows,
+        panes = state.spots.filter { it.app == null || it.app in state.closed }.associate { key(it) to it.cell },
+        focus = Scene.SHEET.takeIf { state.page == Page.APPS },
+        strip = { Strip(service, state) },
+        // Under a page the windows stay where they were when a setting moves the rail: they must not show behind it.
+        rail = { OnWallpaper { Rail(service, state) } },
+        dock = { Dock(service, state) },
+        pane = { id -> state.spots.find { key(it) == id }?.let { Pane(it) } },
+        missing = { Missing(service, state, it) },
+        over = { app, bounds, report -> overApp(service, state, app, bounds, report) },
+        gone = { Gone(service, it) { service.retry() } },
+        sheet = if (state.page != null || state.sheet != null || state.warning) { { Centre() } } else null,
+        again = { DeckScene(service, state).scene() },
+    )
+
+    override fun openApp(packageName: String) = service.openApp(packageName)
+    override fun say(text: String) = service.say(text)
+
+    private fun key(spot: Spot) = spot.card?.key ?: "centre"
+
+    @Composable
+    private fun Pane(spot: Spot) = when (val card = spot.card) {
+        is BuiltinCard -> CardContent(card, CellSize(spot.cell.cols, spot.cell.rows), this)
+        else -> if (spot.app == null) Empty(service, state, card as AppCardId) else Box {
+            Gone(service, spot.app) { service.controller.send(DeckEvent.Reopen(spot.app)) }
+            Header(service, state, spot.app, card as AppCardId?)
+        }
+    }
+
+    /** Everything that comes over the cards: a page, a sheet on it, and the warning above both. */
+    @Composable
+    private fun Centre() = Box(Modifier.fillMaxSize()) {
+        when (state.page) {
+            Page.APPS -> AppsPage(service, state)
+            Page.OPEN_APPS -> OpenAppsPage(service, state)
+            Page.SETTINGS -> SettingsPage(config, service)
+            null -> Unit
+        }
+        if (state.warning) return@Box Warning()
+        val sheet = state.sheet ?: return@Box
+        val shade = if (sheet is Sheet.Switcher) Color.Transparent else Color(0x88000000)
+        val outside = Modifier.pointerInput(Unit) { detectTapGestures { service.controller.send(DeckEvent.CloseSheet) } }
+        Box(Modifier.fillMaxSize().background(shade).then(outside))
+        when (sheet) {
+            is Sheet.Switcher -> Switcher(service, state, sheet.card)
+            is Sheet.Choice -> Choice(service, sheet.action, Modifier.align(Alignment.BottomCenter).fillMaxWidth())
+            Sheet.Rail -> Box(
+                Modifier.align(if (config.driverSide == DriverSide.LEFT) Alignment.CenterStart else Alignment.CenterEnd)
+                    .width(DeckFrame.RAIL.dp).fillMaxHeight().background(DeckTheme.colors.background, DeckTheme.style.button)
+                    .padding(vertical = 8.dp),
+            ) { Rail(service, state) }
+        }
+    }
+
+    @Composable
+    private fun Warning() {
+        val whole = state.fullScreen
+        var silent by remember { mutableStateOf(false) }
+        fun answer(answer: VideoAnswer) {
+            service.controller.send(DeckEvent.Video(answer, silent))
+            if (whole != null && answer == VideoAnswer.KEEP) service.openFullScreen(whole)
+        }
+        DialogFrame(
+            stringResource(R.string.video_title), stringResource(R.string.video_text),
+            extra = { CheckRow(stringResource(R.string.video_check), silent) { silent = it } },
+            actions = {
+                val button = Modifier.weight(1f).fillMaxHeight()
+                val careful = stringResource(if (whole == null) R.string.video_audio else R.string.video_not_open)
+                BigButton(careful, button, main = true) { answer(VideoAnswer.AUDIO) }
+                BigButton(stringResource(R.string.video_keep), button) { answer(VideoAnswer.KEEP) }
+            },
         )
-    }
-
-    @Composable
-    private fun Strip() = OnWallpaper {
-        Row(Modifier.fillMaxSize().padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically) {
-            Words(stringResource(R.string.app_name), bold = true)
-        }
-    }
-
-    @Composable
-    private fun Rail() = Column(Modifier.fillMaxSize().padding(horizontal = 13.dp), verticalArrangement = spacedBy(7.dp)) {
-        val button = Modifier.weight(1f).fillMaxWidth()
-        RailButton(DeckIcon.HOME, stringResource(R.string.rail_home), button, on = true, fixed = true) { service.open(config) }
-        RailButton(DeckIcon.BACK, stringResource(R.string.rail_back), button, fixed = true) {
-            DeckAccessibilityService.running.value?.back()
-        }
-        RailButton(DeckIcon.SETTINGS, stringResource(R.string.lab_title_short), button, fixed = true) {
-            service.startActivity(Intent(service, LabActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }
-        RailButton(DeckIcon.CLOSE, stringResource(R.string.leave), button, fixed = true) { service.leave() }
-        // The prototype's ten places; the others come with the real rail.
-        repeat(6) { Spacer(Modifier.weight(1f)) }
-    }
-
-    @Composable
-    private fun Dock() = OnWallpaper {
-        DeckBar(Modifier.fillMaxSize().padding(start = 14.dp, top = 12.dp, end = 14.dp, bottom = 14.dp)) {
-            Pager(config.currentLayout.run { name ?: id }, config.active.size, config.selected) { service.open(config.turn(it)) }
-        }
-    }
-
-    @Composable
-    private fun Placeholder(key: String) = DeckCard(Modifier.fillMaxSize(), BuiltinCard.entries.find { it.key == key }, title = key) {}
-
-    @Composable
-    private fun Missing(report: AppReport) = DeckCard(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize(), spacedBy(Space.gap, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-            Words(stringResource(if (report.outcome == Outcome.ON_CLUSTER) R.string.app_on_cluster else R.string.app_not_here, report.app))
-            BigButton(stringResource(R.string.open_in_centre), main = true) { service.openInCentre(report.app) }
-        }
     }
 }
 
-/**
- * The cells of the active layout on [grid]: of its apps by package, and of the other cards by key. One window per app: the first card
- * in reading order that comes to it keeps it.
- */
-fun DeckConfig.placement(grid: Grid, isInstalled: (String) -> Boolean): Pair<Map<String, CellRect>, Map<String, CellRect>> {
-    val apps = LinkedHashMap<String, CellRect>()
-    val rest = LinkedHashMap<String, CellRect>()
-    cards(currentLayout, grid).entries.sortedWith(compareBy({ it.value.row }, { it.value.col })).forEach { (id, cell) ->
-        val app = (id as? AppCardId)?.let(::appCard)?.appToShow { it !in apps && isInstalled(it) }
-        if (app != null) apps[app] = cell else rest[id.key] = cell
-    }
-    return apps to rest
+/** An app chosen by the user: over the centre, or over the whole screen when it cannot be in a window or is a phone's projection. */
+fun DeckService.openApp(app: String) {
+    if (app in PROJECTIONS || deck.apps.find(app)?.resizable == false) openWhole(app) else controller.send(DeckEvent.OpenApp(app))
+}
+
+/** An app chosen by the user, over the whole screen. Video asks first: the deck cannot warn while it is hidden. */
+fun DeckService.openWhole(app: String) {
+    if (controller.state.value?.mustAsk(app) == true) controller.send(DeckEvent.AskFullScreen(app)) else openFullScreen(app)
 }

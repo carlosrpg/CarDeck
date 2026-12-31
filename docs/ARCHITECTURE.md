@@ -5,8 +5,8 @@ no root, no system signature). It also runs in landscape. The approved design is
 (`design/renders/*.png` to look at, `design/project/` for exact layouts, colours and icons). The prototype's behaviour is
 the specification unless this file says otherwise.
 
-What is marked **unverified** was read in the firmware or in Android's sources, and never seen on the car. Say so in code
-comments, PRs and docs; an emulator pass is not proof for the car.
+What is marked **not yet seen on the car** is what we expect of it. Say so in code comments, PRs and docs; an emulator pass is not
+proof for the car.
 
 ## The screen
 
@@ -20,15 +20,16 @@ Nothing here is the system HOME app: the car does not allow replacing it. The de
 | Sheets | App switcher strip, editor, warning dialog | Above the panes, **between the strip and the dock**: in cover mode those two are on a higher layer, so a sheet never extends under them. A sheet or a page is `Scene.sheet`: one pane over the whole centre, kept above every other, and no app is moved while it is open. It may hold a text field: with the keyboard up the dock is not drawn, but its window stays, because a sheet whose neighbours change is made again and loses the focus |
 
 An overlay swallows touches even where it is transparent, so an app's area is a real hole: no window of ours there except
-small ones (the app card's chip) and untouchable decoration (rounded corners).
+the app's header and untouchable decoration (rounded corners).
 
 Only the panes over the car's own bars (status strip, dock) are `TYPE_ACCESSIBILITY_OVERLAY`; all others are
-`TYPE_APPLICATION_OVERLAY`, so the car's pop-ups stay visible over them. **Unverified** window layers: ours 31 and 12; the car's
-status bar 17, navigation bar 24, toasts 28, message pop-up 29, calls and climate panels 36-40 (above everything of ours).
+`TYPE_APPLICATION_OVERLAY`, so the car's pop-ups stay visible over them. Window layers, not yet seen on the
+car: ours 31 and 12; the car's status bar 17, navigation bar 24, toasts 28, message pop-up 29, calls and climate panels 36-40 (above
+everything of ours).
 
 ### The car's bars
 
-The car shows its bars whenever a freeform window is visible (**unverified**). Two modes (`DeckConfig.coverBars`):
+The car shows its bars whenever a freeform window is visible (not yet seen on the car). Two modes (`DeckConfig.coverBars`):
 - **Cover** (default): full screen; the strip and the dock cover the car's bars and are at least as tall.
 - **Fit** (chosen in the settings): everything inside the usable area, measured at run time.
 
@@ -63,7 +64,7 @@ car's own interface usable: no window outlives the process.
 One pixel of the margin beside the centre (`DeckFrame.eye`) is therefore open in every scene: no card, gap, sheet or zoomed app covers it.
 
 **The camera.** `rvc` has two signals, `VIDEO_SIGNAL` (786635) and `RVC_STATUS` (786634), both subscribed. As a safety net they are also
-read, **one after the other**, on connecting and then every 10 s. The pure class `CameraState` keeps them (**unverified** on the car):
+read, **one after the other**, on connecting and then every 10 s. The pure class `CameraState` keeps them (not yet seen on the car):
 
 | What `rvc` says | The deck |
 |---|---|
@@ -74,12 +75,12 @@ read, **one after the other**, on connecting and then every 10 s. The pure class
 | Not connected | Only the gear counts, and the diagnostics say so |
 | Disconnected while the camera was on | Hidden until that signal gives a real value again, or the gear is in P |
 
-A push always wins over a read that was asked for before it. Read in the firmware: the car's service keeps no value. Each read asks the
-camera's unit again, up to five times with a second between, and holds **one lock** all that time. A write needs the same lock, and the
-car's own 360 button is a write: reads in a hurry would make the driver's button wait. Pushes do not take it. So: never read more often,
-never both at once, and silence is 25 s, above 10 s plus two reads of 5 s. When the service gets no value it means to say 99 but adds
-one like to every status, so **100** arrives, and it can at any read, not only before the first value. Pushes are only ever 1 or 2. Never
-write to `rvc`: `AVM_ICON_PRESS` opens the camera. The diagnostics log how long the reads take.
+A push always wins over a read that was asked for before it. The car's service keeps no value: each read asks the camera's unit again, up
+to five times with a second between, and holds **one lock** all that time. A write needs the same lock, and the car's own 360 button is a
+write: reads in a hurry would make the driver's button wait. Pushes do not take it. So: never read more often, never both at once, and
+silence is 25 s, above 10 s plus two reads of 5 s. When the service gets no value it means to say 99 but adds one like to every status, so
+**100** arrives, and it can at any read, not only before the first value. Pushes are only ever 1 or 2. Never write to `rvc`:
+`AVM_ICON_PRESS` opens the camera. The diagnostics log how long the reads take.
 
 ### Coming back
 
@@ -88,14 +89,14 @@ also takes its accessibility service off the list, and the deck puts it back onl
 three times, then waits for the user, and never writes the list when it could not read it.
 
 The car's Home button starts the stock launcher and then sends the permission-free broadcast
-`com.desaysv.systemui.ACTION_CLICK_HOME_MENU_KEY`; the deck answers by showing the current layout (setting, on by default). It also starts with
-the car (setting, on by default). "Leave CarDeck" in the settings closes it until it is opened again or the car starts. If the system
+`com.desaysv.systemui.ACTION_CLICK_HOME_MENU_KEY`; the deck answers by showing the current layout (setting, on by default). It also starts
+with the car (setting, on by default). "Leave CarDeck" in the settings closes it until it is opened again or the car starts. If the system
 restarts the service by itself, perhaps after a crash, the deck waits for the user.
 
 ### App windows
 
 `WindowEngine` places one app at a time and checks its real bounds (accessibility windows) after each step, with a time limit. What each
-step should be is chosen by the pure `Arrangement`. **Unverified** on the car; the emulator column of "What was tried" says what it did.
+step should be is chosen by the pure `Arrangement`. Not yet seen on the car; the emulator column of "What was tried" says what it did.
 
 1. The app has no task: its explicit MAIN/LAUNCHER component, no package set, with launch bounds plus the bundle keys
    `android.activity.windowingMode=5` and `android.activity.forceFreeformWindowingMode=true`, flags `NEW_TASK | LAUNCH_ADJACENT` (as the
@@ -114,7 +115,8 @@ A screen of another package that comes up inside an app's cell (a sign-in, a per
 hides the deck, which returns when it closes. When steps are cut short (another layout, the camera), the app may still come up late: the
 backdrop covers it (`Leftovers`, at most five times in a row), but never an app that the deck did not open. The same for an app that was
 given up for taking too long. The apps are asked again only when their places
-changed or the deck was hidden. A scene belongs to one grid: when the screen turns it is built again.
+changed or the deck was hidden. A scene belongs to one grid: when the screen turns it is built again,
+and the deck comes to the front to place the apps, which Android has moved with the screen (only if it was showing until then).
 
 A zoomed card, or an app opened in the centre, is the same call with that one app; returning asks for the layout again.
 
@@ -127,8 +129,24 @@ A zoomed card, or an app opened in the centre, is the same call with that one ap
 | Duplicate tasks after all of it | None: one for each app |
 | Title bar of a freeform window | About 57 px at the top of the app, with maximize and close buttons |
 
-**Open: the title bar.** If the car draws it too, "maximize" makes the app full screen and the deck hides (`OTHER_APP`), and the app
-card's chip must not lie over it. The diagnostics page asks.
+**The header.** Every app card has a header of ours: one opaque, touchable pane across the window, as high as Android's title bar and at
+least 76 px, with the top corners of a card. It shows the app's icon and name on the driver's side and an arrow at the other end, and all
+of it opens the switcher. It is there while the app opens, plays only audio or is closed. It lies over the title bar, so that nobody can
+maximize, drag or close the window there: a touch that starts on the header never reaches the window. Whether the car draws a title bar
+is not yet seen on the car, and the diagnostics page asks. Its height is one value, `CAPTION_DP` in `DeckService`: with 0 the window
+starts below the header (`DeckFrame.window`). Two small untouchable panes give the bottom of the window the corners of a card, in the
+wallpaper's look.
+
+**An app that leaves its place** by any other way (enlarged, dragged) hides the deck, as any app in front does. When nothing but the
+deck's own apps hid it, the deck puts them back by itself (`Strays`): once, and not again within a minute, so that it never fights the
+user or an app that insists. It then stays hidden until Home. It never does so with another app, the camera or a projection in front, or
+for an app that the deck itself opened over the whole screen.
+
+**An app that is gone** from its place for a second, closed or crashed, leaves a card that says so (`Lost`). After Back the layout
+returns instead, when the app had the whole centre. The apps under it may show again when it closes: they are never taken for its screens.
+
+A pane over a whole app window (audio only, "is closed") leaves the window's last line of pixels open: Android stops listing a window
+that is covered completely, and the deck would take the app for gone.
 
 Never leave a duplicate task. An activity of ours that takes focus (permission prompt, settings intent) raises our task over the
 apps: run it in its own task and restore the layout's windows afterwards.
@@ -157,7 +175,9 @@ all) and tries every control against it.
 | `shell` | Deck service, controller (single source of UI state), bars, pages, sheets | everything |
 | `settings`, `editor` | The settings pages and the layout editor | `model`, `theme`, `shell` |
 
-One `DeckController` holds the UI state (`StateFlow<DeckState>`) and takes intents; its reducer is pure and unit tested.
+One `DeckController` holds the UI state (`StateFlow<DeckState>`) and takes intents; its reducer (`DeckState.on`) is pure and unit tested.
+The user's configuration is part of that state and has no other copy: the panes, the pages and the backdrop follow a change at once
+(`DeckEvent.Configure`), and it is saved by itself, off the main thread.
 Wiring is by hand in `DeckApp` (no DI library). Feeds are started only while something shows them.
 
 ## Model
@@ -165,20 +185,25 @@ Wiring is by hand in `DeckApp` (no DI library). Feeds are started only while som
 - Grid: portrait 6 columns x 12 rows, landscape 12 x 6. A card is a rectangle of whole cells.
 - `Layout` = id, name, cards for portrait and for landscape. Both must be valid on their own, and each is edited on its own. An
   orientation the user has not drawn (a new layout) is arranged from the other one; the editor says which cards found no space there.
-- Cards: built-in types (below), or an **app card**: a name plus one or more apps in order. With more than one app, its chip
-  opens a strip to switch the app drawn there; size and place never change. The choice is remembered. An app has one window: when two app cards of a layout come to the same app,
-  the first in reading order keeps it and the other shows its next app, or an empty state. In the other card's strip that app is shown
-  as unavailable.
+- Cards: built-in types (below), or an **app card**: a name plus one or more apps in order. Its header opens a
+  strip to switch the app drawn there, among those that are installed; size and place never change. The choice is remembered. An app has
+  one window: when two app cards of a layout come to the same app, the first in reading order keeps it and the other shows its next app, or
+  an empty state. In the other card's strip that app is shown as unavailable.
 - Favourites: apps in the user's order; none chosen, the card shows the first installed ones.
 - Presets: Duo, Mini, Navegar, Coluna, Painel, Cinema, exactly as in the prototype.
 - **Driver side.** Cards with buttons sit on the driver's side, map and video on the other. Presets are written for a driver on
   the left; the setting "driver on the right" mirrors columns and moves the rail. Every layout, the user's too, is stored as for a
   driver on the left; `DeckConfig.cards` gives the cards as shown.
+- **The rail can be hidden** (`showRail`, on at first), for more space: the cards and the app windows take its width. A button at the
+  driver's end of the status strip hides and shows it, as does a switch in the settings. While it is hidden a button in the dock opens
+  it over the cards as a sheet for a moment, with all ten buttons. The eye stays where it is, and no hide rule depends on the rail.
 - Three active layouts, changed with the dock's arrows. Any number of saved layouts. The user can edit, create, duplicate,
   rename and delete their own; editing a preset saves a copy.
 - Rail: five fixed buttons (Início, Voltar, Apps, Abertos, Ajustes) and five the user picks. Defaults: Cluster, Arquivos,
   Android Auto, CarPlay, Mensagens. Others offered: drive/battery mode, regeneration, auto hold, recirculation, A/C, voice,
-  notifications, any installed app. There is no cameras button.
+  notifications, any installed app. There is no cameras button. Until Cluster, Messages, voice and notifications exist they are not
+  offered (`BuiltinAction.works`), and A/C and Recircular stand in for the first two in the defaults.
+- A button for a mode of the car (drive, battery, regeneration) opens its values side by side in a sheet: none cycles.
 - Stored as versioned JSON; an unreadable or invalid file falls back to defaults and keeps the bad file beside it (`.bad`).
   Only what is broken falls back: one bad layout does not cost the others.
 
@@ -189,12 +214,23 @@ Wiring is by hand in `DeckApp` (no DI library). Feeds are started only while som
 - **Início**: closes everything and shows the active layout. **Apps**: every installed app with search; one opens over the whole
   centre area with the bars still visible. **Abertos**: the three active layouts and the running apps.
 - **Dock**: layout arrows, temperature, fan (same control), volume. Hidden while a keyboard is up.
-- **Tela cheia** in an app card's chip enlarges the card to the centre area, and back ("App windows").
+- **Closing an app** (Abertos): the deck stops showing it and asks Android to end it (`killBackgroundProcesses`). An ordinary app can do
+  no more: one that plays or navigates in the background goes on, and the page says so. A closed app stays closed until it is asked for.
+- An app that cannot be resized, and a phone projection, opens over the whole screen: the deck hides, and is back on its layout after it.
+- **Android Auto / CarPlay**: the projection app; when it cannot be opened, the page of the car's settings that connects a phone
+  (not yet seen on the car).
+- **Volume**: `AudioManager.adjustVolume`, as the wheel's buttons; the car shows its own bar.
+- **Tela cheia** in an app card's switcher enlarges the card to the centre area, and back; meanwhile the dock names the card ("App
+  windows").
 - **Cluster** button: page to choose what the instrument cluster shows: the car's own view, Waze, Google Maps, widgets only; and
   widgets over the map on/off.
 - **Video in motion**: an app marked as video, shown in a card or in the centre area while speed > 0, brings a warning: audio only
-  (a pane covers the video), or continue; "do not show again, at my own risk" starts unticked and can be undone in the settings. Unknown speed counts as moving.
-  The mark belongs to the app, not to the card (YouTube and Netflix at first; the user can mark others).
+  (a pane covers the video), or continue; "do not show again, at my own risk" starts unticked and can be undone in the settings. Unknown
+  speed counts as moving: a stop is only proven by 0 on the car's display or by the gear in P, so standing in D counts as moving. The
+  answer lasts until the car stops. The mark belongs to the app, not to the card (YouTube and Netflix at first; the user can mark others).
+  An app that opens over the whole screen while the car moves asks the same first, with "do not open" for an answer: its picture cannot be
+  covered there. **While the deck is hidden it cannot warn or cover anything**: a video that was put over the whole screen at a stop plays
+  on when the car moves.
 - Theme: six skins; dark, light or automatic (the car's day/night).
 
 ## Cards
@@ -240,17 +276,19 @@ the car's quirks. Both apps can be installed together: never clear Trip B, never
   QuickSettings also holds the GPS speed against this gate; the deck has no location yet.
 - Drive mode, which QuickSettings does not have, is gated as in the stock settings: ignition on, and in EV+ no way
   out of Eco. Snow, mud, sand and off-road are not offered, but Eco, Normal and Sport can be chosen from them, as on the stock page.
-  Which modes this car has is not known; only Eco was seen. **Unverified**, as is the windscreen defrost's item.
+  Which modes this car has is not known; only Eco was seen. The windscreen defrost's item is not yet seen on the car.
 - A change of drive mode, from anywhere, makes the car's settings app show its own full-screen picker over everything, the deck included,
-  until 5 s without a touch (static finding, **unverified**: the owner should look for it). So no button that cycles the modes.
-- Tyre pressures were seen right on the car in QuickSettings; the warning per wheel is **unverified**. No trip meter is ever written.
+  until 5 s without a touch (not yet seen on the car: the owner should look for it). So no button that cycles the modes.
+- Tyre pressures were seen right on the car in QuickSettings; the warning per wheel is not yet seen on the car. No trip meter is ever
+  written.
 
 ## Look and size
 
 Everything on screen is made of the controls in `theme` (`DeckTheme.colors`, `.style`, `Controls.kt`, `Gauge.kt`, `Text.kt`, `DeckIcon`),
 in the prototype's units: 1 dp is one unit, 900 across the short side. The diagnostics page has a gallery of all of them in any skin.
-- A window has a transparent background, and a card may be translucent: the wallpaper behind is the backdrop's. The strip and the dock
-  draw their own part of it (`OnWallpaper`), because the car's bars are behind them. The wallpaper is one picture, drawn once.
+- A window has a transparent background, and a card may be translucent: the wallpaper behind is the backdrop's. The strip, the dock, the
+  rail and the edges of an app's card draw their own part of it (`OnWallpaper`), because the car's bars or an app's window are behind them.
+  The wallpaper is one picture, drawn once.
 - No blur (Android 11 has none for us) and no shadows. The dark Aurora and Horizon cards are therefore denser than in the prototype.
 - `ContrastTest` keeps every text at 4.5:1 or better on what can be behind it. A new colour or surface goes in it.
 - Disabled is faded; a value the car does not give is null, shown as a dash, and takes no touch. A slider reports only its release,

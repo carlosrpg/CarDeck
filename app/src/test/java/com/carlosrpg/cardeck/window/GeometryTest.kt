@@ -16,7 +16,7 @@ class GeometryTest {
     private fun area(r: PxRect) = r.width.toLong() * r.height
 
     private fun checkTiles(frame: DeckFrame, apps: List<PxRect>, cards: List<PxRect>, what: String) {
-        val panes = cards + listOf(frame.strip, frame.rail, frame.dock)
+        val panes = cards + listOf(frame.strip, frame.rail, frame.dock).filter { it.width > 0 }
         val parts = apps + panes + frame.fillers(apps, panes)
         parts.forEachIndexed { i, a ->
             assertWithMessage(what).that(frame.usable.holds(a, slack = 0)).isTrue()
@@ -30,10 +30,11 @@ class GeometryTest {
 
     @Test
     fun `everything but the eye is covered once, for every preset, with and without app windows`() {
-        for (screen in screens) for (b in bars) for (cover in listOf(true, false)) for (side in DriverSide.entries) {
-            val frame = DeckFrame(screen, b, cover, side)
+        val both = listOf(true, false)
+        for (screen in screens) for (b in bars) for (cover in both) for (side in DriverSide.entries) for (rail in both) {
+            val frame = DeckFrame(screen, b, cover, side, rail)
             for (preset in Preset.entries) {
-                val what = "$preset ${frame.screen} ${frame.usable} $side"
+                val what = "$preset ${frame.screen} ${frame.usable} $side rail=$rail"
                 val (apps, cards) = DeckConfig(driverSide = side).cards(preset.layout, frame.grid).entries.partition { it.key is AppCardId }
                 val holes = apps.map { frame.cell(it.value) }
                 val others = cards.map { frame.cell(it.value) }
@@ -69,10 +70,40 @@ class GeometryTest {
     }
 
     @Test
+    fun `without the rail the cards take its width, and nothing else changes`() {
+        for (screen in screens) for (side in DriverSide.entries) {
+            val with = DeckFrame(screen, bars[0], true, side)
+            val without = DeckFrame(screen, bars[0], true, side, showRail = false)
+            assertThat(without.rail.width).isEqualTo(0)
+            assertThat(without.centre.width - with.centre.width).isEqualTo(with.rail.width - with.gapBeside(side))
+            assertThat(without.centre.copy(left = 0, right = 0)).isEqualTo(with.centre.copy(left = 0, right = 0))
+            assertThat(listOf(without.strip, without.dock, without.eye)).isEqualTo(listOf(with.strip, with.dock, with.eye))
+        }
+    }
+
+    /** The margin on the other side of the centre, which the rail's side gets too when it is hidden. */
+    private fun DeckFrame.gapBeside(side: DriverSide) =
+        if (side == DriverSide.LEFT) usable.right - centre.right else centre.left - usable.left
+
+    @Test
     fun `near forgives rounding only`() {
         val r = PxRect(100, 100, 500, 500)
         assertThat(r.near(PxRect(102, 97, 503, 500))).isTrue()
         assertThat(r.near(PxRect(100, 100, 500, 510))).isFalse()
         assertThat(r.near(PxRect(110, 110, 490, 490))).isFalse()
+    }
+
+    @Test
+    fun `an app's header covers Android's title bar, or is above the window when there is none, always inside the cell`() {
+        for (caption in listOf(57, 100, 0)) {
+            val frame = DeckFrame(screens[0], bars[0], cover = true, DriverSide.LEFT, caption = caption)
+            val whole = frame.grid.whole
+            val header = frame.header(frame.window(whole))
+            assertThat(header.height).isAtLeast(76)
+            assertThat(header.height).isAtLeast(caption)
+            assertThat(header).isEqualTo(frame.cell(whole).copy(bottom = header.bottom))
+            assertThat(frame.window(whole).overlaps(header)).isEqualTo(caption > 0)
+            assertThat(frame.window(whole).bottom).isEqualTo(frame.cell(whole).bottom)
+        }
     }
 }

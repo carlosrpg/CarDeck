@@ -4,14 +4,17 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -22,7 +25,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -31,6 +38,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.shell.lab.LabActivity
 import com.carlosrpg.cardeck.theme.BigButton
+import com.carlosrpg.cardeck.theme.DeckCard
 import com.carlosrpg.cardeck.theme.DeckTheme
 import com.carlosrpg.cardeck.theme.SheetFrame
 import com.carlosrpg.cardeck.theme.Space
@@ -53,8 +61,11 @@ class BackdropActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.setDecorFitsSystemWindows(false)
         setContent { PageLook { Page() } }
+        // With no app open Back comes here, and closing this page would take the deck with it.
+        val stay = onBackPressedDispatcher.addCallback(this, enabled = false) {}
         lifecycleScope.launch {
             DeckService.state.collect {
+                stay.isEnabled = it.wanted
                 val floats = it.wanted && it.hidden == null
                 window.setFlags(if (floats) WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE else 0, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
             }
@@ -89,7 +100,8 @@ class BackdropActivity : ComponentActivity() {
             }
         }
         Wallpaper()
-        if (missing.isEmpty() && state.hidden == null && state.wanted) return
+        // The deck cannot float without the accessibility service, so a list from a second ago that still misses it is wrong.
+        if (state.wanted && state.hidden == null && Permissions.OVERLAY !in missing) return Opening()
         val why = state.hidden?.takeIf { it != HideReason.OWN_PAGE }
         val title = when {
             missing.isNotEmpty() -> R.string.missing_title
@@ -120,6 +132,21 @@ class BackdropActivity : ComponentActivity() {
                     }
                 }
                 deck.mock?.let { MockButtons(it) }
+            }
+        }
+    }
+}
+
+/** What is in the place of each app until its window comes over it. */
+@Composable
+private fun Opening() {
+    val service by DeckService.running.collectAsStateWithLifecycle()
+    val cells by (service ?: return).cells.collectAsStateWithLifecycle()
+    cells.forEach { (app, at) ->
+        val size = with(LocalDensity.current) { DpSize(at.width.toDp(), at.height.toDp()) }
+        DeckCard(Modifier.absoluteOffset { IntOffset(at.left, at.top) }.requiredSize(size)) {
+            Box(Modifier.fillMaxSize(), Alignment.Center) {
+                Words(stringResource(R.string.app_opening, appName(app)), size = 22, align = TextAlign.Center)
             }
         }
     }

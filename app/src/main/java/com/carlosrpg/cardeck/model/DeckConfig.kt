@@ -16,11 +16,13 @@ data class DeckConfig(
     /** Package names in the user's order. Empty: not chosen yet, the card shows the first installed apps. */
     val favourites: List<String> = emptyList(),
     /** Package names that get the warning in motion, in a card or in the centre area. */
-    val videoApps: Set<String> = setOf("com.google.android.youtube", "com.netflix.mediaclient"),
+    val videoApps: Set<String> = setOf(YOUTUBE, YOUTUBE_CAR, "com.netflix.mediaclient"),
     val active: List<String> = listOf(Preset.DUO.id, Preset.NAVEGAR.id, Preset.PAINEL.id),
     /** Index in [active]. */
     val selected: Int = 0,
     val quick: List<QuickAction> = QuickAction.DEFAULTS,
+    /** False: the cards take the rail's width, and a button in the dock opens it for a moment. */
+    val showRail: Boolean = true,
     val skin: Skin = Skin.AURORA,
     val mode: ThemeMode = ThemeMode.DARK,
     val driverSide: DriverSide = DriverSide.LEFT,

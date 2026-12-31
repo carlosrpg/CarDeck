@@ -5,7 +5,7 @@ Read `docs/ARCHITECTURE.md` first; it is the contract between the parts. Change 
 ## Every change is a pull request
 
 1. Branch from an up-to-date `main` in this checkout. **No git worktrees and no second clones**; one writer at a time.
-2. Commit, push, open the PR. Its text says what was built, how it was tested, and what is unverified on the car.
+2. Commit, push, open the PR. Its text says what was built, how it was tested, and what is not yet seen on the car.
 3. Two reviewers, neither the author, read the diff and run what they need. Each records a verdict with
    `scripts/review.sh <pr> a|b approve|changes <file>`. A new commit needs both verdicts again.
 4. `scripts/merge.sh <pr>` merges only with CI and both reviews green on the last commit. Never merge another way.

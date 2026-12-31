@@ -1,6 +1,7 @@
 package com.carlosrpg.cardeck.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
@@ -26,7 +27,7 @@ class DeckStyle(
     val number: FontWeight,
     /** Between the digits, in em. */
     val numberSpacing: Float,
-    val card: Shape,
+    val card: CornerBasedShape,
     val button: Shape,
     /** For larger or smaller things than a button: tiles, fields, list rows. Never rounder than 24. */
     val tile: Shape,

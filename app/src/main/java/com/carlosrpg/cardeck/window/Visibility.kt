@@ -43,4 +43,4 @@ fun hideReason(
 }
 
 /** CarPlay and Android Auto on this head unit. */
-private val PROJECTIONS = setOf("com.desaysv.vehicle.carplayapp", "com.google.android.projection.sink")
+internal val PROJECTIONS = setOf("com.desaysv.vehicle.carplayapp", "com.google.android.projection.sink")

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -17,7 +16,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import com.carlosrpg.cardeck.model.DeckConfig
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.carlosrpg.cardeck.model.PxRect
 import com.carlosrpg.cardeck.theme.DeckTheme
 import com.carlosrpg.cardeck.theme.Wallpaper
@@ -30,12 +29,12 @@ import com.carlosrpg.cardeck.theme.isDark
 @Composable
 internal fun PageLook(content: @Composable () -> Unit) {
     val deck = LocalContext.current.deck
-    val config by produceState<DeckConfig?>(null) { value = deck.config.await() }
+    val state by deck.controller.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     // The whole screen, as for the panes: a page's own metrics leave out the car's bars. Measured again when the screen turns.
     val screen = remember(LocalConfiguration.current) { context.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds }
     CompositionLocalProvider(LocalDensity provides Density(minOf(screen.width(), screen.height()) / 900f, 1f)) {
-        config?.let { DeckTheme(it.skin, it.mode.isDark(), content) }
+        state?.config?.let { DeckTheme(it.skin, it.mode.isDark(), content) }
     }
 }
 
