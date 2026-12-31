@@ -106,7 +106,7 @@ internal fun SettingsPage(
                         // The lines of the prices go up with the keyboard.
                         SettingsTab.CAR -> Box(Modifier.padding(bottom = covered)) { Scrolled { CarTab(config, set) } }
                         SettingsTab.PERMISSIONS -> Scrolled { PermissionList() }
-                        SettingsTab.ABOUT -> Scrolled { About(send, openLab, leave) }
+                        SettingsTab.ABOUT -> Scrolled { About(config, set, send, openLab, leave) }
                     }
                 }
             }
@@ -267,11 +267,14 @@ private fun rememberLacking(): List<Permissions> {
 }
 
 @Composable
-private fun About(send: (DeckEvent) -> Unit, openLab: () -> Unit, leave: () -> Unit) {
+private fun About(config: DeckConfig, set: SetConfig, send: (DeckEvent) -> Unit, openLab: () -> Unit, leave: () -> Unit) {
     Words(stringResource(R.string.about_version, BuildConfig.VERSION_NAME), size = 24, bold = true)
     val updater = LocalContext.current.deck.updater
     val update by updater.state.collectAsStateWithLifecycle()
-    UpdatePanel(update, updater::install)
+    // The simulated build has another key: no published version installs over it.
+    UpdatePanel(update, updater::install, if (BuildConfig.USE_MOCK) null else updater::search)
+    ToggleRow(stringResource(R.string.update_auto), config.autoUpdate, filled = true) { set { copy(autoUpdate = it) } }
+    How(stringResource(R.string.update_auto_how))
     if (BuildConfig.USE_MOCK) How(stringResource(R.string.about_mock))
     val button = Modifier.fillMaxWidth().height(72.dp)
     BigButton(stringResource(R.string.about_welcome), button) { send(DeckEvent.Open(Page.WELCOME, null)) }

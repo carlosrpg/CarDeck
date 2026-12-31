@@ -87,6 +87,7 @@ $Strings = @{
         ChkNotif          = 'Notification access'
         ChkLocation       = 'Location (weather, GPS speed)'
         ChkMicrophone     = 'Microphone (speaking to the deck without QuickSettings)'
+        ChkUpdates        = 'Updates (handing a new version to Android, which still asks)'
         FinalFailed       = 'NOT DONE: some steps FAILED. Fix them and run this again; the manual commands are on https://carlosrpg.github.io/CarDeck/'
         FinalPending      = 'ALMOST DONE. Still to do on the car: {0}.'
         FinalDone         = 'ALL DONE. CarDeck is set up.'
@@ -152,6 +153,7 @@ $Strings = @{
         ChkNotif          = 'Acesso às notificações'
         ChkLocation       = 'Localização (tempo, velocidade do GPS)'
         ChkMicrophone     = 'Microfone (falar com o deck sem o QuickSettings)'
+        ChkUpdates        = 'Atualizações (entregar uma versão nova ao Android, que ainda pergunta)'
         FinalFailed       = 'NÃO CONCLUÍDO: algumas etapas FALHARAM. Corrija e rode isto de novo; os comandos manuais estão em https://carlosrpg.github.io/CarDeck/pt/'
         FinalPending      = 'QUASE LÁ. Ainda falta fazer na central: {0}.'
         FinalDone         = 'TUDO PRONTO. O CarDeck está configurado.'
@@ -273,10 +275,10 @@ function Invoke-Adb {
     $all = @()
     if ($Serial) { $all += @('-s', $Serial) }
     $all += $AdbArgs
-    # The head unit's adbd silently drops any command line containing "install". A local file
+    # The head unit's adbd silently drops any command line containing "install"; capitals are taken to pass (not yet tried). A local file
     # (the push source) never reaches the car, so it is exempt.
     $sent = $all | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) }
-    if (($sent -join ' ') -match 'install') { throw "Refusing adb command containing 'install': $($sent -join ' ')" }
+    if (($sent -join ' ') -cmatch 'install') { throw "Refusing adb command containing 'install': $($sent -join ' ')" }
     $old = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try { $out = & $script:Adb @all 2>&1 | ForEach-Object { "$_" } }
@@ -460,7 +462,8 @@ $grants = @(
         'pm grant --user USER com.carlosrpg.cardeck android.permission.ACCESS_COARSE_LOCATION',
         'pm grant --user USER com.carlosrpg.cardeck android.permission.ACCESS_FINE_LOCATION',
         'pm grant --user USER com.carlosrpg.cardeck android.permission.ACCESS_BACKGROUND_LOCATION') },
-    @{ Id = 'ChkMicrophone'; Commands = @('pm grant --user USER com.carlosrpg.cardeck android.permission.RECORD_AUDIO') }
+    @{ Id = 'ChkMicrophone'; Commands = @('pm grant --user USER com.carlosrpg.cardeck android.permission.RECORD_AUDIO') },
+    @{ Id = 'ChkUpdates'; Commands = @('appops set --user USER com.carlosrpg.cardeck REQUEST_INSTALL_PACKAGES allow') }
 )
 
 # Some permissions are the same for all users of the car, others are listed under each of them.

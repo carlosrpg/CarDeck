@@ -456,6 +456,8 @@
     <string name="gives_tasks">Leva ao card um app que já está aberto e lista os apps abertos.</string>
     <string name="gives_notifications">Música dos apps, próxima curva, notificações e mensagens.</string>
     <string name="gives_location">A previsão do tempo e a velocidade do GPS como segunda conferência.</string>
+    <string name="need_updates">Atualizações</string>
+    <string name="gives_updates">Deixa o CarDeck entregar uma versão nova ao Android, que ainda pergunta a cada vez.</string>
     <string name="about_version">Versão %1$s</string>
     <string name="about_mock">Esta é uma versão de teste: o carro é simulado.</string>
     <string name="about_welcome">Ver os primeiros passos de novo</string>

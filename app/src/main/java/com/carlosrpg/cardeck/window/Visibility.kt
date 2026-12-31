@@ -63,6 +63,33 @@ class LastSeen {
 }
 
 /**
+ * Android's own question about an update. It is a dialog, and one that lies inside an app's cell would pass for a screen of that app, or be
+ * under a page of ours and not be seen at all. So the deck gets out of its way when it is asked for, and stays away while it is there.
+ */
+class Question {
+    private var app: String? = null
+    private var at = 0L
+
+    /** [app]: the one that shows it. */
+    fun asked(app: String, now: Long) {
+        this.app = app
+        at = now
+    }
+
+    fun answered() {
+        app = null
+    }
+
+    fun isInFront(windows: List<AppWindow>, now: Long) =
+        app != null && (now - at < COMES_MS || windows.any { it.packageName == app })
+
+    companion object {
+        /** The time it may take to come. */
+        const val COMES_MS = 5_000L
+    }
+}
+
+/**
  * Whether [app] is still seen where the deck put it, at [at]. To move an app also brings it to the front, so one that the user has sent
  * away, or that has another window over it, must be left alone. [windows]: topmost first; null: unknown.
  */

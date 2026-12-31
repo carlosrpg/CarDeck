@@ -494,4 +494,18 @@ class DeckStateTest {
         assertThat(asked.after(DeckEvent.Back)).isEqualTo(list)
         assertThat(asked.after(DeckEvent.Home)).isEqualTo(start)
     }
+
+    @Test
+    fun `an update is offered only over the bare cards of a car that stands, and goes when it moves`() {
+        val offer = DeckEvent.OfferUpdate("0.3.0")
+        val offered = start.after(offer)
+        assertThat(offered.sheet).isEqualTo(Sheet.Update("0.3.0"))
+        assertThat(offered.after(DeckEvent.Back)).isEqualTo(start)
+        assertThat(offered.after(DeckEvent.Moving(true)).sheet).isNull()
+        val busy = listOf(
+            start.after(DeckEvent.Moving(true)), start.after(DeckEvent.Toggle(Page.TRIPS)), start.after(DeckEvent.ToggleSheet(Sheet.Voice)),
+            start.after(DeckEvent.AskFullScreen(youtube)), edited,
+        )
+        busy.forEach { assertThat(it.after(offer)).isEqualTo(it) }
+    }
 }

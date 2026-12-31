@@ -152,12 +152,19 @@ async function disconnect() {
   $("device").textContent = "";
 }
 
+/** The car refused one command: that permission stays missing, and the others go on. A lost connection ends the work. */
+const dropped = (e) => {
+  if (isLost(e)) throw e;
+  log(`! ${e.message ?? e}`);
+  return false;
+};
+
 async function look() {
   const there = (await sh(`pm list packages --user ${user} ${PACKAGE}`)).split("\n").some((l) => l.trim() === `package:${PACKAGE}`);
   onCar = there ? /versionName=(\S+)/.exec(await sh(`dumpsys package ${PACKAGE}`))?.[1] ?? "?" : null;
   for (const r of rows) {
     r.given = there ? true : null;
-    if (there) for (const c of r.commands) r.given &&= await isGiven(forCar(c, user), user, sh);
+    if (there) for (const c of r.commands) r.given &&= await isGiven(forCar(c, user), user, sh).catch(dropped);
   }
   const missing = rows.filter((r) => r.given === false).length;
   if (!there) say(T.first, "warn");
@@ -170,7 +177,7 @@ async function give(entries) {
     for (const command of commands) {
       const line = forCar(command, user);
       log(`$ ${line}`);
-      const answer = await sh(line);
+      const answer = await sh(line).catch(dropped);
       if (answer) log(answer);
     }
   }

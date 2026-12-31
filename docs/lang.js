@@ -2,7 +2,9 @@
 const here = document.documentElement.lang.startsWith("pt") ? "pt" : "en";
 let choice = null;
 try { choice = localStorage.getItem("cardeck.lang"); } catch { /* private window */ }
-if (here === "en" && (choice ?? (/^pt(-|$)/i.test(navigator.language) ? "pt" : "en")) === "pt") location.replace(`pt/${location.hash}`);
+if (here === "en" && (choice ?? (/^pt(-|$)/i.test(navigator.language) ? "pt" : "en")) === "pt") {
+  location.replace(`pt/${location.pathname.split("/").pop()}${location.hash}`);
+}
 // A link to a closed part of the page opens it.
 const reveal = () => {
   const part = document.getElementById(location.hash.slice(1));

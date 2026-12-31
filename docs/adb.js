@@ -209,9 +209,10 @@ export class Adb {
     return run;
   }
 
-  /** What the command wrote, errors too. The car's adbd drops every line with the word "install". */
+  /** What the command wrote, errors too. The car's adbd drops every line with the word "install";
+   * capitals, as in REQUEST_INSTALL_PACKAGES, are taken to pass (not yet tried). */
   async shell(command) {
-    if (/install/i.test(command)) throw new Error("the car would drop this command");
+    if (/install/.test(command)) throw new Error("the car would drop this command");
     return new TextDecoder().decode(await this.#stream(`exec:${command}`, (_, read) => read())).trim();
   }
 

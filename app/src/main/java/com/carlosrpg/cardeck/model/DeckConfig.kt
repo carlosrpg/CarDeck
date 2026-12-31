@@ -31,6 +31,8 @@ data class DeckConfig(
     val startWithCar: Boolean = true,
     /** The strip and the dock lie over the car's own bars; false: everything fits between them. */
     val coverBars: Boolean = true,
+    /** A new version is downloaded by itself, and offered on the deck. */
+    val autoUpdate: Boolean = true,
     val cluster: ClusterView = ClusterView.CAR,
     val clusterWidgets: Boolean = true,
     /** What is in each place of the cluster, as in [CLUSTER_WIDGETS]; null: nothing. */

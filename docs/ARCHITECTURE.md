@@ -64,6 +64,7 @@ either missing the deck does not float: `BackdropActivity` shows what is missing
 | `cmd notification allow_listener com.carlosrpg.cardeck/.notifications.DeckNotificationListener 10` | The media of the apps, the next turn, the notifications and the messages. Without it: only the car's own media |
 | `pm grant --user 10 com.carlosrpg.cardeck android.permission.ACCESS_COARSE_LOCATION`, the same with `ACCESS_FINE_LOCATION` and `ACCESS_BACKGROUND_LOCATION` | The weather, and the GPS speed as one more reason to refuse. Without them: neither |
 | `pm grant --user 10 com.carlosrpg.cardeck android.permission.RECORD_AUDIO` | Dictation and the Voice button without QuickSettings, through the system's speech recogniser |
+| `appops set --user 10 com.carlosrpg.cardeck REQUEST_INSTALL_PACKAGES allow` | Updates: CarDeck may hand a new version to Android, which still asks each time. Without it Android may ask for this first |
 
 The car runs apps as user 10; the app writes the number of the user it runs as. What is missing is listed on the page of the backdrop (while
 the deck cannot float), in the diagnostics, in the first run and in the settings, tab Permissões, where a card's "How to allow" leads. Only the first two keep
@@ -296,7 +297,7 @@ build of a release fails if they are in it.
 | `media`, `nav`, `weather`, `trip`, `messages`, `notifications`, `cluster` | One feed each, as `StateFlow` | `car` where needed |
 | `cards` | One composable per card type; reads feeds, draws with `theme` | all feeds |
 | `shell` | Deck service, controller (single source of UI state), bars, pages, sheets | everything |
-| `update` | Looks for a newer published version, checks and installs it after a tap | `car`, `theme` |
+| `update` | Looks for a newer published version, downloads and checks it, and installs it after a tap | `car`, `theme` |
 | `settings`, `editor` | The settings pages and the layout editor | `model`, `theme`, `shell` |
 
 One `DeckController` holds the UI state (`StateFlow<DeckState>`) and takes intents; its reducer (`DeckState.on`) is pure and unit tested.
@@ -548,15 +549,31 @@ no hard-coded text. No binary fonts for now: system families only.
 
 `-Pdeck.mock=true` (default) simulates the car for the emulator; `-Pdeck.mock=false` for the head unit.
 
-CI builds and tests every pull request and merge with a key made for that run and no secret. The job `release` (by hand for now, only from
-`main`) signs the APK for the car with the repository's key and checks its version, that the car is not simulated, and its certificate
-against the one written in the workflow; the job `publish`, which never sees the key, makes the GitHub release with checksum,
-`version.json` and the Windows kit; the job `pages` puts `docs/` and that APK on the site.
+CI builds and tests every pull request and merge" with:
 
-**Updates** (`Updater`): while the deck can be seen, once a day (an hour after a failure), it reads `latest/version.json` from the site and
-offers a higher version in Settings, About. Only a tap downloads it, after reading once more what is published, with a proven stop
-(`isMoving`) before the download and again before the install. The file must have the published size and SHA-256, this app's id and version,
-and the signature of the installed app; then Android asks (not yet seen on the car). The simulated build never looks.
+CI builds and tests every pull request and merge with a key made for that run and no secret. After a merge to `main` (or by hand, there
+only), the job `version` picks the next patch; if nothing but `docs/`, `design/`, `scripts/`, `.github/` or Markdown changed since the last
+release, there is no new version and only the site is updated. The job `release` signs the APK for the car with the repository's key and
+checks its version, that the car is not simulated, and its certificate against the one written in the workflow; the job `publish`, which
+never sees the key, makes the GitHub release with checksum, `version.json` and the Windows kit; the job `pages` puts `docs/` on the site
+with the APK and `version.json` taken from that release. Runs on `main` go one after the other, and each can be done again after a failure.
+
+**Updates** (`Updater`): while the deck can be seen, once a day (an hour after a failure), it reads `latest/version.json` from the site.
+With "Update automatically" (on by default) a higher version is downloaded without a word, also on the move; one that fails is tried
+again an hour later, a file that was wrong a day later. When the file is ready and the car is at a proven stop (`isMoving`), the deck
+offers it in a sheet, never over a page, another sheet or a warning, and once for each version, day and start of the car, however that
+offer ended. Without the setting only Settings, About offers it, and a tap downloads it after reading once more what is published. A
+tap goes to Android's own question, which is never answered for the user; a proven stop is asked for before the download that a tap
+begins and always before the install. The file must have the published size and SHA-256, this app's id and version, and the signature
+of the installed app, looked at again at the tap. Files of other versions are deleted. After the update the deck opens again if it was
+open, and says so once. Not yet seen on the car. The simulated build never looks. Android 12's install without a question is not used:
+with `targetSdk` 30 it would work on Android 12 and 13 only, and the car has 11.
+
+Android's question is a dialog of another package, so the visibility rule alone could take it for a screen of the app below, or never see it
+under a page of ours. The deck therefore hides when it asks for it, for up to 5 s until it comes and then while it is in the window list
+(`Question`), and is back when it is answered. Not yet seen on the car.
 
 **The site** loads nothing from elsewhere: `docs/adb.js` is our own small ADB client over WebUSB. The commands it runs are read from the
 permission list written on the page; `PublishedCommandsTest` compares both pages, the kit and the README with `Permissions`.
+`docs/site.test.mjs` also checks every link, that both languages have the same parts, and that each name in bold
+in the guides (`guide.html`) is written word for word in the app's strings: a text changed in the app fails it until the guide follows.

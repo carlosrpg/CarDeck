@@ -41,7 +41,10 @@ enum class Permissions(@param:StringRes val title: Int, @param:StringRes val giv
     ),
 
     /** Asked for only where QuickSettings does not listen for the deck. */
-    MICROPHONE(R.string.talk_need_microphone, R.string.talk_gives_microphone, grant("RECORD_AUDIO"));
+    MICROPHONE(R.string.talk_need_microphone, R.string.talk_gives_microphone, grant("RECORD_AUDIO")),
+
+    /** Android still asks each time. Without it Android may first ask for this, on a page that the car may not have. */
+    UPDATES(R.string.need_updates, R.string.gives_updates, "appops set --user USER com.carlosrpg.cardeck REQUEST_INSTALL_PACKAGES allow");
 
     /** For the Android [user] that the car runs the apps as: without its number the shell would give some of them to another. */
     fun commands(user: Int = Process.myUid() / UIDS_PER_USER) = asks.map { "adb shell ${it.replace("USER", "$user")}" }
@@ -75,6 +78,7 @@ enum class Permissions(@param:StringRes val title: Int, @param:StringRes val giv
             NOTIFICATIONS -> !hearsNotifications(context)
             LOCATION -> LOCATIONS.any { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
             MICROPHONE -> context.deck.ear.missing() == R.string.talk_no_ear
+            UPDATES -> !context.packageManager.canRequestPackageInstalls()
         }
 
         fun hearsNotifications(context: Context) = context.getSystemService(NotificationManager::class.java)

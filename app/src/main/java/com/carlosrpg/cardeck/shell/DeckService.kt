@@ -21,6 +21,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
+import com.carlosrpg.cardeck.BuildConfig
 import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.car.CarGroup
 import com.carlosrpg.cardeck.car.Verdict
@@ -37,11 +38,11 @@ import com.carlosrpg.cardeck.window.DeckAccessibilityService
 import com.carlosrpg.cardeck.window.DeckFrame
 import com.carlosrpg.cardeck.window.HideReason
 import com.carlosrpg.cardeck.window.LastSeen
-import com.carlosrpg.cardeck.window.near
 import com.carlosrpg.cardeck.window.Leftovers
 import com.carlosrpg.cardeck.window.Lost
 import com.carlosrpg.cardeck.window.Outcome
 import com.carlosrpg.cardeck.window.PaneHost
+import com.carlosrpg.cardeck.window.Question
 import com.carlosrpg.cardeck.window.ScreenState
 import com.carlosrpg.cardeck.window.Strays
 import com.carlosrpg.cardeck.window.Tasks
@@ -49,6 +50,7 @@ import com.carlosrpg.cardeck.window.Tiles
 import com.carlosrpg.cardeck.window.WindowEngine
 import com.carlosrpg.cardeck.window.cut
 import com.carlosrpg.cardeck.window.hideReason
+import com.carlosrpg.cardeck.window.near
 import com.carlosrpg.cardeck.window.text
 import com.carlosrpg.cardeck.window.tiles
 import com.carlosrpg.cardeck.window.waited
@@ -276,6 +278,23 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             _state.map { it.wanted && it.hidden == null }.distinctUntilChanged().collectLatest { if (it) deck.updater.watch() }
         }
         lifecycleScope.launch {
+            _state.map { it.wanted && it.hidden == null }.distinctUntilChanged().collectLatest { visible ->
+                if (visible) deck.updater.offerOnDeck { version ->
+                    // The diagnostics, or somebody who is typing.
+                    if (following && !keyboard) controller.send(DeckEvent.OfferUpdate(version))
+                    controller.state.value?.sheet is Sheet.Update
+                }
+            }
+        }
+        lifecycleScope.launch {
+            if (!deck.updater.isFresh()) return@launch
+            _state.first { it.wanted && it.hidden == null }
+            // Android's own page may be closing still.
+            delay(LOOK_MS)
+            say(getString(R.string.update_done, BuildConfig.VERSION_NAME), keep = true)
+            deck.updater.told()
+        }
+        lifecycleScope.launch {
             while (true) {
                 val before = Permissions.missing()
                 withContext(Dispatchers.IO) { Permissions.ask(this@DeckService) }
@@ -346,6 +365,11 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
                     past = Past()
                     stopSelf()
                 }
+            }
+            // As it was before: a deck that the user had closed stays closed, whatever is set for the start of the car.
+            ACTION_UPDATED -> lifecycleScope.launch {
+                controller.ready()
+                if (past.open) openAsked() else if (!_state.value.wanted) stopSelf()
             }
             // The process was killed. The system starts the service again with no intent, or the backdrop comes first: whichever it is.
             // Or the diagnostics page is what Android restores.
@@ -642,7 +666,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         val known = lastSeen.look(screen, !missing && !panes.hidden && engine.isMoving(now), now)
         val reason = if (missing) HideReason.SCREEN_UNKNOWN else hideReason(
             deck.signals.gear(), deck.signals.camera(), known, waited + engine.placed.value, engine.arranging.value,
-            ownPage.value,
+            ownPage.value || question.isInFront(screen?.apps.orEmpty(), now),
         )
         if (reason != _state.value.hidden) Log.i(TAG, "hidden: $reason ${screen?.apps?.map { "${it.packageName} ${it.bounds.text()}" }}")
         val was = panes.hidden
@@ -907,6 +931,8 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         private val STAY_AWAY = IN_FRONT + HideReason.CAR_UNKNOWN
         const val ACTION_SHOW = "show"
         const val ACTION_BOOT = "boot"
+        /** After an update of the app. */
+        const val ACTION_UPDATED = "updated"
         /** After the process was killed: open again if it was open. */
         const val ACTION_RETURN = "return"
         /** Up and listening, for the diagnostics; after a kill as [ACTION_RETURN]. */
@@ -922,6 +948,9 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
 
         /** A full-screen page of this app is in front. It is not in the window list the rule reads. */
         val ownPage = MutableStateFlow(false)
+
+        /** Android's, about an update of the deck. */
+        val question = Question()
 
         private fun store(context: Context) = context.getSharedPreferences("past", MODE_PRIVATE)
         /** It cannot change while this process runs. */

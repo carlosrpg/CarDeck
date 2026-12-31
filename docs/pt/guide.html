@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Como usar o CarDeck</title>
+<meta name="description" content="Um guia curto do CarDeck: layouts, cards de app, clima e comandos do carro, mensagens, voz, viagens e o painel de instrumentos.">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#04090f">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#dcebee">
+<link rel="canonical" href="https://carlosrpg.github.io/CarDeck/pt/guide.html">
+<link rel="alternate" hreflang="en" href="https://carlosrpg.github.io/CarDeck/guide.html">
+<link rel="alternate" hreflang="pt-BR" href="https://carlosrpg.github.io/CarDeck/pt/guide.html">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../site.css">
+<script type="module" src="../lang.js"></script>
+</head>
+<body>
+<a class="skip" href="#start">Ir para o guia</a>
+<header>
+  <div class="wrap">
+    <a class="brand" href="./" aria-label="CarDeck"><img src="../icon.svg" width="32" height="32" alt=""><span>CarDeck</span></a>
+    <nav aria-label="Seções">
+      <a href="./#layouts">Layouts</a>
+      <a href="./#themes">Temas</a>
+      <a class="key" href="guide.html" aria-current="page">Guia</a>
+      <a class="key late" href="./#permissions">Permissões</a>
+      <a class="key" href="./#help">Ajuda</a>
+      <a class="btn small main" href="./#install">Instalar</a>
+      <a class="btn small" href="../guide.html" hreflang="en" lang="en" data-lang="en" aria-label="Read in English">EN</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top" class="guide">
+  <div class="wrap narrow">
+    <h1>Como usar o CarDeck</h1>
+    <p class="lead">Da primeira abertura ao painel de instrumentos. Leia com o carro estacionado, e experimente cada parte estacionado também.</p>
+    <p class="notice"><strong>O que já foi testado.</strong> O CarDeck roda em um emulador de Android com um carro simulado. Este guia diz o que o app faz ali; em um Jaecoo 7 de verdade ele ainda precisa ser testado, e algo pode sair diferente. As partes com mais dúvida têm a marca <span class="tag">não testado em um carro</span>.</p>
+    <nav class="toc" aria-label="Neste guia">
+      <a href="#start">A primeira abertura</a>
+      <a href="#screen">A tela</a>
+      <a href="#layouts">Trocar de layout</a>
+      <a href="#apps">Apps em cards</a>
+      <a href="#edit">Um layout do seu jeito</a>
+      <a href="#cards">Todos os cards</a>
+      <a href="#car">Clima e carro</a>
+      <a href="#look">Visual e lado</a>
+      <a href="#rail">A barra lateral</a>
+      <a href="#messages">Mensagens e notificações</a>
+      <a href="#voice">Voz</a>
+      <a href="#trips">Viagens</a>
+      <a href="#cluster">O cluster</a>
+      <a href="#video">Vídeo</a>
+      <a href="#updates">Atualizações</a>
+      <a href="#settings">Ajustes</a>
+      <a href="#leave">A tela do carro</a>
+    </nav>
+
+    <section id="start">
+      <h2>A primeira abertura</h2>
+      <p><a href="./#install">Instale o CarDeck e dê as permissões</a>, depois abra-o na lista de apps do carro. Se faltar uma permissão obrigatória, a página dele mostra qual é e o comando. Depois vêm quatro passos curtos:</p>
+      <ol class="plain">
+        <li><strong>Um visual:</strong> um dos seis temas, escuro, claro ou automático.</li>
+        <li><strong>Seu primeiro layout</strong>, e o lado em que o motorista senta.</li>
+        <li><strong>Permissões:</strong> o que cada uma permite, e se já foi dada.</li>
+        <li><strong>Vídeo:</strong> um aviso sobre vídeo com o carro em movimento.</li>
+      </ol>
+      <p><b>Pular</b> fica com as escolhas padrão. Para ver os passos de novo: <b>Ajustes</b>, <b>Sobre</b>, <b>Ver os primeiros passos de novo</b>.</p>
+    </section>
+
+    <section id="screen">
+      <h2>A tela</h2>
+      <div class="side">
+        <img class="screen" src="../img/parts.webp" width="540" height="720" loading="lazy" alt="O deck com quatro números: 1 na faixa do alto, 2 na barra lateral, 3 entre os cards, 4 na barra inferior">
+        <ol class="plain">
+          <li><strong>Faixa do alto.</strong> A hora, a velocidade, a temperatura lá fora e o sino das notificações. O botão na ponta do motorista esconde a barra lateral e a traz de volta. As respostas curtas do CarDeck também aparecem aqui.</li>
+          <li><strong>Barra lateral.</strong> <b>Apps</b>, <b>Abertos</b> e <b>Ajustes</b> estão sempre lá. Os outros cinco são você quem escolhe.</li>
+          <li><strong>Cards.</strong> Apps de verdade, e os cards do próprio CarDeck.</li>
+          <li><strong>Barra inferior.</strong> O layout, a temperatura, o vento e o volume. Um toque na temperatura permite ligar ou desligar o ar; um toque no alto-falante tira o som, e outro o traz de volta.</li>
+        </ol>
+      </div>
+      <p>Toda página tem um botão para fechar ou voltar, no alto, do lado do motorista. As setas e o nome do layout na barra inferior também trazem os cards de volta.</p>
+      <p>O deck se esconde sozinho em marcha à ré, com uma câmera ligada, com o Android Auto ou o CarPlay na tela toda, ou com outro app na frente. Se o carro não informa a marcha, ele também fica escondido. <span class="tag">não testado em um carro</span></p>
+    </section>
+
+    <section id="layouts">
+      <h2>Trocar de layout</h2>
+      <p>Três layouts ficam à mão. Toque nas setas da barra inferior para passar de um a outro. No início são <b>Duo</b>, <b>Navegar</b> e <b>Painel</b>; <b>Mini</b>, <b>Coluna</b> e <b>Cinema</b> também estão prontos.</p>
+      <p>Para escolher quais três: <b>Ajustes</b>, <b>Layouts</b>. Toque em um dos três lugares e depois no layout dele. A página <b>Abertos</b> mostra os três em miniatura.</p>
+      <p>Cada layout tem duas arrumações, uma para a tela na vertical e outra na horizontal. Quando a tela gira, o CarDeck passa para a outra.</p>
+    </section>
+
+    <section id="apps">
+      <h2>Apps em cards</h2>
+      <p>Waze, YouTube ou qualquer outro app que você tenha roda dentro do card, e você o usa como sempre. A barra acima do app é do CarDeck. <span class="tag">não testado em um carro</span></p>
+      <div class="pair">
+        <figure><img class="screen" src="../img/switch.webp" width="540" height="720" loading="lazy" alt="O menu de um card de app, aberto sob a barra dele: Waze, Google Maps, ampliar e fechar"><figcaption>Um toque na barra abre os apps do card</figcaption></figure>
+        <figure><img class="screen" src="../img/centre.webp" width="540" height="720" loading="lazy" alt="Um app em todo o centro, com o botão que volta ao layout"><figcaption>Um app em todo o centro, e o caminho de volta</figcaption></figure>
+      </div>
+      <ul class="plain">
+        <li><strong>Trocar o app de um card:</strong> toque na barra dele e escolha outro.</li>
+        <li><strong>Deixar grande:</strong> toque na barra e depois em <b>Ampliar</b>. A barra lateral e a inferior continuam ali.</li>
+        <li><strong>Abrir qualquer app:</strong> <b>Apps</b> na barra lateral, com busca. Ele abre em todo o centro.</li>
+        <li><strong>Voltar:</strong> <b>Voltar ao layout</b>, na ponta da barra do lado do motorista.</li>
+        <li><strong>Fechar apps:</strong> <b>Abertos</b> na barra lateral. O Android pode manter funcionando um que toca ou navega, e a página avisa.</li>
+      </ul>
+      <p>Um app não fica em dois cards ao mesmo tempo: o segundo card mostra o próximo app dele. Alguns apps não mudam de tamanho; eles abrem na tela toda, e o deck volta depois deles. O <b>Android Auto</b> e o <b>CarPlay</b> fazem o mesmo.</p>
+    </section>
+
+    <section id="edit">
+      <h2>Um layout do seu jeito</h2>
+      <p>Com o carro parado, segure o dedo em um card por cerca de um segundo. Ou vá a <b>Ajustes</b>, <b>Layouts</b> e toque em <b>Editar</b> ou <b>Novo layout</b>; cada layout seu na lista também tem o próprio botão de editar.</p>
+      <div class="side">
+        <img class="screen" src="../img/edit.webp" width="540" height="720" loading="lazy" alt="O editor: cards tracejados, um canto para mudar o tamanho de cada um, e uma barra com cancelar, card, desfazer, girar e salvar">
+        <ul class="plain">
+          <li><strong>Mover:</strong> arraste um card. Solte sobre outro e os dois trocam de lugar.</li>
+          <li><strong>Mudar o tamanho:</strong> puxe o canto.</li>
+          <li><strong>Remover:</strong> toque no X.</li>
+          <li><strong>Adicionar:</strong> toque em <b>Card</b>. <b>Novo card de app</b> faz um card com os apps que você escolher; o primeiro abre com ele.</li>
+          <li><strong>Escolher os apps</strong> de um card de app: toque no botão com os quadradinhos.</li>
+          <li><strong>A outra posição da tela:</strong> o botão de girar mostra a arrumação dela.</li>
+        </ul>
+      </div>
+      <p>Nada muda até você tocar em <b>Salvar</b>. Um layout pronto que você muda vira uma cópia sua, então o original nunca se perde. <b>Restaurar os layouts prontos</b> deixa a barra inferior como no início e guarda os seus.</p>
+    </section>
+
+    <section id="cards">
+      <h2>Todos os cards</h2>
+      <dl class="list">
+        <div><dt><b>Mídia</b></dt><dd>O que toca, em um app ou nas fontes do próprio carro, com anterior, tocar e próxima. Um toque ao lado dos botões abre o app.</dd></div>
+        <div><dt><b>Ar-condicionado</b></dt><dd><b>Liga</b>, temperatura, vento, <b>A/C</b>, <b>Auto</b>, <b>Sinc.</b>, <b>Desemb.</b> e <b>Recirc.</b></dd></div>
+        <div><dt><b>Modo do carro</b></dt><dd>O modo da bateria e a regeneração; nos tamanhos maiores, também o modo de condução.</dd></div>
+        <div><dt><b>Autonomia</b></dt><dd>A distância que resta, a bateria e o tanque.</dd></div>
+        <div><dt><b>Navegação</b></dt><dd>A próxima manobra do Waze ou do Google Maps. Um toque abre o mapa.</dd></div>
+        <div><dt><b>Assistência</b></dt><dd><b>Frenagem</b>, <b>Colisão</b>, <b>Auto Hold</b> e <b>Faixa</b>.</dd></div>
+        <div><dt><b>Previsão</b></dt><dd>O céu agora e nos próximos dias, onde o carro está.</dd></div>
+        <div><dt><b>Viagens</b></dt><dd>A viagem em andamento, ou a última. Um toque abre as viagens.</dd></div>
+        <div><dt><b>Notificações</b></dt><dd>As mais novas. Um toque abre a página.</dd></div>
+        <div><dt><b>Mensagens</b></dt><dd>Quem escreveu, e um botão para ouvir.</dd></div>
+        <div><dt><b>Pneus</b></dt><dd>As quatro pressões, em psi.</dd></div>
+        <div><dt><b>Consumo</b></dt><dd>Energia e combustível nos últimos 50 km.</dd></div>
+        <div><dt><b>Relógio</b></dt><dd>A hora e a data, com a previsão embaixo.</dd></div>
+        <div><dt><b>Favoritos</b></dt><dd>Os apps que você escolheu, na sua ordem.</dd></div>
+      </dl>
+      <p>Um traço quer dizer que o carro não informou o valor.</p>
+    </section>
+
+    <section id="car">
+      <h2>Clima e carro</h2>
+      <p class="notice"><strong>Isto muda o carro de verdade.</strong> O CarDeck nunca muda nada ali sozinho: cada mudança precisa do seu toque. Antes de cada uma ele lê o carro de novo, e, se ela não pôde ser feita, o próprio card diz por quê.</p>
+      <ul class="plain">
+        <li><strong>Ar:</strong> temperatura e vento estão sempre na barra inferior. Um toque na temperatura ali abre Ligar e Desligar para o ar, em todos os layouts; <b>Liga</b>, no card, faz o mesmo. A temperatura do passageiro aparece em um card grande o bastante enquanto <b>Sinc.</b> está desligado.</li>
+        <li><strong>Regeneração:</strong> <b>Baixa</b>, <b>Média</b> ou <b>Alta</b>, a qualquer hora.</li>
+        <li><strong>Modo da bateria:</strong> <b>Inicial</b>, <b>Inteligente</b> ou <b>Forçado</b>. <b>Manter bateria em</b> só pode ser ajustado em <b>Forçado</b>.</li>
+        <li><strong>Modo de condução:</strong> <b>Eco</b>, <b>Normal</b> ou <b>Sport</b>, com a ignição ligada. Em EV+ o carro só permite <b>Eco</b>. O carro pode responder com uma tela própria por alguns segundos. <span class="tag">não testado em um carro</span></li>
+      </ul>
+      <h3>Assistência ao motorista</h3>
+      <dl class="list">
+        <div><dt><b>Frenagem</b></dt><dd>Ignição ligada, abaixo de 10 km/h. <strong>Para desligar:</strong> Um segundo toque em até 5 segundos.</dd></div>
+        <div><dt><b>Faixa</b></dt><dd>Ignição ligada. <strong>Para desligar:</strong> Um segundo toque em até 5 segundos.</dd></div>
+        <div><dt><b>Colisão</b></dt><dd>Ignição ligada. Cada toque passa ao próximo: perto, padrão, longe, desligado. <strong>Para desligar:</strong> Só abaixo de 10 km/h.</dd></div>
+        <div><dt><b>Auto Hold</b></dt><dd>Ignição ligada. <strong>Para desligar:</strong> Um toque.</dd></div>
+      </dl>
+      <p>Parado em D não basta como prova para o carro: se ele pedir P, coloque em P.</p>
+    </section>
+
+    <section id="look">
+      <h2>Visual e lado</h2>
+      <ul class="plain">
+        <li><strong>Tema:</strong> <b>Ajustes</b>, <b>Tema</b>. Seis temas, cada um <b>Escuro</b>, <b>Claro</b> ou <b>Automático</b>, que segue o dia e a noite do carro.</li>
+        <li><strong>Lado do motorista:</strong> <b>Ajustes</b>, <b>No carro</b>, <b>Lado do motorista</b>. A barra lateral e os cards com botões vão para esse lado, em todos os layouts.</li>
+      </ul>
+      <img src="../img/horizon-light.webp" width="800" height="450" loading="lazy" alt="O deck em uma tela na horizontal, no tema Horizonte claro">
+    </section>
+
+    <section id="rail">
+      <h2>A barra lateral</h2>
+      <p>Ela começa com <b>Apps</b>, <b>Abertos</b>, <b>Cluster</b>, <b>Arquivos</b>, <b>Android Auto</b>, <b>CarPlay</b>, <b>Mensagens</b> e <b>Ajustes</b>. Para mudar os cinco do meio:</p>
+      <ol class="plain">
+        <li>Abra <b>Ajustes</b>, <b>Barra lateral</b>.</li>
+        <li>Em <b>Seus cinco botões</b>, toque no que quer mudar.</li>
+        <li>Toque no que ele deve ser: uma ação abaixo, ou qualquer app.</li>
+      </ol>
+      <p>As outras ações são <b>Condução</b>, <b>Modo bateria</b>, <b>Regen.</b>, <b>Auto Hold</b>, <b>Recircular</b>, <b>A/C</b>, <b>Voz</b>, <b>Notificações</b>, <b>Viagens</b>, <b>Início</b> e <b>Voltar</b>.</p>
+      <p><strong>Mais espaço para os cards:</strong> o botão na ponta do motorista da faixa do alto esconde a barra lateral. Enquanto ela está escondida, um botão na barra inferior a abre por um momento.</p>
+    </section>
+
+    <section id="messages">
+      <h2>Mensagens e notificações <span class="tag">não testado em um carro</span></h2>
+      <p>O CarDeck mostra as mensagens que os apps da central anunciam com uma notificação. Ele precisa do <b>Acesso às notificações</b>. Não guarda cópia: quando a notificação some, a conversa some também.</p>
+      <ul class="plain">
+        <li><strong>Ouvir:</strong> <b>Ouvir</b>, no card ou na conversa.</li>
+        <li><strong>Responder:</strong> toque em uma resposta curta como <b>Estou dirigindo</b>, ou em <b>Responder por voz</b>. Você vê o texto antes; ele só sai quando você toca em <b>Enviar</b>.</li>
+        <li><strong>Com o carro em movimento</strong> o texto fica oculto; você vê quem escreveu e pode ouvir. A chave <b>Mostrar o texto das mensagens com o carro em movimento</b>, na página das mensagens e em <b>Ajustes</b>, <b>No carro</b>, muda isso. Ela só pode ser ligada com o carro parado.</li>
+        <li><strong>Pode ter sido enviada:</strong> se o CarDeck não sabe, ele guarda as suas palavras e avisa. Veja a conversa antes de enviar de novo.</li>
+      </ul>
+      <p>O sino na faixa do alto abre as notificações. Toque em uma para abrir o app dela, no X para dispensar, ou em <b>Limpar tudo</b>.</p>
+    </section>
+
+    <section id="voice">
+      <h2>Voz <span class="tag">não testado em um carro</span></h2>
+      <p>Primeiro coloque <b>Voz</b> na <a href="#rail">barra lateral</a>. Toque nele, espere <b>Ouvindo…</b> e diga uma destas, em português ou em inglês:</p>
+      <dl class="list">
+        <div><dt>Um app</dt><dd><q>Abrir o Waze</q></dd></div>
+        <div><dt>Uma página</dt><dd><q>mensagens</q>, <q>notificações</q>, <q>viagens</q>, <q>ajustes</q>, <q>cluster</q>, <q>apps abertos</q></dd></div>
+        <div><dt>Um layout</dt><dd><q>próximo layout</q>, <q>layout anterior</q>, <q>layout um</q>, <q>layout Duo</q></dd></div>
+        <div><dt>O caminho de volta</dt><dd><q>voltar</q>, <q>início</q></dd></div>
+      </dl>
+      <p>A voz abre coisas e nunca muda o carro: nem temperatura, nem modo de condução. Ela ouve pelo QuickSettings quando esse app está instalado com o microfone permitido, e senão pelo reconhecedor de voz do carro com a <a href="./#permissions">permissão de microfone</a> do CarDeck. Qualquer um dos dois pode enviar o som ao Google ou ao seu fabricante para entender.</p>
+    </section>
+
+    <section id="trips">
+      <h2>Viagens <span class="tag">não testado em um carro</span></h2>
+      <p>O CarDeck grava cada viagem sozinho enquanto está rodando: distância, tempo, velocidade, energia e combustível. Ele não grava aonde você foi. Toque no card <b>Viagens</b>, ou coloque <b>Viagens</b> na barra lateral, para ver hoje, a semana, o mês ou todas.</p>
+      <p><strong>Para o custo:</strong> preencha <b>Preço do litro (R$)</b> e <b>Preço do kWh (R$)</b> em <b>Ajustes</b>, <b>No carro</b>. Preencha os dois: uma viagem que usou energia e combustível precisa de ambos. As viagens novas passam a mostrar quanto custaram; uma que terminou antes fica sem custo.</p>
+      <p>Uma viagem termina quando o carro fica estacionado por 10 minutos. <b>Limpar viagens</b> apaga a lista do CarDeck de vez e nunca mexe na Trip B do carro. Um ≥ antes de um total quer dizer que algumas viagens não tinham esse valor.</p>
+    </section>
+
+    <section id="cluster">
+      <h2>O cluster <span class="tag">não testado em um carro</span></h2>
+      <p>O cluster é a tela atrás do volante. Toque em <b>Cluster</b> e escolha <b>Waze</b>, <b>Google Maps</b>, <b>Só widgets</b> ou <b>Painel do carro</b>. Depois toque em <b>Mostrar no cluster</b>.</p>
+      <ul class="plain">
+        <li><strong>Um mapa</strong> precisa da versão desse app feita para o cluster do carro, e do app já aberto na tela central.</li>
+        <li><strong>Widgets</strong> são valores pequenos como velocidade, bateria ou música. São seis lugares, três de cada lado: toque em um lugar na imagem e depois no que vai ali. <b>Widgets sobre o mapa</b> liga os widgets sobre um mapa.</li>
+        <li>É preciso a permissão <b>Mover apps abertos</b>, para ver o que está no cluster.</li>
+      </ul>
+      <p><strong>Quando outro app assume o cluster,</strong> o CarDeck sai, não volta sozinho e diz qual app é. Para enviar o seu de novo, toque no botão <b>Mostrar no cluster de novo</b>. O carro não avisa quando a visão foi mudada pelo volante; esse botão serve para isso também.</p>
+      <p><b>Voltar ao painel do carro</b> devolve o cluster ao carro a qualquer hora.</p>
+    </section>
+
+    <section id="video">
+      <h2>Vídeo</h2>
+      <p>Vídeo é para os passageiros e para as paradas. Quando um app de vídeo está no deck e o carro anda, aparece um aviso:</p>
+      <img src="../img/video.webp" width="800" height="450" loading="lazy" alt="O aviso de vídeo com o carro em movimento: só áudio ou continuar com vídeo">
+      <ul class="plain">
+        <li><b>Só áudio</b> cobre a imagem até o carro parar.</li>
+        <li><b>Continuar com vídeo</b> deixa a imagem, para os passageiros.</li>
+      </ul>
+      <p>Parado em D conta como movimento: o CarDeck só tem certeza em P ou quando o carro mostra 0. Em <b>Ajustes</b>, <b>Vídeo</b> você escolhe quais são os apps de vídeo e se o aviso aparece. <strong>Um vídeo na tela toda não é coberto:</strong> com o deck escondido, o CarDeck não pode avisar, e ele continua quando o carro anda.</p>
+    </section>
+
+    <section id="updates">
+      <h2>Atualizações <span class="tag">não testado em um carro</span></h2>
+      <p>Com <b>Atualizar automaticamente</b> ligado, como vem no início, o CarDeck baixa sozinho uma versão nova. São cerca de 24 MB, que podem vir com o carro andando e pelos dados móveis do carro. Para evitar isso, desligue a chave em <b>Ajustes</b>, <b>Sobre</b>.</p>
+      <ol class="plain">
+        <li>Em uma parada, a versão nova é oferecida na parte de baixo do deck, no máximo uma vez por dia e partida do carro. <b>Depois</b> deixa para o dia ou a partida seguinte.</li>
+        <li>Toque em <b>Atualizar</b>. O CarDeck leva cerca de 3 segundos para ter certeza de que o carro está parado, e confere se o arquivo é o publicado, com a mesma assinatura.</li>
+        <li>O Android pergunta se deve instalar. Os layouts e as permissões continuam, e o deck volta sozinho.</li>
+      </ol>
+      <p>Para procurar na hora: <b>Ajustes</b>, <b>Sobre</b>, <b>Procurar agora</b>. Sem a <a href="./#permissions">permissão de atualizações</a> o carro pode recusar. Nesse caso, <a href="./#install">instale a versão nova pelo site ou à mão</a>, por cima da antiga.</p>
+    </section>
+
+    <section id="settings">
+      <h2>Ajustes</h2>
+      <dl class="list">
+        <div><dt><b>Layouts</b></dt><dd>Os três da barra inferior, todos os outros, e os cards de app.</dd></div>
+        <div><dt><b>Tema</b></dt><dd>O tema, escuro, claro ou automático.</dd></div>
+        <div><dt><b>Barra lateral</b></dt><dd>Os cinco botões, se ela aparece, e os apps favoritos.</dd></div>
+        <div><dt><b>Vídeo</b></dt><dd>O aviso, e os apps dele.</dd></div>
+        <div><dt><b>No carro</b></dt><dd>O lado do motorista, iniciar com o carro, o botão Início do carro, cobrir as barras do carro, o texto das mensagens em movimento, e os preços para as viagens.</dd></div>
+        <div><dt><b>Permissões</b></dt><dd>O que cada uma permite, e o comando de uma que falta.</dd></div>
+        <div><dt><b>Sobre</b></dt><dd>A versão, as atualizações, <b>Diagnóstico</b> e <b>Sair do CarDeck</b>.</dd></div>
+      </dl>
+    </section>
+
+    <section id="leave">
+      <h2>A tela do carro</h2>
+      <p>O CarDeck fica sobre a tela inicial do carro e nunca a substitui. <span class="tag">não testado em um carro</span></p>
+      <ul class="plain">
+        <li><strong>Por enquanto:</strong> <b>Ajustes</b>, <b>Sobre</b>, <b>Sair do CarDeck</b>. Ele volta quando você o abre, ou quando o carro liga.</li>
+        <li><strong>De vez:</strong> em <b>Ajustes</b>, <b>No carro</b>, desligue <b>Iniciar com o carro</b> e <b>Voltar com o botão Início do carro</b>, e depois saia.</li>
+        <li><strong>O botão Início do carro</strong> traz o deck de volta com os cards, enquanto essa chave estiver ligada.</li>
+      </ul>
+      <p>Algo não funciona? Veja <a href="./#help">as respostas</a>, ou <a href="./#remove">como remover</a>.</p>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>O CarDeck é independente: sem vínculo com a Jaecoo, Chery, Desay SV ou os apps mostrados. As imagens são do projeto visual, com valores inventados.</span>
+    <a href="./#install">Instalar</a>
+    <a href="https://github.com/carlosrpg/CarDeck">Código no GitHub</a>
+  </div>
+</footer>
+</body>
+</html>

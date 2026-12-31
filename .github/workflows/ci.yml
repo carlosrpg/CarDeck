@@ -8,15 +8,16 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "MAJOR.MINOR.PATCH to publish; empty for the next patch"
+        description: "MAJOR.MINOR.PATCH to publish; empty for the next patch, or only the site if the app did not change"
         default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  # By event too: a release that waits must not be dropped for the next merge.
-  group: ci-${{ github.event_name }}-${{ github.ref }}
+  # On main one run at a time, by merge or by hand, so that no two choose the same version. Of the runs that wait GitHub keeps the last,
+  # which has the others in it.
+  group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -70,16 +71,16 @@ jobs:
           path: app/build/renamedApks/**/*.apk
           if-no-files-found: error
 
-  # Signs, and can write nothing on GitHub. Off for now: only by hand, from main. To publish on every merge, change this one condition to: github.event_name != 'pull_request'
-  release:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+  # From here on only on main, never for a pull request. Without a change to the app since the last release: no version, only the site.
+  version:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    permissions:
+      contents: read
     outputs:
       version: ${{ steps.version.outputs.version }}
-    env:
-      RELEASE_STORE_FILE: /tmp/cardeck-release.keystore
+      new: ${{ steps.version.outputs.new }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -91,9 +92,22 @@ jobs:
         id: version
         env:
           ASKED: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           LAST="$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)"
           LAST="${LAST#v}"
+          if [ -n "$LAST" ] && ! git merge-base --is-ancestor "v$LAST" HEAD; then
+            echo "::error::v$LAST is newer than this commit: run the newest one instead."
+            exit 1
+          fi
+          # A tag whose release is not there is passed over: the next number is published.
+          if [ -z "$ASKED" ] && [ -n "$LAST" ] && gh release view "v$LAST" > /dev/null &&
+            git diff --quiet "v$LAST" HEAD -- . ':!docs' ':!design' ':!scripts' ':!.github' ':!*.md'; then
+            echo "The app is the same as in v$LAST: only the site is updated."
+            printf 'version=%s\nnew=false\n' "$LAST" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           IFS=. read -r MAJOR MINOR PATCH <<< "${LAST:-0.1.0}"
           VERSION="${ASKED:-$MAJOR.$MINOR.$((PATCH + 1))}"
           N='(0|[1-9][0-9]{0,2})'
@@ -101,9 +115,23 @@ jobs:
           # The car takes no lower version.
           test "$VERSION" != "$LAST"
           test "$(printf '%s\n' "$VERSION" "${LAST:-0.1.0}" | sort -V | tail -n 1)" = "$VERSION"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "ORG_GRADLE_PROJECT_appVersionName=$VERSION" >> "$GITHUB_ENV"
+          printf 'version=%s\nnew=true\n' "$VERSION" >> "$GITHUB_OUTPUT"
+
+  # Signs, and can write nothing on GitHub.
+  release:
+    needs: version
+    if: needs.version.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RELEASE_STORE_FILE: /tmp/cardeck-release.keystore
+      APP_VERSION: ${{ needs.version.outputs.version }}
+      ORG_GRADLE_PROJECT_appVersionName: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/setup-java@v5
         with:
@@ -175,7 +203,7 @@ jobs:
 
   # Writes on GitHub, and never sees the key.
   publish:
-    needs: release
+    needs: [version, release]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -185,19 +213,28 @@ jobs:
           name: release
           path: dist
 
+      # Again after a failure: what is already published stays, and a draft left halfway is made anew.
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          APP_VERSION: ${{ needs.release.outputs.version }}
-        run: >-
-          gh release create "v$APP_VERSION" dist/*
-          --target "$GITHUB_SHA" --title "CarDeck $APP_VERSION" --generate-notes
-          --notes "Install and permissions: https://carlosrpg.github.io/CarDeck/ ([português](https://carlosrpg.github.io/CarDeck/pt/)). CarDeck is an independent project: use it at your own risk, and set it up with the car parked."
+          TAG: v${{ needs.version.outputs.version }}
+        run: |
+          DRAFT="$(gh release view "$TAG" --json isDraft --jq .isDraft || true)"
+          if [ "$DRAFT" = false ]; then
+            # Of this commit, and not of a later run that took the same number.
+            test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$GITHUB_SHA"
+            exit 0
+          fi
+          if [ "$DRAFT" = true ]; then gh release delete "$TAG" --yes; fi
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "CarDeck ${TAG#v}" --generate-notes \
+            --notes "Install and permissions: https://carlosrpg.github.io/CarDeck/ ([português](https://carlosrpg.github.io/CarDeck/pt/)). CarDeck is an independent project: use it at your own risk, and set it up with the car parked."
 
-  # The site, with the APK just released under latest/: GitHub's own download links cannot be read by a page.
+  # The site, with the APK of the release under latest/: GitHub's own download links cannot be read by a page. Both files are taken from
+  # the release itself and go up in one piece with the pages, so the site never offers what was not published.
   pages:
-    needs: publish
+    needs: [version, publish]
+    if: ${{ !cancelled() && (needs.publish.result == 'success' || needs.version.outputs.new == 'false') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -208,20 +245,27 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url || steps.redeploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
-
-      - uses: actions/download-artifact@v4
         with:
-          name: release
-          path: dist
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Assemble the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          APP_VERSION: ${{ needs.version.outputs.version }}
         run: |
+          # An old run that is done again must not put an older version back.
+          test "$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)" = "v$APP_VERSION"
+          gh release download "v$APP_VERSION" --dir dist --pattern version.json --pattern "CarDeck-$APP_VERSION.apk"
           cp -r docs _site
           rm _site/ARCHITECTURE.md _site/site.test.mjs
           mkdir _site/latest
           cp dist/version.json _site/latest/
-          cp dist/CarDeck-*.apk _site/latest/CarDeck.apk
+          cp "dist/CarDeck-$APP_VERSION.apk" _site/latest/CarDeck.apk
           cat _site/latest/version.json
+          test "$(jq -r .version _site/latest/version.json)" = "$APP_VERSION"
+          jq -r '.sha256 + "  _site/latest/CarDeck.apk"' _site/latest/version.json | sha256sum --check
 
       - uses: actions/upload-pages-artifact@v3
         with:

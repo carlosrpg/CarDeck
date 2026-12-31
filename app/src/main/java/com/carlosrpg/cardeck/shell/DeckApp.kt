@@ -101,7 +101,9 @@ class DeckApp : Application() {
             ClusterFeeds(controller.state.map { it?.config }.stateIn(scope, SharingStarted.Eagerly, null), car, media.state, weather.state),
         ).apply { start() }
     }
-    val updater by lazy { Updater(this, scope, car.watch(CarGroup.DRIVE)) }
+    val updater by lazy {
+        Updater(this, scope, car.watch(CarGroup.DRIVE)) { controller.state.value?.config?.autoUpdate == true }
+    }
 
     private val recorder by lazy {
         TripRecorder(TripStore(filesDir), scope, { at -> car.look { readTrip(it, at) } }, {

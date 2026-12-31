@@ -98,6 +98,24 @@ class VisibilityTest {
     }
 
     @Test
+    fun `the question about an update hides the deck before it is seen, while it is there, and no longer than that`() {
+        val question = Question()
+        val dialog = AppWindow("installer", PxRect(300, 200, 900, 600))
+        fun reason(now: Long, vararg apps: AppWindow) =
+            reason(screen = screen(*apps), ownPage = question.isInFront(apps.toList(), now))
+        // Nobody has asked: a dialog in the cell is the app's.
+        assertThat(reason(0, dialog)).isNull()
+        question.asked("installer", now = 1_000)
+        // Under a page of ours it would not be in the list.
+        assertThat(reason(1_000)).isEqualTo(HideReason.OWN_PAGE)
+        assertThat(reason(60_000, dialog, AppWindow("map", cell))).isEqualTo(HideReason.OWN_PAGE)
+        assertThat(reason(60_250, AppWindow("map", cell))).isNull()
+        question.asked("installer", now = 70_000)
+        question.answered()
+        assertThat(reason(70_250, AppWindow("map", cell))).isNull()
+    }
+
+    @Test
     fun `a placed app stays, in its place, with its dialogs`() {
         assertThat(reason(screen = screen(AppWindow("map", cell)))).isNull()
         assertThat(reason(screen = screen(AppWindow("other", PxRect(300, 200, 900, 600)), AppWindow("map", cell)))).isNull()

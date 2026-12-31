@@ -54,6 +54,7 @@ import com.carlosrpg.cardeck.theme.CheckRow
 import com.carlosrpg.cardeck.theme.DeckTheme
 import com.carlosrpg.cardeck.theme.DialogFrame
 import com.carlosrpg.cardeck.trip.TripsPage
+import com.carlosrpg.cardeck.update.UpdateSheet
 import com.carlosrpg.cardeck.voice.VoiceSheet
 import com.carlosrpg.cardeck.window.DeckFrame
 import com.carlosrpg.cardeck.window.PROJECTIONS
@@ -245,6 +246,14 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
                     .width(DeckFrame.RAIL.dp).fillMaxHeight().background(DeckTheme.colors.background, DeckTheme.style.button)
                     .padding(vertical = 8.dp),
             ) { Rail(service, state) }
+            is Sheet.Update -> UpdateSheet(
+                sheet.version, Modifier.align(Alignment.BottomCenter).fillMaxWidth().pointerInput(Unit) { detectTapGestures { } },
+                onLater = { service.controller.send(DeckEvent.CloseSheet) },
+            ) {
+                service.controller.send(DeckEvent.CloseSheet)
+                service.say(service.getString(R.string.update_preparing, sheet.version))
+                service.deck.updater.install { service.say(service.getString(it.text), keep = true) }
+            }
         }
     }
 

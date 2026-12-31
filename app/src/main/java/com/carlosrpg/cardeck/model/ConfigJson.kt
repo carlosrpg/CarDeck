@@ -28,6 +28,7 @@ fun DeckConfig.toJson(): String = JSONObject()
     .put("answerHome", answerHome)
     .put("startWithCar", startWithCar)
     .put("coverBars", coverBars)
+    .put("autoUpdate", autoUpdate)
     .put("cluster", cluster.key)
     .put("clusterWidgets", clusterWidgets)
     // An empty place is an empty text: a null would not be written.
@@ -77,6 +78,7 @@ fun deckConfigFromJson(text: String): DeckConfig {
         answerHome = json.optBoolean("answerHome", default.answerHome),
         startWithCar = json.optBoolean("startWithCar", default.startWithCar),
         coverBars = json.optBoolean("coverBars", default.coverBars),
+        autoUpdate = json.optBoolean("autoUpdate", default.autoUpdate),
         cluster = json.enum("cluster", default.cluster),
         clusterWidgets = json.optBoolean("clusterWidgets", default.clusterWidgets),
         clusterPlaces = json.optJSONArray("clusterPlaces")?.takeIf { it.length() == default.clusterPlaces.size }?.let { places ->

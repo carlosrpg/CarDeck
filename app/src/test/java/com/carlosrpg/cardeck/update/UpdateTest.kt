@@ -1,7 +1,12 @@
 package com.carlosrpg.cardeck.update
 
+import app.jconfig.carbus.carinfo.Gear
+import com.carlosrpg.cardeck.car.CarState
 import com.google.common.truth.Truth.assertThat
 import java.io.File
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 
@@ -54,6 +59,61 @@ class UpdateTest {
         assertThat(isDue(now, 0, now - HOUR_MS)).isTrue()
         // The car's clock was wrong, in the future.
         assertThat(isDue(now, now + DAY_MS, now + DAY_MS)).isTrue()
+    }
+
+    private val old = Update("0.2.1", 3, hash)
+    private val newer = Update("0.2.2", 4, hash)
+
+    @Test
+    fun `a download that broke is tried again later, and a newer version at once`() {
+        val now = 100 * DAY_MS
+        assertThat(mayFetch(old, null, now)).isTrue()
+        assertThat(mayFetch(old, Attempt("0.2.1", now, HOUR_MS), now)).isFalse()
+        assertThat(mayFetch(old, Attempt("0.2.1", now - HOUR_MS + 1, HOUR_MS), now)).isFalse()
+        assertThat(mayFetch(old, Attempt("0.2.1", now - HOUR_MS, HOUR_MS), now)).isTrue()
+        assertThat(mayFetch(old, Attempt("0.2.1", now - HOUR_MS, DAY_MS), now)).isFalse()
+        assertThat(mayFetch(newer, Attempt("0.2.1", now, DAY_MS), now)).isTrue()
+        // The car's clock was wrong, in the future.
+        assertThat(mayFetch(old, Attempt("0.2.1", now + DAY_MS, HOUR_MS), now)).isTrue()
+    }
+
+    @Test
+    fun `the deck offers a version that is ready, once for each day and start of the car`() {
+        val ready = UpdateState.Offer(old, ready = true)
+        fun offer(state: UpdateState = ready, last: Offered? = null, auto: Boolean = true) = toOffer(state, auto, last, 100, 7)
+        assertThat(offer()).isEqualTo(old)
+        assertThat(offer(last = Offered("0.2.1", 100, 7))).isNull()
+        assertThat(offer(last = Offered("0.2.1", 99, 7))).isEqualTo(old)
+        assertThat(offer(last = Offered("0.2.1", 100, 6))).isEqualTo(old)
+        assertThat(offer(last = Offered("0.2.0", 100, 7))).isEqualTo(old)
+        // The car's clock went back.
+        assertThat(offer(last = Offered("0.2.1", 101, 7))).isEqualTo(old)
+        assertThat(offer(auto = false)).isNull()
+        listOf(UpdateState.None, UpdateState.Offer(old), UpdateState.Loading(old), UpdateState.Asking(old)).forEach {
+            assertThat(offer(it)).isNull()
+        }
+        assertThat(offer(ready.copy(problem = UpdateProblem.MOVING))).isEqualTo(old)
+        assertThat(offer(ready.copy(problem = UpdateProblem.REFUSED))).isNull()
+    }
+
+    @Test
+    fun `a ready version stays on offer until the newer one is here too`() {
+        val ready = UpdateState.Offer(old, UpdateProblem.MOVING, ready = true)
+        assertThat(UpdateState.None.with(old, ready = false)).isEqualTo(UpdateState.Offer(old))
+        assertThat(UpdateState.Offer(old, UpdateProblem.MOVING).with(old, ready = true)).isEqualTo(ready)
+        assertThat(ready.with(newer, ready = false)).isEqualTo(ready)
+        assertThat(ready.with(newer, ready = true)).isEqualTo(UpdateState.Offer(newer, ready = true))
+        assertThat(UpdateState.Offer(old).with(newer, ready = false)).isEqualTo(UpdateState.Offer(newer))
+        listOf(UpdateState.Loading(old, 40), UpdateState.Asking(old)).forEach { assertThat(it.with(newer, ready = true)).isEqualTo(it) }
+    }
+
+    @Test
+    fun `the last reading of the car has to prove the stop`() = runBlocking<Unit> {
+        val parked = CarState(gear = Gear.P)
+        val driving = CarState(gear = Gear.D, speedKmh = 40)
+        assertThat(isStopped(flowOf(driving, parked))).isTrue()
+        assertThat(isStopped(flowOf(parked, driving))).isFalse()
+        assertThat(isStopped(emptyFlow())).isFalse()
     }
 
     @Test

@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>How to use CarDeck</title>
+<meta name="description" content="A short guide to CarDeck: layouts, app cards, climate and car controls, messages, voice, trips and the instrument cluster.">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#04090f">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#dcebee">
+<link rel="canonical" href="https://carlosrpg.github.io/CarDeck/guide.html">
+<link rel="alternate" hreflang="en" href="https://carlosrpg.github.io/CarDeck/guide.html">
+<link rel="alternate" hreflang="pt-BR" href="https://carlosrpg.github.io/CarDeck/pt/guide.html">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+<script type="module" src="lang.js"></script>
+</head>
+<body>
+<a class="skip" href="#start">Skip to the guide</a>
+<header>
+  <div class="wrap">
+    <a class="brand" href="./" aria-label="CarDeck"><img src="icon.svg" width="32" height="32" alt=""><span>CarDeck</span></a>
+    <nav aria-label="Sections">
+      <a href="./#layouts">Layouts</a>
+      <a href="./#themes">Themes</a>
+      <a class="key" href="guide.html" aria-current="page">Guide</a>
+      <a class="key late" href="./#permissions">Permissions</a>
+      <a class="key" href="./#help">Help</a>
+      <a class="btn small main" href="./#install">Install</a>
+      <a class="btn small" href="pt/guide.html" hreflang="pt-BR" lang="pt-BR" data-lang="pt" aria-label="Ver em português">PT</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top" class="guide">
+  <div class="wrap narrow">
+    <h1>How to use CarDeck</h1>
+    <p class="lead">From the first start to the instrument cluster. Read it parked, and try each part parked too.</p>
+    <p class="notice"><strong>What has been tried so far.</strong> CarDeck runs on an Android emulator with a simulated car. This guide says what the app does there; on a real Jaecoo 7 it still has to be tried, and some things may turn out different. The parts with the most doubt are marked <span class="tag">not tried on a car</span>.</p>
+    <nav class="toc" aria-label="In this guide">
+      <a href="#start">The first start</a>
+      <a href="#screen">The screen</a>
+      <a href="#layouts">Changing layouts</a>
+      <a href="#apps">Apps in cards</a>
+      <a href="#edit">Making a layout yours</a>
+      <a href="#cards">All the cards</a>
+      <a href="#car">Climate and car</a>
+      <a href="#look">Look and side</a>
+      <a href="#rail">The side bar</a>
+      <a href="#messages">Messages and notifications</a>
+      <a href="#voice">Voice</a>
+      <a href="#trips">Trips</a>
+      <a href="#cluster">The cluster</a>
+      <a href="#video">Video</a>
+      <a href="#updates">Updates</a>
+      <a href="#settings">Settings</a>
+      <a href="#leave">The car's own screen</a>
+    </nav>
+
+    <section id="start">
+      <h2>The first start</h2>
+      <p><a href="./#install">Install CarDeck and give its permissions</a>, then open it from the car's list of apps. If a needed permission is missing, its page shows which one and the command for it. After that come four short steps:</p>
+      <ol class="plain">
+        <li><strong>A look:</strong> one of six themes, dark, light or automatic.</li>
+        <li><strong>Your first layout</strong>, and the side the driver sits on.</li>
+        <li><strong>Permissions:</strong> what each one gives, and whether it is there.</li>
+        <li><strong>Video:</strong> a word about video while the car moves.</li>
+      </ol>
+      <p><b>Skip</b> keeps the standard choices. To see the steps again: <b>Settings</b>, <b>About</b>, <b>See the first steps again</b>.</p>
+    </section>
+
+    <section id="screen">
+      <h2>The screen</h2>
+      <div class="side">
+        <img class="screen" src="img/parts.webp" width="540" height="720" loading="lazy" alt="The deck with four numbers: 1 on the top strip, 2 on the side bar, 3 between the cards, 4 on the bottom bar">
+        <ol class="plain">
+          <li><strong>Top strip.</strong> The time, the speed, the temperature outside and the bell for your notifications. The button at the driver's end hides the side bar and brings it back. CarDeck's short answers also show here.</li>
+          <li><strong>Side bar.</strong> <b>Apps</b>, <b>Open</b> and <b>Settings</b> are always there. The other five are yours to choose.</li>
+          <li><strong>Cards.</strong> Real apps, and CarDeck's own cards.</li>
+          <li><strong>Bottom bar.</strong> The layout, the temperature, the fan and the volume. A tap on the temperature lets you switch the air on or off; a tap on the speaker mutes the sound, and another brings it back.</li>
+        </ol>
+      </div>
+      <p>Every page has a button to close it or go back, at its top on the driver's side. The arrows and the name of the layout in the bottom bar also bring the cards back.</p>
+      <p>The deck hides by itself in reverse, with a camera on, with Android Auto or CarPlay on the whole screen, or with another app in front. If the car does not tell its gear, it stays hidden too. <span class="tag">not tried on a car</span></p>
+    </section>
+
+    <section id="layouts">
+      <h2>Changing layouts</h2>
+      <p>Three layouts are at hand. Tap the arrows in the bottom bar to go from one to the next. At first they are <b>Duo</b>, <b>Navigate</b> and <b>Dashboard</b>; <b>Mini</b>, <b>Column</b> and <b>Cinema</b> are ready too.</p>
+      <p>To choose which three: <b>Settings</b>, <b>Layouts</b>. Tap one of the three places, then the layout for it. The page <b>Open</b> shows the three as pictures.</p>
+      <p>Each layout has two arrangements, one for the screen upright and one for it on its side. When the screen turns, CarDeck changes to the other.</p>
+    </section>
+
+    <section id="apps">
+      <h2>Apps in cards</h2>
+      <p>Waze, YouTube or any other app you have runs inside its card, and you use it as always. The bar over the app belongs to CarDeck. <span class="tag">not tried on a car</span></p>
+      <div class="pair">
+        <figure><img class="screen" src="img/switch.webp" width="540" height="720" loading="lazy" alt="The menu of an app card, open under its bar: Waze, Google Maps, enlarge and close"><figcaption>A tap on the bar opens the apps of the card</figcaption></figure>
+        <figure><img class="screen" src="img/centre.webp" width="540" height="720" loading="lazy" alt="An app over the whole centre, with the button that leads back to the layout"><figcaption>An app over the whole centre, and the way back</figcaption></figure>
+      </div>
+      <ul class="plain">
+        <li><strong>Change the app of a card:</strong> tap its bar and pick another.</li>
+        <li><strong>Make it large:</strong> tap the bar, then <b>Enlarge</b>. The side bar and the bottom bar stay.</li>
+        <li><strong>Open any app:</strong> <b>Apps</b> in the side bar, with a search. It opens over the whole centre.</li>
+        <li><strong>Go back:</strong> <b>Back to layout</b>, at the driver's end of the bar.</li>
+        <li><strong>Close apps:</strong> <b>Open</b> in the side bar. Android may keep one that plays or navigates working, and the page says so.</li>
+      </ul>
+      <p>An app cannot be in two cards at once: the second card shows its next app. Some apps cannot be resized; they open over the whole screen, and the deck comes back after them. <b>Android Auto</b> and <b>CarPlay</b> do the same.</p>
+    </section>
+
+    <section id="edit">
+      <h2>Making a layout yours</h2>
+      <p>With the car stopped, hold a finger on a card for about a second. Or go to <b>Settings</b>, <b>Layouts</b> and tap <b>Edit</b> or <b>New layout</b>; every layout of your own in the list there has its own edit button too.</p>
+      <div class="side">
+        <img class="screen" src="img/edit.webp" width="540" height="720" loading="lazy" alt="The editor: dashed cards, a corner to resize each, and a bar with cancel, card, undo, turn and save">
+        <ul class="plain">
+          <li><strong>Move:</strong> drag a card. Drop it on another and the two change places.</li>
+          <li><strong>Resize:</strong> pull the corner.</li>
+          <li><strong>Remove:</strong> tap the X.</li>
+          <li><strong>Add:</strong> tap <b>Card</b>. <b>New app card</b> makes a card with the apps you choose; the first one opens with it.</li>
+          <li><strong>Choose the apps</strong> of an app card: tap the button with the squares on it.</li>
+          <li><strong>The other way of the screen:</strong> the button that turns shows the arrangement for it.</li>
+        </ul>
+      </div>
+      <p>Nothing changes until you tap <b>Save</b>. A ready-made layout that you change becomes a copy of yours, so the original is never lost. <b>Restore the ready-made layouts</b> puts the bottom bar back as it was at first and keeps yours.</p>
+    </section>
+
+    <section id="cards">
+      <h2>All the cards</h2>
+      <dl class="list">
+        <div><dt><b>Media</b></dt><dd>What plays, in an app or in the car's own sources, with previous, play and next. A tap beside the buttons opens the app.</dd></div>
+        <div><dt><b>Climate</b></dt><dd><b>Power</b>, temperature, fan, <b>A/C</b>, <b>Auto</b>, <b>Sync</b>, <b>Defrost</b> and <b>Recirc.</b></dd></div>
+        <div><dt><b>Car mode</b></dt><dd>The battery mode and the regeneration; in its larger sizes the drive mode too.</dd></div>
+        <div><dt><b>Range</b></dt><dd>The distance left, the battery and the tank.</dd></div>
+        <div><dt><b>Next turn</b></dt><dd>The next turn of Waze or Google Maps. A tap opens the map.</dd></div>
+        <div><dt><b>Assistance</b></dt><dd><b>Braking</b>, <b>Collision</b>, <b>Auto Hold</b> and <b>Lane</b>.</dd></div>
+        <div><dt><b>Weather</b></dt><dd>The sky now and in the next days, where the car is.</dd></div>
+        <div><dt><b>Trips</b></dt><dd>The trip under way, or the last one. A tap opens the trips.</dd></div>
+        <div><dt><b>Notifications</b></dt><dd>The newest ones. A tap opens the page.</dd></div>
+        <div><dt><b>Messages</b></dt><dd>Who wrote, and a button to hear it.</dd></div>
+        <div><dt><b>Tyres</b></dt><dd>The four pressures, in psi.</dd></div>
+        <div><dt><b>Consumption</b></dt><dd>Electricity and fuel over the last 50 km.</dd></div>
+        <div><dt><b>Clock</b></dt><dd>The time and the date, with the weather under them.</dd></div>
+        <div><dt><b>Favourites</b></dt><dd>The apps you chose, in your order.</dd></div>
+      </dl>
+      <p>A dash means that the car did not give the value.</p>
+    </section>
+
+    <section id="car">
+      <h2>Climate and car</h2>
+      <p class="notice"><strong>These change the real car.</strong> CarDeck never changes anything there by itself: each change needs your tap. Before each one it reads the car again, and if it could not be done, the card you tapped says why.</p>
+      <ul class="plain">
+        <li><strong>Climate:</strong> temperature and fan are always in the bottom bar. A tap on the temperature there switches the air on or off, in every layout; <b>Power</b>, on the card, does the same. The passenger's temperature shows on a large enough card while <b>Sync</b> is off.</li>
+        <li><strong>Regeneration:</strong> <b>Low</b>, <b>Medium</b> or <b>High</b>, at any time.</li>
+        <li><strong>Battery mode:</strong> <b>Initial</b>, <b>Smart</b> or <b>Forced</b>. <b>Hold battery at</b> can be set only in <b>Forced</b>.</li>
+        <li><strong>Drive mode:</strong> <b>Eco</b>, <b>Normal</b> or <b>Sport</b>, with the ignition on. In EV+ the car only allows <b>Eco</b>. The car may answer with a full-screen picture of its own for some seconds. <span class="tag">not tried on a car</span></li>
+      </ul>
+      <h3>Driver assist</h3>
+      <dl class="list">
+        <div><dt><b>Braking</b></dt><dd>Ignition on, below 10 km/h. <strong>To switch it off:</strong> A second tap within 5 seconds.</dd></div>
+        <div><dt><b>Lane</b></dt><dd>Ignition on. <strong>To switch it off:</strong> A second tap within 5 seconds.</dd></div>
+        <div><dt><b>Collision</b></dt><dd>Ignition on. Each tap goes to the next: near, standard, far, off. <strong>To switch it off:</strong> Only below 10 km/h.</dd></div>
+        <div><dt><b>Auto Hold</b></dt><dd>Ignition on. <strong>To switch it off:</strong> One tap.</dd></div>
+      </dl>
+      <p>Standing in D is not proof enough for the car: if it asks for P, shift to P.</p>
+    </section>
+
+    <section id="look">
+      <h2>Look and side</h2>
+      <ul class="plain">
+        <li><strong>Theme:</strong> <b>Settings</b>, <b>Theme</b>. Six themes, each <b>Dark</b>, <b>Light</b> or <b>Automatic</b>, which follows the car's day and night.</li>
+        <li><strong>Driver's side:</strong> <b>Settings</b>, <b>In the car</b>, <b>Driver's side</b>. The side bar and the cards with buttons go to that side, in every layout.</li>
+      </ul>
+      <img src="img/horizon-light.webp" width="800" height="450" loading="lazy" alt="The deck on a screen on its side, in the light Horizon theme">
+    </section>
+
+    <section id="rail">
+      <h2>The side bar</h2>
+      <p>It starts with <b>Apps</b>, <b>Open</b>, <b>Cluster</b>, <b>Files</b>, <b>Android Auto</b>, <b>CarPlay</b>, <b>Messages</b> and <b>Settings</b>. To change the five in the middle:</p>
+      <ol class="plain">
+        <li>Open <b>Settings</b>, <b>Side bar</b>.</li>
+        <li>Under <b>Your five buttons</b>, tap the one to change.</li>
+        <li>Tap what it should be: an action below, or any app.</li>
+      </ol>
+      <p>The other actions are <b>Drive mode</b>, <b>Battery mode</b>, <b>Regen</b>, <b>Auto Hold</b>, <b>Recirc.</b>, <b>A/C</b>, <b>Voice</b>, <b>Notifications</b>, <b>Trips</b>, <b>Home</b> and <b>Back</b>.</p>
+      <p><strong>More room for the cards:</strong> the button at the driver's end of the top strip hides the side bar. While it is hidden, a button in the bottom bar opens it for a moment.</p>
+    </section>
+
+    <section id="messages">
+      <h2>Messages and notifications <span class="tag">not tried on a car</span></h2>
+      <p>CarDeck shows the messages that apps on the head unit announce with a notification. It needs <b>Notification access</b>. It keeps no copy: when the notification goes, the conversation goes too.</p>
+      <ul class="plain">
+        <li><strong>Hear it:</strong> <b>Read aloud</b>, on the card or in the conversation.</li>
+        <li><strong>Answer:</strong> tap a short answer such as <b>I'm driving</b>, or <b>Reply by voice</b>. You see the text first; it goes out only when you tap <b>Send</b>.</li>
+        <li><strong>While the car moves</strong> the text is hidden; you see who wrote and can listen. The switch <b>Show message text while the car moves</b>, on the messages page and in <b>Settings</b>, <b>In the car</b>, changes that. It can only be switched on with the car stopped.</li>
+        <li><strong>It may have been sent:</strong> if CarDeck cannot tell, it keeps your words and says so. Look at the conversation before you send it again.</li>
+      </ul>
+      <p>The bell in the top strip opens the notifications. Tap one to open its app, the X to dismiss it, or <b>Clear all</b>.</p>
+    </section>
+
+    <section id="voice">
+      <h2>Voice <span class="tag">not tried on a car</span></h2>
+      <p>First put <b>Voice</b> in <a href="#rail">the side bar</a>. Tap it, wait for <b>Listening…</b> and say one of these, in English or in Portuguese:</p>
+      <dl class="list">
+        <div><dt>An app</dt><dd><q>Open Waze</q></dd></div>
+        <div><dt>A page</dt><dd><q>messages</q>, <q>notifications</q>, <q>trips</q>, <q>settings</q>, <q>cluster</q>, <q>show the open apps</q></dd></div>
+        <div><dt>A layout</dt><dd><q>next layout</q>, <q>previous layout</q>, <q>layout one</q>, <q>layout Duo</q></dd></div>
+        <div><dt>The way back</dt><dd><q>go back</q>, <q>go home</q></dd></div>
+      </dl>
+      <p>Voice opens things and never changes the car: no temperature, no drive mode. It listens through QuickSettings when that app is installed with its microphone allowed, and otherwise through the car's speech recogniser with CarDeck's own <a href="./#permissions">microphone permission</a>. Either may send the sound to Google or to its maker to understand it.</p>
+    </section>
+
+    <section id="trips">
+      <h2>Trips <span class="tag">not tried on a car</span></h2>
+      <p>CarDeck records each trip by itself while it runs: distance, time, speed, electricity and fuel. It does not record where you went. Tap the card <b>Trips</b>, or put <b>Trips</b> in the side bar, to see today, the week, the month or all of them.</p>
+      <p><strong>For the cost:</strong> fill in <b>Price of a litre (R$)</b> and <b>Price of a kWh (R$)</b> in <b>Settings</b>, <b>In the car</b>. Fill in both: a trip that used electricity and fuel needs the two. New trips then show what they cost, always in reais; a trip that ended before has no cost.</p>
+      <p>A trip ends when the car has been parked for 10 minutes. <b>Clear trips</b> deletes CarDeck's list for good and never touches the car's Trip B. A ≥ before a total means that some trips did not have that value.</p>
+    </section>
+
+    <section id="cluster">
+      <h2>The cluster <span class="tag">not tried on a car</span></h2>
+      <p>The cluster is the screen behind the steering wheel. Tap <b>Cluster</b> and choose <b>Waze</b>, <b>Google Maps</b>, <b>Widgets only</b> or <b>Car's own panel</b>. Then tap <b>Show on the cluster</b>.</p>
+      <ul class="plain">
+        <li><strong>A map</strong> needs the version of that app made for the car's cluster, and the app open on the centre screen first.</li>
+        <li><strong>Widgets</strong> are small values such as speed, battery or music. There are six places, three on each side: tap a place in the picture, then what goes there. <b>Widgets over the map</b> switches them on over a map.</li>
+        <li>It needs the permission <b>Move open apps</b>, to see what is on the cluster.</li>
+      </ul>
+      <p><strong>When another app takes the cluster,</strong> CarDeck steps aside, does not come back by itself and says which app it is. To send yours again, tap the button <b>Show on the cluster again</b>. The car does not tell when its view was changed with the wheel; that button is for then too.</p>
+      <p><b>Back to the car's own panel</b> gives the cluster back to the car at any time.</p>
+    </section>
+
+    <section id="video">
+      <h2>Video</h2>
+      <p>Video is for the passengers and for stops. When a video app is on the deck and the car moves, a warning comes up:</p>
+      <img src="img/video.webp" width="800" height="450" loading="lazy" alt="The warning about video with the car moving: sound only, or keep the video">
+      <ul class="plain">
+        <li><b>Audio only</b> covers the picture until the car stops.</li>
+        <li><b>Keep the video</b> leaves it there, for the passengers.</li>
+      </ul>
+      <p>Standing in D counts as moving: CarDeck is sure only in P or when the car shows 0. In <b>Settings</b>, <b>Video</b> you choose which apps are video apps and whether the warning shows. <strong>A video over the whole screen is not covered:</strong> with the deck hidden, CarDeck cannot warn, and it plays on when the car moves.</p>
+    </section>
+
+    <section id="updates">
+      <h2>Updates <span class="tag">not tried on a car</span></h2>
+      <p>With <b>Update automatically</b> on, as it is at first, CarDeck gets a new version by itself. It is about 24 MB, and it may come while you drive and over the car's mobile data. To prevent that, switch it off in <b>Settings</b>, <b>About</b>.</p>
+      <ol class="plain">
+        <li>At a stop, the new version is offered at the foot of the deck, at most once per day and start of the car. <b>Later</b> leaves it for the next day or start.</li>
+        <li>Tap <b>Update</b>. CarDeck takes about 3 seconds to be sure that the car is stopped, and checks that the file is the published one, signed with the same key.</li>
+        <li>Android asks whether to install. Layouts and permissions stay, and the deck comes back by itself.</li>
+      </ol>
+      <p>To look at once: <b>Settings</b>, <b>About</b>, <b>Look now</b>. Without the <a href="./#permissions">permission for updates</a> the car may refuse. Then <a href="./#install">install the new version from the site or by hand</a>, over the old one.</p>
+    </section>
+
+    <section id="settings">
+      <h2>Settings</h2>
+      <dl class="list">
+        <div><dt><b>Layouts</b></dt><dd>The three in the bottom bar, all the others, and the app cards.</dd></div>
+        <div><dt><b>Theme</b></dt><dd>The theme, dark, light or automatic.</dd></div>
+        <div><dt><b>Side bar</b></dt><dd>Its five buttons, whether it shows, and the favourite apps.</dd></div>
+        <div><dt><b>Video</b></dt><dd>The warning, and the apps it is for.</dd></div>
+        <div><dt><b>In the car</b></dt><dd>The driver's side, starting with the car, the car's Home button, covering the car's own bars, the text of the messages while moving, and the prices for the trips.</dd></div>
+        <div><dt><b>Permissions</b></dt><dd>What each one gives, and the command for one that is missing.</dd></div>
+        <div><dt><b>About</b></dt><dd>The version, updates, <b>Diagnostics</b> and <b>Leave CarDeck</b>.</dd></div>
+      </dl>
+    </section>
+
+    <section id="leave">
+      <h2>The car's own screen</h2>
+      <p>CarDeck lies over the car's own launcher and never replaces it. <span class="tag">not tried on a car</span></p>
+      <ul class="plain">
+        <li><strong>For now:</strong> <b>Settings</b>, <b>About</b>, <b>Leave CarDeck</b>. It comes back when you open it, or when the car starts.</li>
+        <li><strong>For good:</strong> in <b>Settings</b>, <b>In the car</b>, switch off <b>Start with the car</b> and <b>Come back with the car's Home button</b>, then leave it.</li>
+        <li><strong>The car's Home button</strong> brings the deck back with its cards, while that switch is on.</li>
+      </ul>
+      <p>Something does not work? See <a href="./#help">the answers</a>, or <a href="./#remove">how to remove it</a>.</p>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>CarDeck is independent: not affiliated with Jaecoo, Chery, Desay SV or the apps shown. The pictures are of the design, with made-up values and in Portuguese.</span>
+    <a href="./#install">Install</a>
+    <a href="https://github.com/carlosrpg/CarDeck">Source on GitHub</a>
+  </div>
+</footer>
+</body>
+</html>

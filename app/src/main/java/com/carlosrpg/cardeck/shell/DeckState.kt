@@ -26,6 +26,9 @@ sealed interface Sheet {
     /** The rail, while it is hidden. */
     data object Rail : Sheet
     data object Voice : Sheet
+
+    /** The offer of a new version that is ready to install. */
+    data class Update(val version: String) : Sheet
 }
 
 /** A question over the settings, the form of an app card, the trips or the notifications, until it is answered. */
@@ -164,6 +167,9 @@ sealed interface DeckEvent {
     data class Open(val page: Page, val detail: String?) : Leaves
     data class ToggleSheet(val sheet: Sheet) : DeckEvent
 
+    /** By itself, so only over the bare cards of a car that stands. */
+    data class OfferUpdate(val version: String) : DeckEvent
+
     /** A tap outside the sheet, or its work is done. */
     data object CloseSheet : DeckEvent
 
@@ -265,6 +271,7 @@ fun DeckState.on(event: DeckEvent): Step {
         is DeckEvent.Toggle -> copy(page = event.page.takeIf { it != page }, detail = null, sheet = null, form = null, ask = null)
         is DeckEvent.Open -> copy(page = event.page, detail = event.detail, sheet = null, form = null, ask = null)
         is DeckEvent.ToggleSheet -> copy(sheet = event.sheet.takeIf { it != sheet })
+        is DeckEvent.OfferUpdate -> if (moving || covered) this else copy(sheet = Sheet.Update(event.version))
         DeckEvent.CloseSheet -> copy(sheet = null)
         DeckEvent.PanesGone -> copy(sheet = sheet.takeUnless { it == Sheet.Voice })
         is DeckEvent.OpenApp -> layout.copy(centre = event.app, closed = closed - event.app)
@@ -277,7 +284,10 @@ fun DeckState.on(event: DeckEvent): Step {
         is DeckEvent.Closed -> copy(closed = closed + event.apps, centre = centre.takeIf { it !in event.apps })
         is DeckEvent.Reopen -> copy(closed = closed - event.app)
         // The answer is for one drive: the next time the car moves it asks again.
-        is DeckEvent.Moving -> copy(moving = event.on, video = video.takeIf { event.on }, fullScreen = fullScreen.takeIf { event.on })
+        is DeckEvent.Moving -> copy(
+            moving = event.on, video = video.takeIf { event.on }, fullScreen = fullScreen.takeIf { event.on },
+            sheet = sheet.takeUnless { event.on && it is Sheet.Update },
+        )
         is DeckEvent.Video -> copy(
             // For the whole screen "audio" means that the app does not open: nothing changes for the cards.
             video = if (fullScreen != null && event.answer == VideoAnswer.AUDIO) video else event.answer, fullScreen = null,

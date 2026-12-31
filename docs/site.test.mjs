@@ -1,7 +1,7 @@
-// node docs/site.test.mjs: adb.js against a simulated car, and what grants.js makes of its answers.
+// node docs/site.test.mjs: adb.js against a simulated car, what grants.js makes of its answers, and the links and words of the pages.
 import assert from "node:assert/strict";
 import { constants, createPublicKey, publicDecrypt, randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { Adb, forgetKey, isLost, loadKey, publicKey } from "./adb.js";
 import { PACKAGE, forCar, granted, isGiven } from "./grants.js";
 
@@ -198,7 +198,7 @@ const commandsOf = (page) => [...readFileSync(new URL(page, import.meta.url), "u
   .matchAll(/<li class="grant"[^]*?<\/li>/g)].flatMap(([li]) => [...li.matchAll(/<code>([^<]+)<\/code>/g)].map((m) => m[1]));
 const commands = commandsOf("index.html");
 assert.deepEqual(commandsOf("pt/index.html"), commands);
-assert(commands.length >= 8);
+assert(commands.length >= 9);
 for (const command of commands) {
   const sent = forCar(command, "12");
   assert(!/adb|install|\b10\b/.test(sent) && /\b12\b/.test(sent), sent);
@@ -207,6 +207,39 @@ for (const command of commands) {
 assert(await isGiven(forCar(commands.find((c) => c.includes("allow_listener")), "10"), "10", answers));
 assert(await isGiven(forCar(commands.find((c) => c.includes("ALERT_WINDOW")), "10"), "10", answers));
 console.log("grants.js and the pages: all passed");
+
+// Every link and picture is there, and both languages have the same parts in the same order.
+const pages = Object.fromEntries(["index.html", "guide.html", "pt/index.html", "pt/guide.html"]
+  .map((name) => [name, readFileSync(new URL(name, import.meta.url), "utf8")]));
+const idsOf = (html) => [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+for (const [name, html] of Object.entries(pages)) {
+  assert.equal(new Set(idsOf(html)).size, idsOf(html).length, `${name}: an id twice`);
+  for (const [, to] of html.matchAll(/ (?:href|src|srcset)="([^"]+)"/g)) {
+    if (/^https:/.test(to)) continue;
+    const url = new URL(to, new URL(name, import.meta.url));
+    const id = url.hash.slice(1);
+    url.hash = "";
+    if (url.pathname.endsWith("/")) url.pathname += "index.html";
+    assert(existsSync(url), `${name}: ${to} is not there`);
+    if (id) assert(idsOf(readFileSync(url, "utf8")).includes(id), `${name}: ${to} leads nowhere`);
+  }
+}
+for (const name of ["index.html", "guide.html"]) {
+  const shape = (html) => [...html.matchAll(/<(section|details|h[1-4]|li|dt|tr|img|pre)\b(?: id="([^"]+)")?/g)].map((m) => `${m[1]} ${m[2] ?? ""}`);
+  assert.deepEqual(shape(pages[`pt/${name}`]), shape(pages[name]), `${name}: the languages differ`);
+}
+
+// What the guide shows in bold is written in the app, in that language, word for word.
+const words = (folder) => {
+  const values = new URL(`../app/src/main/res/${folder}/`, import.meta.url);
+  return readdirSync(values).filter((file) => file.startsWith("strings")).map((file) => readFileSync(new URL(file, values), "utf8")).join("").replaceAll("\\'", "'");
+};
+for (const [name, folder] of [["guide.html", "values"], ["pt/guide.html", "values-pt-rBR"]]) {
+  const app = new Set([...words(folder).matchAll(/>([^<>]+)<\/(?:string|item)>/g)].map((m) => m[1].replace(/: %1\$s$/, "")));
+  const unknown = [...pages[name].matchAll(/<b>([^<]+)<\/b>/g)].map((m) => m[1]).filter((w) => !app.has(w));
+  assert.deepEqual(unknown, [], `${name}: not the app's words`);
+}
+console.log("links, languages and names: all passed");
 
 // ---- The panel itself, on a stand-in for the page.
 const parts = new Map();
