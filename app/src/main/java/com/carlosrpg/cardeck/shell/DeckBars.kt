@@ -145,7 +145,7 @@ fun Rail(service: DeckService, state: DeckState) {
         ).forEach { (page, icon, name) ->
             val open = state.page == page || page == Page.APPS && state.page == Page.FAVOURITES
             RailButton(icon, stringResource(name), button, open, fixed = true, onClick = leaving {
-                controller.send(DeckEvent.Toggle(page))
+                controller.send(DeckEvent.Toggle(if (open) state.page!! else page))
             })
         }
         quick.forEach {

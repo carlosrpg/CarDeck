@@ -88,7 +88,9 @@ import kotlin.math.roundToInt
 // null value, or NaN for a share: the car does not say): full contrast, a dash for the value, takes no touch.
 
 private const val FADED = .4f
-private const val DASH = "–"
+
+/** What is written where the car gave no value: never a 0. */
+internal const val NONE = "–"
 
 /** What every touchable thing does: its [shape] and [fill], the pressed look, and what a screen reader needs. */
 @Composable
@@ -343,7 +345,7 @@ fun Stepper(
             spacedBy(6.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
         ) {
             icon?.let { Glyph(it, size = if (narrow) 26 else 20) }
-            if (!narrow) Numeral(value ?: DASH, 36)
+            if (!narrow) Numeral(value ?: NONE, 36)
         }
         IconButton(
             DeckIcon.PLUS, stringResource(R.string.more, label), end, enabled = works && canMore, fill = Color.Transparent,
@@ -508,7 +510,7 @@ fun Flag(
 ) {
     val colors = DeckTheme.colors
     FittedWords(
-        if (on == null) DASH else text,
+        if (on == null) NONE else text,
         modifier.background(if (on == true) colors.accent else colors.track, DeckTheme.style.flag)
             .padding(horizontal = 12.dp, vertical = 6.dp).clearAndSetSemantics { },
         TextSize.LABEL, color = if (on == true) colors.onAccent else colors.text,

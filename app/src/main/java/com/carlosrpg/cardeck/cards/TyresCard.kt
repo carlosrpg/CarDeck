@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
@@ -45,7 +46,7 @@ internal fun TyresCard(actions: CardActions) = DeckCard(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val picture = minOf(maxHeight * (CAR.width / CAR.height), maxWidth * .4f)
         val size = minOf((maxWidth - picture).value / 2 * .55f, maxHeight.value * .3f, 80f).toInt()
-        val low = car.tyreAlerts ?: List(4) { false }
+        val low = car.tyreAlerts ?: List(4) { null }
         Row(Modifier.fillMaxSize(), spacedBy(4.dp)) {
             val side = Modifier.weight(1f).fillMaxHeight()
             Side(listOf(0, 2), car.tyreKpa, low, size, side)
@@ -57,16 +58,20 @@ internal fun TyresCard(actions: CardActions) = DeckCard(
 }
 
 @Composable
-private fun Side(wheels: List<Int>, pressures: List<Double?>?, low: List<Boolean>, size: Int, modifier: Modifier) = Column(modifier) {
+private fun Side(wheels: List<Int>, pressures: List<Double?>?, low: List<Boolean?>, size: Int, modifier: Modifier) = Column(modifier) {
     wheels.forEach { i ->
         val text = psi(pressures?.get(i)).orNone()
-        val description = stringResource(WHEELS[i], text) + if (low[i]) ". " + stringResource(R.string.car_tyre_warning) else ""
+        val alert = low[i] == true
+        val description = listOfNotNull(
+            stringResource(WHEELS[i], text), stringResource(R.string.car_tyre_warning).takeIf { low[i] != false },
+            stringResource(R.string.unavailable).takeIf { low[i] == null },
+        ).joinToString(". ")
         Column(
             Modifier.weight(1f).align(Alignment.CenterHorizontally).clearAndSetSemantics { contentDescription = description },
             spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
         ) {
-            Numeral(text, size, color = if (low[i]) DeckTheme.colors.accent2Text else DeckTheme.colors.text)
-            if (low[i]) Glyph(DeckIcon.WARNING, size = 26, color = DeckTheme.colors.accent2Text)
+            Numeral(text, size, color = if (alert) DeckTheme.colors.accent2Text else DeckTheme.colors.text)
+            if (alert) Glyph(DeckIcon.WARNING, size = 26, color = DeckTheme.colors.accent2Text)
         }
     }
 }
@@ -79,14 +84,16 @@ private const val GLASS =
     "M24 66C38 56 62 56 76 66L71 86C58 81 42 81 29 86ZM29 150C42 155 58 155 71 150L75 166C60 173 40 173 25 166Z"
 private const val MIRRORS = "M15 68L5 75M85 68L95 75"
 
-private fun DrawScope.car(colors: DeckColors, low: List<Boolean>) {
+/** A wheel is only an outline while the car does not say whether it has a warning. */
+private fun DrawScope.car(colors: DeckColors, low: List<Boolean?>) {
     val scale = minOf(size.width / CAR.width, size.height / CAR.height)
     withTransform({
         translate((size.width - CAR.width * scale) / 2, (size.height - CAR.height * scale) / 2)
         scale(scale, scale, Offset.Zero)
     }) {
         listOf(Offset(3f, 28f), Offset(83f, 28f), Offset(3f, 126f), Offset(83f, 126f)).forEachIndexed { i, at ->
-            drawRoundRect(if (low[i]) colors.accent2 else colors.muted, at, Size(14f, 34f), CornerRadius(5f))
+            val style = if (low[i] == null) Stroke(2f) else Fill
+            drawRoundRect(if (low[i] == true) colors.accent2 else colors.muted, at, Size(14f, 34f), CornerRadius(5f), style)
         }
         fun path(data: String) = PathParser().parsePathString(data).toPath()
         val body = path(BODY)

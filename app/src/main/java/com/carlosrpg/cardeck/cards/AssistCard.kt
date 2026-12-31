@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +66,7 @@ internal fun AssistCard(actions: CardActions) = DeckCard(Modifier.fillMaxSize(),
         delay(answer?.millis ?: return@LaunchedEffect)
         answer = null
     }
+    DisposableEffect(repo) { onDispose(repo::forgetQuestion) }
     val warning = car.collisionWarning
     fun aid(icon: DeckIcon, name: Int, on: Boolean?, assist: Assist) = Aid(icon, name, on) { repo.setAssist(assist, on != true) }
     listOf(

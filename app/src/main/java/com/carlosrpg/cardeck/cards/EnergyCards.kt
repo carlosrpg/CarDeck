@@ -39,8 +39,9 @@ internal fun AutonomyCard(actions: CardActions) =
         val car = actions.car.shown(CarGroup.ENERGY)
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val gauge = @Composable { modifier: Modifier ->
+                val total = totalRange(car.electricRangeKm, car.fuelRangeKm, car.batterySoc, car.fuelPercent)
                 Gauge(
-                    car.batterySoc?.let { it / 100f }, totalRange(car.electricRangeKm, car.fuelRangeKm).orNone(),
+                    car.batterySoc?.let { it / 100f }, total.orNone(),
                     stringResource(R.string.card_autonomy), modifier, second = car.fuelPercent?.let { it / 100f } ?: Float.NaN, unit = "km",
                 )
             }

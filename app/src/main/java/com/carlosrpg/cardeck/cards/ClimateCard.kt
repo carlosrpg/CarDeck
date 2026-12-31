@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import app.jconfig.carbus.carinfo.ClimateSwitch
 import com.carlosrpg.cardeck.R
@@ -106,8 +107,9 @@ private fun switches(actions: CardActions, car: CarState): List<Switch> {
 
 @Composable
 private fun SwitchRow(row: List<Switch>, actions: CardActions, modifier: Modifier) = Row(modifier.fillMaxWidth(), spacedBy(8.dp)) {
+    val unavailable = stringResource(R.string.unavailable)
     row.toDriver(actions).forEach {
-        val button = Modifier.weight(1f).fillMaxHeight()
+        val button = Modifier.weight(1f).fillMaxHeight().semantics { if (it.on == null) stateDescription = unavailable }
         RailButton(it.icon, stringResource(it.label), button, it.on == true, enabled = it.on != null, onCard = true) {
             actions.tell { it.set(it.on != true) }
         }

@@ -3,13 +3,11 @@ package com.carlosrpg.cardeck.cards
 import app.jconfig.carbus.carinfo.BatteryMode
 import com.carlosrpg.cardeck.car.CarState
 import com.carlosrpg.cardeck.car.Item
+import com.carlosrpg.cardeck.theme.NONE
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
-
-/** What a card writes where the car gave no value: never a 0. */
-internal const val NONE = "–"
 
 internal fun Any?.orNone() = this?.toString() ?: NONE
 
@@ -19,8 +17,12 @@ internal fun shareOf(value: Int?, range: IntRange) = value?.let { (it - range.fi
 /** The value of [range] at this share of a slider. */
 internal fun valueAt(share: Float, range: IntRange) = (range.first + share * (range.last - range.first)).roundToInt()
 
-/** Of what the car told: an empty tank has no range of its own. Null when it told neither. */
-internal fun totalRange(electricKm: Int?, fuelKm: Int?) = listOfNotNull(electricKm, fuelKm).takeIf { it.isNotEmpty() }?.sum()
+/** Null when the car told neither, or not the one of a battery or a tank that is not empty: the other alone would pass for the whole. */
+internal fun totalRange(electricKm: Int?, fuelKm: Int?, batteryPercent: Int?, fuelPercent: Int?): Int? {
+    fun unread(km: Int?, percent: Int?) = km == null && percent != null && percent > 0
+    if (unread(electricKm, batteryPercent) || unread(fuelKm, fuelPercent)) return null
+    return listOfNotNull(electricKm, fuelKm).takeIf { it.isNotEmpty() }?.sum()
+}
 
 private const val KPA_PER_PSI = 6.894757
 

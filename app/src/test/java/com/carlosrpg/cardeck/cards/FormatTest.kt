@@ -6,6 +6,7 @@ import com.carlosrpg.cardeck.car.HOLD_RANGE
 import com.carlosrpg.cardeck.car.Item
 import com.carlosrpg.cardeck.car.TEMP_RANGE
 import com.carlosrpg.cardeck.car.degrees
+import com.carlosrpg.cardeck.theme.NONE
 import com.google.common.truth.Truth.assertThat
 import java.time.LocalDateTime
 import java.util.Locale
@@ -21,14 +22,18 @@ class FormatTest {
         assertThat(shareOf(null, TEMP_RANGE)).isNull()
         assertThat(psi(null).orNone()).isEqualTo(NONE)
         assertThat(oneDecimal(null, Locale.US)).isEqualTo(NONE)
-        assertThat(totalRange(null, null)).isNull()
+        assertThat(totalRange(null, null, null, null)).isNull()
     }
 
     @Test
     fun `the range is the sum of what the car tells`() {
-        assertThat(totalRange(58, 554)).isEqualTo(612)
-        assertThat(totalRange(58, null)).isEqualTo(58)
-        assertThat(totalRange(0, 554)).isEqualTo(554)
+        assertThat(totalRange(58, 554, 61, 72)).isEqualTo(612)
+        assertThat(totalRange(0, 554, 0, 72)).isEqualTo(554)
+        // An empty tank has no range. One that is not empty has one, which was not read.
+        assertThat(totalRange(58, null, 61, 0)).isEqualTo(58)
+        assertThat(totalRange(58, null, 61, null)).isEqualTo(58)
+        assertThat(totalRange(58, null, 61, 45)).isNull()
+        assertThat(totalRange(null, 554, 61, 72)).isNull()
     }
 
     @Test
