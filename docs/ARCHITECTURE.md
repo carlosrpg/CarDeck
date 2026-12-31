@@ -16,7 +16,7 @@ Nothing here is the system HOME app: the car does not allow replacing it. The de
 |---|---|---|
 | Backdrop | `BackdropActivity`: full screen, draws the wallpaper | **Never receives a touch while the deck floats:** a tap on a full-screen task brings it in front of every freeform window. Otherwise it is an ordinary page: why the deck is hidden, what is missing, and the ways out |
 | App windows | Real apps (Waze, YouTube...) in freeform windows, placed exactly over their cell | **Two app windows of a layout never overlap.** Only an app opened in the centre area covers the others, on purpose |
-| Panes | Our overlays: status strip, left rail, bottom dock, one per built-in card, one frame per app card, full pages | **Every pixel that is not an app window belongs to a touchable pane**, gaps included |
+| Panes | Our overlays: status strip, left rail, bottom dock, one for each area of built-in cards, one frame per app card, full pages | **Every pixel that is not an app window belongs to a touchable pane**, gaps included |
 | Sheets | App switcher strip, editor, warning dialog | Above the panes, **between the strip and the dock**: in cover mode those two are on a higher layer, so a sheet never extends under them. A sheet or a page is `Scene.sheet`: one pane over the whole centre, kept above every other, and no app is moved while it is open. It may hold a text field: with the keyboard up the dock is not drawn, but its window stays, because a sheet whose neighbours change is made again and loses the focus. For the same reason the panes and cells under it stay as they were when it opened (`DeckService.beneath`); what the user changes there shows when it closes. A header or a cover that a new driver's side or a hidden rail leaves outside the centre is not drawn meanwhile. Only a turned screen draws them again |
 
 An overlay swallows touches even where it is transparent, so an app's area is a real hole: no window of ours there except
@@ -26,6 +26,20 @@ Only the panes over the car's own bars (status strip, dock) are `TYPE_ACCESSIBIL
 `TYPE_APPLICATION_OVERLAY`, so the car's pop-ups stay visible over them. Window layers, not yet seen on the
 car: ours 31 and 12; the car's status bar 17, navigation bar 24, toasts 28, message pop-up 29, calls and climate panels 36-40 (above
 everything of ours).
+
+### Few windows
+
+Each new window costs time on the main thread, and many at once can take so long that Android calls the app dead. So neighbouring built-in
+cards and the gaps between and around them share one window, an area (`PxRect.tiles`, pure): as large as it can be without lying over an app,
+its header or what stands in an app's place. What no area reaches is a gap with a window of its own; the margin beside the centre is two
+more, because of the open pixel (`DeckFrame.eye`). The areas are named by their order, so another layout moves the windows that are there.
+Under a page they stay as they were, and closing it makes none.
+
+- The windows, and so the touches, are complete at once; the cards in them come one per frame of the screen (`AreaCards`).
+- A new area can come above the header of an app that is not in its cell: the header and its corners are then shown again, on top
+  (`PaneHost.raise`).
+- 9 to 13 windows for the presets with their apps, 6 without; `GeometryTest` keeps those numbers, and that every pixel but the eye is covered
+  once for any layout.
 
 ### The car's bars
 
@@ -221,6 +235,10 @@ files folder. The test of the car's bars comes first and starts between them, so
 It also lists every value read from the car with its raw number, to hold against the car's display. It writes nothing to the car. In the
 mock build it also flips the simulated gear and camera, "no value" included, moves the simulated car (speed, ignition, no value at
 all) and tries every control against it.
+
+A debug build also has tools for the rounds on the emulator (`src/debug`, by adb only): the simulated car, the deck's state and single places
+of the gallery. With the file `files/real-feeds` it uses the real notifications, messages, voice and trips beside the simulated car. The
+build of a release fails if they are in it.
 
 ## Packages (`com.carlosrpg.cardeck`)
 
@@ -454,8 +472,8 @@ in the prototype's units: 1 dp is one unit, 900 across the short side. The diagn
 - A window has a transparent background, and a card may be translucent: the wallpaper behind is the backdrop's. The strip, the dock, the
   rail and the edges of an app's card draw their own part of it (`OnWallpaper`), because the car's bars or an app's window are behind them.
   The wallpaper is one picture for the skin, the palette and the size of the screen, drawn once off the main thread and shared by all of
-  them (`Wallpaper.kt`). Only the last one is kept.
-- The gaps and the built-in cards draw their part of the wallpaper too, to cover the shadow that Android puts around an app's window.
+  them (`Wallpaper.kt`). The last two sizes are kept, for the screen held so and turned.
+- The gaps and the areas of built-in cards draw their part of the wallpaper too, to cover the shadow that Android puts around an app's window.
 - What is wrong is in `DeckColors.warning`, red in every skin: the accents are violet or green in some.
 - No blur (Android 11 has none for us) and no shadows. The dark Aurora and Horizon cards are therefore denser than in the prototype.
 - `ContrastTest` keeps every text at 4.5:1 or better on what can be behind it. A new colour or surface goes in it.

@@ -102,6 +102,15 @@ class PaneHost<T>(private val owner: T, private val onFailure: (Throwable) -> Un
         show(id, bounds, unit, focusable = focusable, content = content)
     }
 
+    /** Takes away [over], to be shown again on top, when one of the panes [under] was added after them and would hide a part of one. */
+    fun raise(over: Set<String>, under: Set<String>) {
+        val all = panes.entries.toList()
+        val hidden = all.withIndex().any { (i, one) ->
+            one.key in over && all.drop(i + 1).any { it.key in under && !it.value.bar && it.value.bounds.overlaps(one.value.bounds) }
+        }
+        if (hidden) over.forEach(::remove)
+    }
+
     fun remove(id: String) {
         val pane = panes.remove(id) ?: return
         // The system has already taken the windows of an accessibility service that stopped.

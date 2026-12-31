@@ -48,20 +48,20 @@ enum class Permissions(@param:StringRes val title: Int, @param:StringRes val giv
 
     companion object {
         /** All that is not there yet. */
-        fun lacking(context: Context) = entries.filter {
-            when (it) {
-                OVERLAY -> !Settings.canDrawOverlays(context)
-                ACCESSIBILITY -> DeckAccessibilityService.running.value == null
-                TASKS -> !Tasks.readable(context)
-                NOTIFICATIONS -> !hearsNotifications(context)
-                LOCATION -> LOCATIONS.any { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-                MICROPHONE -> !context.deck.ear.canListen() &&
-                    context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
-            }
-        }
+        fun lacking(context: Context) = entries.filter { it.lacks(context) }
 
-        /** What the deck cannot float without. */
-        fun missing(context: Context) = lacking(context).filter { it == OVERLAY || it == ACCESSIBILITY }
+        /** What the deck cannot float without. Asked several times a second, so nothing else is looked at. */
+        fun missing(context: Context) = listOf(OVERLAY, ACCESSIBILITY).filter { it.lacks(context) }
+
+        private fun Permissions.lacks(context: Context) = when (this) {
+            OVERLAY -> !Settings.canDrawOverlays(context)
+            ACCESSIBILITY -> DeckAccessibilityService.running.value == null
+            TASKS -> !Tasks.readable(context)
+            NOTIFICATIONS -> !hearsNotifications(context)
+            LOCATION -> LOCATIONS.any { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+            MICROPHONE -> !context.deck.ear.canListen() &&
+                context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
+        }
 
         fun hearsNotifications(context: Context) = context.getSystemService(NotificationManager::class.java)
             .isNotificationListenerAccessGranted(ComponentName(context, DeckNotificationListener::class.java))

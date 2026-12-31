@@ -44,9 +44,12 @@ import com.carlosrpg.cardeck.window.PaneHost
 import com.carlosrpg.cardeck.window.ScreenState
 import com.carlosrpg.cardeck.window.Strays
 import com.carlosrpg.cardeck.window.Tasks
+import com.carlosrpg.cardeck.window.Tiles
 import com.carlosrpg.cardeck.window.WindowEngine
+import com.carlosrpg.cardeck.window.cut
 import com.carlosrpg.cardeck.window.hideReason
 import com.carlosrpg.cardeck.window.text
+import com.carlosrpg.cardeck.window.tiles
 import kotlin.math.ceil
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -122,6 +125,10 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
      * a new window above the sheet, which would then be made again, without its text and its place in a list.
      */
     private var beneath: Scene? = null
+
+    /** Of the scene [base]. Kept while it lies under a sheet, for the same reason. */
+    private class Laid(val base: Scene, val tiles: Tiles)
+    private var laid: Laid? = null
 
     /** The scene is the user's deck and follows its state; false: the diagnostics' own. */
     private var following = false
@@ -545,6 +552,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         strays.forget()
         scene = null
         beneath = null
+        laid = null
         following = false
         raise = false
         unasked = false
@@ -693,41 +701,50 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         val absent = done.orEmpty().filter { it.outcome != Outcome.PLACED && it.outcome != Outcome.ELSEWHERE }
         val unit = frame.unit
         val bodies = LinkedHashMap<String, PxRect>()
-        fun add(id: String, bounds: PxRect, bar: Boolean = false, off: Boolean = false, content: @Composable () -> Unit) {
+        fun add(
+            id: String, bounds: PxRect, bar: Boolean = false, off: Boolean = false, focusable: Boolean = false,
+            content: @Composable () -> Unit,
+        ) {
             // A window was refused, and the deck has closed.
             if (scene == null) return
             bodies[id] = bounds
-            panes.show(id, bounds, unit, bar, focusable = id == now.focus, off = off, content = dressed(bounds, content))
+            panes.show(id, bounds, unit, bar, focusable, off, content = dressed(bounds, content))
         }
         add("strip", frame.strip, frame.cover, content = now.strip)
         add("rail", frame.rail, content = now.rail)
         // Over the car's bars it would also lie over the keyboard. Kept, or the panes would change and a sheet lose its text field.
         add("dock", frame.dock, frame.cover, off = keyboard, content = now.dock)
-        base.panes.forEach { (id, cell) -> add(id, frame.cell(cell)) { OnWallpaper { base.pane(id) } } }
-        absent.forEach { add("missing ${it.app}", frame.cell(base.apps.getValue(it.app))) { base.missing(it) } }
         _cells.value = base.apps.filterKeys { app -> done?.none { it.app == app } != false }.mapValues { frame.cell(it.value) }
-        val over = base.apps.flatMap { (app, cell) ->
+        val above = base.apps.flatMap { (app, cell) ->
             val report = done?.find { it.app == app }
             val bounds = report?.bounds ?: frame.window(cell)
             val closed = if (app in lost.apps) listOf(Over("gone $app", bounds.butOneLine()) { base.gone(app) }) else emptyList()
             // A new name, to be above what has just come.
             val others = base.over(app, bounds, report)
             closed + if (closed.isEmpty()) others else others.map { Over("${it.id} gone", it.bounds, it.touchable, it.content) }
-        }.filter { beneath == null || frame.staysUnderSheet(it.bounds) }
-        // A header is partly above its window. As a gap that place would get a pane of its own, which could lie over the header.
-        // The sheet covers the whole centre, and with fewer panes that come and go it does not have to be made again.
-        val gaps = if (beneath != null) frame.fillers(emptyList(), bodies.values + frame.centre) else {
-            frame.fillers(holes, bodies.values + over.filter { it.touchable }.map { it.bounds })
         }
-        // With the wallpaper: Android draws a shadow around an app's window, a grey edge on the light skins.
-        gaps.forEachIndexed { i, r -> if (scene != null) panes.show("gap $i", r, unit, content = dressed(r) { OnWallpaper {} }) }
+        // A header is partly above its window: that place is its own, and no area or gap may lie over it.
+        val taken = holes + above.filter { it.touchable }.map { it.bounds }
+        val tiles = laid?.takeIf { beneath != null && it.base === base }?.tiles ?: frame.centre.tiles(
+            base.panes.mapValues { frame.cell(it.value) }, taken + absent.map { frame.cell(base.apps.getValue(it.app)) },
+        ).also { laid = Laid(base, it) }
+        // Cut, because under a page the user can move or show the rail. With the wallpaper, also where there is no card: Android draws a
+        // shadow around an app's window, a grey edge on the light skins.
+        tiles.areas.forEachIndexed { i, area ->
+            add("area $i", area.bounds.cut(frame.centre), focusable = now.focus in area.cards) { AreaCards(area.cards) { base.pane(it) } }
+        }
+        absent.forEach { add("missing ${it.app}", frame.cell(base.apps.getValue(it.app))) { base.missing(it) } }
+        frame.edges(if (beneath == null) taken else emptyList()).forEachIndexed { i, r -> add("edge $i", r) { OnWallpaper {} } }
+        tiles.gaps.forEachIndexed { i, r -> add("gap $i", r.cut(frame.centre)) { OnWallpaper {} } }
         if (scene == null) return
+        val over = above.filter { beneath == null || frame.staysUnderSheet(it.bounds) }
+        panes.raise(over.map { it.id }.toSet(), bodies.keys)
         over.forEach {
             if (scene != null) panes.show(it.id, it.bounds, unit, touchable = it.touchable, content = dressed(it.bounds, it.content))
         }
         if (scene == null) return
-        val names = bodies.keys + gaps.indices.map { "gap $it" } + over.map { it.id }
-        // Before the gaps under it go.
+        val names = bodies.keys + over.map { it.id }
+        // Before what is under it goes.
         now.sheet?.let {
             panes.showOnTop(Scene.SHEET, frame.centre, unit, focusable = now.focus == Scene.SHEET, content = dressed(frame.centre, it))
         }

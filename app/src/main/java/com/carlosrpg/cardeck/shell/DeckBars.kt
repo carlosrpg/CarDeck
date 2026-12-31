@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
@@ -67,7 +68,7 @@ private class Status(val phone: Boolean, val wifi: Boolean)
 @Composable
 fun Strip(service: DeckService, state: DeckState) = OnWallpaper {
     val lifecycle = LocalLifecycleOwner.current
-    val status by produceState(statusOf(service), service) {
+    val status by produceState(remember(service) { statusOf(service) }, service) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 value = statusOf(service)
