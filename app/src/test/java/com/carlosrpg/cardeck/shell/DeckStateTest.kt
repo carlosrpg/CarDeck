@@ -8,6 +8,7 @@ import com.carlosrpg.cardeck.model.AppCardId
 import com.carlosrpg.cardeck.model.DeckConfig
 import com.carlosrpg.cardeck.model.DragKind
 import com.carlosrpg.cardeck.model.Grid
+import com.carlosrpg.cardeck.model.Layout
 import com.carlosrpg.cardeck.model.Preset
 import com.carlosrpg.cardeck.model.Refusal
 import com.google.common.truth.Truth.assertThat
@@ -119,6 +120,31 @@ class DeckStateTest {
         val saved = filled.after(DeckEvent.SaveAppCard(null, "Meus", listOf(files)))
         assertThat(saved.form).isNull()
         assertThat(saved.page).isEqualTo(Page.SETTINGS)
+    }
+
+    @Test
+    fun `a new name of a layout asks before anything drops it`() {
+        val settings = start.after(DeckEvent.Open(Page.SETTINGS, "LAYOUTS"))
+        val ask = Ask.Rename(Layout("u1", "Meu", emptyMap(), emptyMap()))
+        val opened = settings.after(DeckEvent.Question(ask))
+        val typed = opened.after(DeckEvent.Question(ask.copy(name = "Outro")))
+        assertThat(opened.after(DeckEvent.Back)).isEqualTo(settings)
+        assertThat(typed.differsInDraft(opened)).isTrue()
+        assertThat(opened.differsInDraft(settings)).isFalse()
+        for (event in listOf(DeckEvent.Back, DeckEvent.Home)) {
+            val asked = typed.after(event)
+            assertThat(asked.ask).isEqualTo(typed.ask)
+            assertThat(asked.after(DeckEvent.Stay)).isEqualTo(typed)
+            assertThat(asked.after(DeckEvent.Back)).isEqualTo(typed)
+            assertThat(asked.after(DeckEvent.DropForm)).isEqualTo(if (event == DeckEvent.Home) start else settings)
+        }
+    }
+
+    @Test
+    fun `typing under the question about leaving a form is going on`() {
+        val opened = changed.after(DeckEvent.OpenForm(null, ""))
+        val asked = opened.after(DeckEvent.Fill("M", emptyList()), DeckEvent.Home)
+        assertThat(asked.after(DeckEvent.Fill("", emptyList()))).isEqualTo(opened)
     }
 
     @Test

@@ -58,7 +58,7 @@ the deck from floating (`Permissions.missing`). The fine location is asked for b
 ### When the deck must get out of the way
 
 Safety rule, above every feature. All windows of ours are hidden at once, and stay hidden until it is over, when:
-- the gear is R, or the reversing/surround camera is on. QNX draws that camera, not Android, so no window or front app shows it:
+- the gear is R, or the reversing/surround camera is on. That camera is not drawn by Android, so no window or front app shows it:
   its state comes from the VDBus domain `rvc` ("The camera", below);
 - a phone projection (CarPlay `com.desaysv.vehicle.carplayapp`, Android Auto `com.google.android.projection.sink`) is full screen;
 - a system screen or any app the deck did not place is full screen in front.
@@ -89,8 +89,8 @@ read, **one after the other**, on connecting and then every 10 s. The pure class
 A push always wins over a read that was asked for before it. The car's service keeps no value: each read asks the camera's unit again, up
 to five times with a second between, and holds **one lock** all that time. A write needs the same lock, and the car's own 360 button is a
 write: reads in a hurry would make the driver's button wait. Pushes do not take it. So: never read more often, never both at once, and
-silence is 25 s, above 10 s plus two reads of 5 s. When the service gets no value it means to say 99 but adds one like to every status, so
-**100** arrives, and it can at any read, not only before the first value. Pushes are only ever 1 or 2. Never write to `rvc`:
+silence is 25 s, above 10 s plus two reads of 5 s. A read that gets no value answers **100**, and it can at any time, not only
+before the first value. Pushes are only ever 1 or 2. Never write to `rvc`:
 `AVM_ICON_PRESS` opens the camera. The diagnostics log how long the reads take.
 
 ### Coming back
@@ -153,7 +153,7 @@ step should be is chosen by the pure `Arrangement`. Not yet seen on the car; the
 
 1. The app has no task: its explicit MAIN/LAUNCHER component, no package set, with launch bounds plus the bundle keys
    `android.activity.windowingMode=5` and `android.activity.forceFreeformWindowingMode=true`, flags `NEW_TASK | LAUNCH_ADJACENT` (as the
-   stock launcher's `FreeformHelper`).
+   stock launcher does).
 2. The app has a task, full screen or freeform: `ActivityManager.moveTaskToFront` with the same bundle. It is the only public call that
    gives a freeform window new bounds. The id of another app's task is only in the system's own report (`dumpsys activity activities`),
    which the app reads with the two recommended permissions; without them step 1 is all there is.
@@ -295,10 +295,10 @@ updater looks while the deck can be seen.
 ## Behaviour
 
 - **First run**: look, layout and driver's side, permissions, the notice about video. Each choice is made at once. Skipping or finishing
-  sets `welcomed`; Início only puts it off until the next start. The settings open it again.
-- **Settings**: tabs in `DeckState.detail`, side by side, so Back closes the page, after a form or a question (`DeckState.ask`) over it. In the first run it goes
-  one step back. In portrait the tabs are over the page, in landscape at
-  the driver's side.
+  sets `welcomed`; Início only puts it off until the next start. The settings open it again. Back goes one step back, and
+  closes it on the first one.
+- **Settings**: tabs in `DeckState.detail`, side by side, so Back closes the page, after a form or a question (`DeckState.ask`) over it. A
+  changed form, or a new name of a layout, asks first. In portrait the tabs are over the page, in landscape at the driver's side.
 - **Voltar**: closes the topmost of: warning or sheet, editor (asks when there are changes), page (first from a conversation or a trip to its list). With none open it sends Android's
   Back to the app in use (accessibility service); an app in the centre area that has nothing to go back to closes and the layout returns.
 - **Início**: closes everything and shows the active layout. **Apps**: every installed app with search, whose text

@@ -126,7 +126,7 @@ internal fun SettingsPage(
         }
     }
     AppCardForm(state, installed, covered, send)
-    state.ask?.let { AskOver(it, set) { send(DeckEvent.Question(null)) } }
+    state.ask?.let { AskOver(it, state.leaving != null, set, send) }
 }
 
 /** Of the seven tabs, how many are in the first of two rows. */

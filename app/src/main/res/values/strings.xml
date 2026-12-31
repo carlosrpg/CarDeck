@@ -511,7 +511,7 @@
     <string name="edit_no_space">There is no space for this card. Make another one smaller first.</string>
     <string name="edit_no_cards">A layout needs at least one card in portrait and one in landscape.</string>
     <string name="edit_added">%1$s is in the layout.</string>
-    <string name="edit_left_out">No space the other way for: %1$s</string>
+    <string name="edit_left_out">Did not fit in the other orientation: %1$s</string>
     <string name="edit_moving">Layouts are edited with the car stopped</string>
     <string name="edit_leave_title">Save the layout?</string>
     <string name="edit_leave_text">The changes have not been saved yet.</string>

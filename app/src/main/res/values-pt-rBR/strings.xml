@@ -506,7 +506,7 @@
     <string name="edit_no_space">Não há espaço para este card. Diminua outro antes.</string>
     <string name="edit_no_cards">Um layout precisa de pelo menos um card na vertical e um na horizontal.</string>
     <string name="edit_added">%1$s está no layout.</string>
-    <string name="edit_left_out">Sem espaço na outra posição para: %1$s</string>
+    <string name="edit_left_out">Não couberam na outra orientação: %1$s</string>
     <string name="edit_moving">Os layouts são editados com o carro parado</string>
     <string name="edit_leave_title">Salvar o layout?</string>
     <string name="edit_leave_text">As mudanças ainda não foram salvas.</string>
