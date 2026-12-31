@@ -271,6 +271,7 @@
     <string name="open_on_screen">Na tela</string>
     <string name="open_background">Em segundo plano</string>
     <string name="open_still">O Android mantém um app trabalhando em segundo plano</string>
+    <string name="open_still_one">O Android mantém %1$s trabalhando em segundo plano</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_screen">Tela</string>
     <string name="settings_car">No carro</string>

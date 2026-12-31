@@ -81,7 +81,7 @@ internal fun AppsPage(service: DeckService, state: DeckState) {
         if (starring) Words(stringResource(R.string.apps_favourites_how), color = DeckTheme.colors.muted)
         if (found.isEmpty() && all.isNotEmpty()) Words(stringResource(R.string.apps_none), size = 20, color = DeckTheme.colors.muted)
         LazyVerticalGrid(
-            GridCells.Fixed(if (state.grid == Grid.PORTRAIT) 4 else 7), Modifier.fillMaxSize(),
+            GridCells.Adaptive(170.dp), Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = hidden), verticalArrangement = spacedBy(Space.gap),
             horizontalArrangement = spacedBy(Space.gap),
         ) {
@@ -155,7 +155,7 @@ internal fun OpenAppsPage(service: DeckService, state: DeckState) {
         }
         if (apps.isEmpty()) Words(stringResource(R.string.open_none), size = 20, color = DeckTheme.colors.muted)
         LazyVerticalGrid(
-            GridCells.Fixed(if (portrait) 2 else 4), Modifier.weight(1f), verticalArrangement = spacedBy(Space.gap),
+            GridCells.Adaptive(300.dp), Modifier.weight(1f), verticalArrangement = spacedBy(Space.gap),
             horizontalArrangement = spacedBy(Space.gap),
         ) {
             items(apps, { it }) { app ->

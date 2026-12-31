@@ -40,6 +40,15 @@ class LostTest {
     }
 
     @Test
+    fun `after Back it is gone at the second look, but not at the first`() {
+        fun look(now: Long, vararg windows: AppWindow) = lost.look(layout, windows.toList(), emptySet(), now, asked = true)
+        look(0, map, video)
+        assertThat(look(250, map)).isFalse()
+        assertThat(look(500, map)).isTrue()
+        assertThat(lost.apps).containsExactly("video")
+    }
+
+    @Test
     fun `an app that is seen again is reported too, once`() {
         look(0, map)
         look(1_000, map)

@@ -322,6 +322,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
      */
     fun openFullScreen(app: String, orElse: Intent? = null, name: String = nameOf(app)) {
         lifecycleScope.launch {
+            // Until it is over nothing of the layout is placed, or its apps would come up over this one.
             leaving = true
             try {
                 // Whatever was being placed must not come up over it, nor the backdrop.
@@ -330,16 +331,14 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
                 placing?.join()
                 asked = null
                 if (engine.openFullScreen(app) != null && !startElse(orElse)) {
-                    say(getString(R.string.cannot_open, name))
-                    return@launch retry()
+                    return@launch say(getString(R.string.cannot_open, name))
                 }
                 leftovers.clear()
-                // With the layout asked for now, its apps would come up over this one.
                 withTimeoutOrNull(FULL_SCREEN_MS) { _state.first { it.hidden != null } }
                 controller.send(DeckEvent.Home)
-                retry()
             } finally {
                 leaving = false
+                retry()
             }
         }
     }
@@ -367,7 +366,10 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             delay(ENDED_MS)
             // One that was opened again by now is where the user wants it.
             val closed = controller.state.value?.closed.orEmpty() intersect apps
-            if (openApps().any { it in closed }) say(getString(R.string.open_still))
+            val still = openApps().filter { it in closed }
+            if (still.isNotEmpty()) {
+                say(still.singleOrNull()?.let { getString(R.string.open_still_one, nameOf(it)) } ?: getString(R.string.open_still))
+            }
             _closing.value -= apps
         }
     }
@@ -427,6 +429,8 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
     /** The safety rule: decides several times a second whether our windows may be on screen. */
     private fun check() {
         if (scene == null) return
+        // Telling that the deck is hidden ends the opening, and this look is still about it.
+        val onPurpose = leaving
         val missing = Permissions.missing(this).isNotEmpty()
         if (missing) {
             // Their windows went with the accessibility service; all come back when it does.
@@ -456,8 +460,8 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         // Both have to see every look, so neither may be skipped.
         val late = leftovers.toCover(reason, apps, engine.placed.value, now)
         val stray = strays.toReturn(reason, apps, engine.placed.value, now)
-        if (leaving) strays.forget()
-        if (late || stray && !leaving) engine.showBackdrop()
+        if (onPurpose) strays.forget()
+        if (late || stray && !onPurpose) engine.showBackdrop()
         if (reason != null) return
         if ((screen?.keyboard != null) != keyboard) {
             keyboard = !keyboard
@@ -478,10 +482,12 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         val now = scene ?: return
         if (now.sheet != null || arranging?.isActive == true || screen.keyboard != null) return
         val places = _arranged.value.orEmpty().mapNotNull { r -> r.bounds?.let { r.app to it } }.toMap()
-        if (!lost.look(places, screen.apps, engine.others, SystemClock.elapsedRealtime())) return
+        val time = SystemClock.elapsedRealtime()
+        val back = time - backAt < BACK_MS
+        if (!lost.look(places, screen.apps, engine.others, time, back)) return
         val state = controller.state.value
         val left = state?.centre ?: state?.spots?.singleOrNull()?.app?.takeIf { state.zoom != null }
-        if (following && left in lost.apps && SystemClock.elapsedRealtime() - backAt < BACK_MS) {
+        if (following && left in lost.apps && back) {
             controller.send(DeckEvent.LeaveCentre)
         } else {
             draw()
@@ -506,7 +512,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         _arranged.value = null
         lost.clear()
         // Under a sheet the windows cannot be seen, so not checked either.
-        if (panes.hidden || now.sheet != null) return
+        if (panes.hidden || now.sheet != null || leaving) return
         asked = wanted
         arranging = lifecycleScope.launch {
             val reports = engine.arrange(wanted, frame.usable, leftovers.packages.toSet())
@@ -548,7 +554,8 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             val others = now.over(app, bounds, report)
             closed + if (closed.isEmpty()) others else others.map { Over("${it.id} gone", it.bounds, it.touchable, it.content) }
         }
-        val gaps = frame.fillers(holes, bodies.values.toList())
+        // A header is partly above its window. As a gap that place would get a pane of its own, which could lie over the header.
+        val gaps = frame.fillers(holes, bodies.values + over.filter { it.touchable }.map { it.bounds })
         gaps.forEachIndexed { i, r -> if (scene != null) panes.block("gap $i", r) }
         if (scene == null) return
         over.forEach {
@@ -592,7 +599,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         private const val CHECK_MS = 250L
         /**
          * The title bar that Android 11 draws on a freeform window: 57 pixels on the emulator. **Not yet seen on the car**, where the
-         * diagnostics ask for it. For a car that draws none, 0 is the only change needed.
+         * diagnostics ask for it. For a car that draws none, 0 is the only change needed: no gap is left over the window.
          */
         private const val CAPTION_DP = 42
         /** After Back, how long an app may take to close. */

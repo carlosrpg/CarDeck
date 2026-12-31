@@ -1,13 +1,14 @@
 package com.carlosrpg.cardeck.theme
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.CacheDrawScope
-import androidx.compose.ui.draw.DrawResult
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -20,6 +21,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -28,8 +30,11 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.toSize
 import com.carlosrpg.cardeck.model.Skin
 import kotlin.math.PI
@@ -37,25 +42,51 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * The skin's wallpaper. A window that is not the whole screen passes the [screen] and [at], its place on it, and gets its part, so that
- * all of them join. Drawn once into a picture, which is all that later frames cost.
+ * all of them join. Until the picture is there, a fraction of a second after a change, the last one of the same size stays.
  */
 @Composable
-fun Wallpaper(modifier: Modifier = Modifier, screen: IntSize? = null, at: IntOffset = IntOffset.Zero) {
-    val skin = DeckTheme.style.skin
-    val base = DeckTheme.palette.base
-    val draw: CacheDrawScope.() -> DrawResult = remember(skin, base, screen, at) {
-        {
-            val picture = ImageBitmap(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1), hasAlpha = false)
-            CanvasDrawScope().draw(this, layoutDirection, Canvas(picture), screen?.toSize() ?: size) {
-                translate(-at.x.toFloat(), -at.y.toFloat()) { wallpaper(skin, base) }
-            }
-            onDrawBehind { drawImage(picture) }
+fun Wallpaper(modifier: Modifier = Modifier, screen: IntSize? = null, at: IntOffset = IntOffset.Zero) =
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val look = Look(
+            DeckTheme.style.skin, DeckTheme.palette.base, screen ?: IntSize(constraints.maxWidth, constraints.maxHeight),
+            LocalDensity.current.density,
+        )
+        val picture by produceState(Picture.last, look) { value = Picture.of(look) }
+        Spacer(Modifier.fillMaxSize().drawBehind {
+            val last = picture?.takeIf { it.look.size == look.size } ?: return@drawBehind drawRect(look.colors.background)
+            drawImage(last.image, Offset(-at.x.toFloat(), -at.y.toFloat()))
+        })
+    }
+
+private data class Look(val skin: Skin, val colors: DeckColors, val size: IntSize, val density: Float)
+
+/** The whole screen's wallpaper, drawn once and off the main thread. Every window shows its part of this one, about 11 MB. */
+private class Picture(val look: Look, val image: ImageBitmap) {
+    companion object {
+        private val one = Mutex()
+
+        /** The only one kept: another look takes its place. */
+        @Volatile var last: Picture? = null
+            private set
+
+        suspend fun of(look: Look): Picture = one.withLock {
+            last?.takeIf { it.look == look } ?: withContext(Dispatchers.Default) {
+                val image = ImageBitmap(look.size.width.coerceAtLeast(1), look.size.height.coerceAtLeast(1), hasAlpha = false)
+                CanvasDrawScope().draw(Density(look.density), LayoutDirection.Ltr, Canvas(image), look.size.toSize()) {
+                    wallpaper(look.skin, look.colors)
+                }
+                // In the graphics memory: otherwise each window would send all of it there again.
+                Picture(look, image.asAndroidBitmap().copy(Bitmap.Config.HARDWARE, false)?.asImageBitmap() ?: image)
+            }.also { last = it }
         }
     }
-    Spacer(modifier.fillMaxSize().drawWithCache(draw))
 }
 
 /** What the wallpaper can put behind a translucent card, for the contrast test. */

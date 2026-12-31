@@ -133,8 +133,11 @@ A zoomed card, or an app opened in the centre, is the same call with that one ap
 least 76 px, with the top corners of a card. It shows the app's icon and name on the driver's side and an arrow at the other end, and all
 of it opens the switcher. It is there while the app opens, plays only audio or is closed. It lies over the title bar, so that nobody can
 maximize, drag or close the window there: a touch that starts on the header never reaches the window. Whether the car draws a title bar
-is not yet seen on the car, and the diagnostics page asks. Its height is one value, `CAPTION_DP` in `DeckService`: with 0 the window
-starts below the header (`DeckFrame.window`). Two small untouchable panes give the bottom of the window the corners of a card, in the
+is not yet seen on the car, and the diagnostics page asks. Its height is one value, `CAPTION_DP` in `DeckService`: the header ends
+where the bar ends, so that the app's own first line is not cut, and what it needs above that is taken from the window
+(`DeckFrame.window`). With 0 the window starts below the header. Android 11 draws its bar over the app and only tells the app how high it
+is: one that does not heed that (seen on the emulator with Waze after a change of layout, and with an old action bar) can still have its
+first line behind the header. Two small untouchable panes give the bottom of the window the corners of a card, in the
 wallpaper's look.
 
 **An app that leaves its place** by any other way (enlarged, dragged) hides the deck, as any app in front does. When nothing but the
@@ -143,7 +146,7 @@ user or an app that insists. It then stays hidden until Home. It never does so w
 for an app that the deck itself opened over the whole screen.
 
 **An app that is gone** from its place for a second, closed or crashed, leaves a card that says so (`Lost`). After Back the layout
-returns instead, when the app had the whole centre. The apps under it may show again when it closes: they are never taken for its screens.
+returns instead, when the app had the whole centre, after a fifth of a second. The apps under it may show again when it closes: they are never taken for its screens.
 
 A pane over a whole app window (audio only, "is closed") leaves the window's last line of pixels open: Android stops listing a window
 that is covered completely, and the deck would take the app for gone.
@@ -213,6 +216,7 @@ Wiring is by hand in `DeckApp` (no DI library). Feeds are started only while som
   Back to the app in use (accessibility service); an app in the centre area that has nothing to go back to closes and the layout returns.
 - **Início**: closes everything and shows the active layout. **Apps**: every installed app with search; one opens over the whole
   centre area with the bars still visible. **Abertos**: the three active layouts and the running apps.
+  Known limit: an app that closed by itself is opened again when a page is opened and closed.
 - **Dock**: layout arrows, temperature, fan (same control), volume. Hidden while a keyboard is up.
 - **Closing an app** (Abertos): the deck stops showing it and asks Android to end it (`killBackgroundProcesses`). An ordinary app can do
   no more: one that plays or navigates in the background goes on, and the page says so. A closed app stays closed until it is asked for.
@@ -288,7 +292,8 @@ Everything on screen is made of the controls in `theme` (`DeckTheme.colors`, `.s
 in the prototype's units: 1 dp is one unit, 900 across the short side. The diagnostics page has a gallery of all of them in any skin.
 - A window has a transparent background, and a card may be translucent: the wallpaper behind is the backdrop's. The strip, the dock, the
   rail and the edges of an app's card draw their own part of it (`OnWallpaper`), because the car's bars or an app's window are behind them.
-  The wallpaper is one picture, drawn once.
+  The wallpaper is one picture for the skin, the palette and the size of the screen, drawn once off the main thread and shared by all of
+  them (`Wallpaper.kt`). Only the last one is kept.
 - No blur (Android 11 has none for us) and no shadows. The dark Aurora and Horizon cards are therefore denser than in the prototype.
 - `ContrastTest` keeps every text at 4.5:1 or better on what can be behind it. A new colour or surface goes in it.
 - Disabled is faded; a value the car does not give is null, shown as a dash, and takes no touch. A slider reports only its release,
