@@ -66,6 +66,15 @@
             android:launchMode="singleTask"
             android:taskAffinity="com.carlosrpg.cardeck.lab" />
 
+        <!-- Measures the title bar of a freeform window, unseen, and goes. -->
+        <activity
+            android:name=".window.ProbeActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.carlosrpg.cardeck.probe"
+            android:theme="@style/Theme.CarDeck.Unseen" />
+
         <service
             android:name=".shell.DeckService"
             android:exported="false"

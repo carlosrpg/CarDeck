@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement.spacedBy
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,10 +37,12 @@ import com.carlosrpg.cardeck.shell.text
 import com.carlosrpg.cardeck.theme.BigButton
 import com.carlosrpg.cardeck.theme.DeckTheme
 import com.carlosrpg.cardeck.theme.Heading
+import com.carlosrpg.cardeck.theme.Segments
 import com.carlosrpg.cardeck.theme.Words
 import com.carlosrpg.cardeck.window.Camera
 import com.carlosrpg.cardeck.window.DeckAccessibilityService
 import com.carlosrpg.cardeck.window.HideReason
+import com.carlosrpg.cardeck.window.TitleBarChoice
 import kotlinx.coroutines.launch
 
 /** "Diagnostics": starts the checks and shows their results, large enough to photograph. The deck stays away while it is in front. */
@@ -107,6 +110,7 @@ class LabActivity : ComponentActivity() {
             item { BigButton(stringResource(R.string.gallery_open), Modifier.fillMaxWidth(), size = 24) { gallery = true } }
             if (access == null) item { Words(stringResource(R.string.lab_not_ready), size = 24, color = warn) }
             Permissions.lacking(this@LabActivity).minus(Permissions.ACCESSIBILITY).forEach { item { Commands(it) } }
+            item { TitleBarLines() }
             item { Words(stringResource(R.string.lab_apps), size = 22) }
             itemsIndexed(state.apps) { i, pkg ->
                 BigButton("${i + 1}: ${installed.firstOrNull { it.first == pkg }?.second ?: pkg}", Modifier.fillMaxWidth(), size = 24) { picking = i }
@@ -147,6 +151,17 @@ class LabActivity : ComponentActivity() {
             items(state.log.asReversed()) { Words(it, size = 20) }
             item { Words(state.file?.let { stringResource(R.string.lab_saved, it) }.orEmpty(), Modifier.padding(bottom = 40.dp), size = 20) }
         }
+    }
+
+    @Composable
+    private fun TitleBarLines() = Column(verticalArrangement = spacedBy(14.dp)) {
+        val bar = deck.titleBar
+        val state by bar.state.collectAsStateWithLifecycle()
+        Words(stringResource(R.string.title_bar), size = 26, bold = true)
+        Words(stringResource(R.string.title_bar_how), size = 22)
+        val measured = bar.measured?.let { "$it px" } ?: stringResource(R.string.title_bar_unknown)
+        Words(stringResource(R.string.title_bar_is, measured, "${bar.height} px"), size = 24)
+        Segments(TitleBarChoice.entries.map { stringResource(it.title) }, state.choice.ordinal) { bar.choose(TitleBarChoice.entries[it]) }
     }
 
     private fun run(checks: List<Check>) {

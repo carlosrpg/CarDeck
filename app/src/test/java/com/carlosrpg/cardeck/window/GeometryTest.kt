@@ -213,4 +213,26 @@ class GeometryTest {
             assertThat(window.bottom).isEqualTo(frame.cell(whole).bottom)
         }
     }
+
+    @Test
+    fun `without a title bar no app has anything of ours over it, and the window starts where the header ends`() {
+        for ((frame, _) in frames(caption = 0)) for (preset in Preset.entries) {
+            for (cell in DeckConfig().cards(preset.layout, frame.grid).filterKeys { it is AppCardId }.values) {
+                val window = frame.window(cell)
+                assertThat(frame.header(window).bottom).isEqualTo(window.top)
+                assertThat(frame.header(window).top).isEqualTo(frame.cell(cell).top)
+            }
+        }
+    }
+
+    @Test
+    fun `the title bar is what was measured, unless the user says otherwise, and what Android does by itself until then`() {
+        fun auto(measured: Int?, sdk: Int) = titleBarHeight(TitleBarChoice.AUTO, measured, sdk, usual = 56)
+        assertThat(listOf(30, 33, 34, 35).map { auto(null, it) }).isEqualTo(listOf(56, 56, 0, 0))
+        assertThat(auto(0, 30)).isEqualTo(0)
+        assertThat(auto(57, 35)).isEqualTo(57)
+        fun by(choice: TitleBarChoice, measured: Int?) = titleBarHeight(choice, measured, 30, usual = 56)
+        assertThat(listOf(null, 0, 57).map { by(TitleBarChoice.WITH, it) }).isEqualTo(listOf(56, 56, 57))
+        assertThat(listOf(null, 0, 57).map { by(TitleBarChoice.WITHOUT, it) }).isEqualTo(listOf(0, 0, 0))
+    }
 }

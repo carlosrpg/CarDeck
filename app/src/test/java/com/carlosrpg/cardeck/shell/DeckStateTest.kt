@@ -55,6 +55,18 @@ class DeckStateTest {
     }
 
     @Test
+    fun `in place of an app that did not open another one can always be chosen`() {
+        fun DeckState.chosen(app: String, card: AppCardId?) = after(*otherApp(app, card, "Vídeo").toTypedArray())
+        val card = AppCardId.NAV
+        assertThat(start.config.appCard(card)!!.apps).containsAtLeast(waze, maps)
+        assertThat(start.chosen(waze, card).sheet).isEqualTo(Sheet.Switcher(card))
+        val alone = start.copy(installed = setOf(waze)).chosen(waze, card)
+        assertThat(alone.page).isEqualTo(Page.SETTINGS)
+        assertThat(alone.form?.id).isEqualTo(card.id)
+        assertThat(start.after(DeckEvent.OpenApp(files)).chosen(files, null).page).isEqualTo(Page.APPS)
+    }
+
+    @Test
     fun `Back leaves the editor step by step, to the page it was opened on`() {
         val settings = start.after(DeckEvent.Open(Page.SETTINGS, "RAIL"))
         val open = settings.after(

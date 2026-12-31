@@ -129,6 +129,63 @@ class LiveMessagesTest {
         assertThat(fake.lost).hasSize(1)
     }
 
+    /** The answer to "a" fails with its page open and the deck hidden. */
+    private fun failUnseen(delivery: Delivery) {
+        messages.opened("a")
+        messages.draft("a", "já vou")
+        messages.send("a")
+        messages.look(false)
+        messages.quiet()
+        fake.delivery.complete(delivery)
+        assertThat(fake.lost).isEmpty()
+    }
+
+    @Test
+    fun `one that failed while the deck was hidden is told once when its page is left unseen, and stays there`() {
+        failUnseen(Delivery.NOT_SENT)
+        // The deck was back for too short a time to read it.
+        messages.quiet()
+        messages.left("a")
+        assertThat(fake.lost).containsExactly(Delivery.NOT_SENT)
+        assertThat(state.answer).isEqualTo(Answer("a", Step.Failed("já vou")))
+        messages.look(true)
+        messages.opened("a")
+        messages.left("a")
+        assertThat(fake.lost).hasSize(1)
+        assertThat(state.answer).isNull()
+    }
+
+    @Test
+    fun `one that may have gone out while the deck was hidden is told once when its page is left unseen`() {
+        failUnseen(Delivery.UNSURE)
+        messages.left("a")
+        messages.left("a")
+        assertThat(fake.lost).containsExactly(Delivery.UNSURE)
+    }
+
+    @Test
+    fun `one that failed while the deck was hidden is not told when it was seen after that, or tried again`() {
+        failUnseen(Delivery.NOT_SENT)
+        messages.look(true)
+        messages.left("a")
+        assertThat(fake.lost).isEmpty()
+        fake.delivery = CompletableDeferred()
+        failUnseen(Delivery.NOT_SENT)
+        fake.delivery = CompletableDeferred()
+        messages.send("a")
+        messages.left("a")
+        assertThat(fake.lost).isEmpty()
+    }
+
+    @Test
+    fun `one that failed unseen is told when its conversation goes`() {
+        failUnseen(Delivery.NOT_SENT)
+        messages.show(listOf(chat("b", 3)))
+        messages.left("a")
+        assertThat(fake.lost).containsExactly(Delivery.NOT_SENT)
+        assertThat(fake.gone).isTrue()
+    }
+
     @Test
     fun `one that may have gone out after its page was left is told once, and stays there`() {
         messages.opened("a")

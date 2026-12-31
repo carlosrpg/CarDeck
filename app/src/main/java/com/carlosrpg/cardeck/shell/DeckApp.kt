@@ -56,6 +56,7 @@ import com.carlosrpg.cardeck.window.HideReason
 import com.carlosrpg.cardeck.window.RvcSignal
 import com.desaysv.ivi.vdb.event.id.rvc.VDEventRvc
 import java.io.File
+import com.carlosrpg.cardeck.window.TitleBar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -124,6 +125,7 @@ class DeckApp : Application() {
         }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.WhileSubscribed(), true)
     }
     val lab by lazy { Lab(this) }
+    val titleBar by lazy { TitleBar(this) }
 
     override fun onCreate() {
         super.onCreate()

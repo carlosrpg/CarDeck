@@ -50,7 +50,6 @@ import com.carlosrpg.cardeck.window.cut
 import com.carlosrpg.cardeck.window.hideReason
 import com.carlosrpg.cardeck.window.text
 import com.carlosrpg.cardeck.window.tiles
-import kotlin.math.ceil
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,6 +57,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -248,8 +248,12 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         }
         lifecycleScope.launch {
             // Hidden for the camera or whatever else: nothing is read aloud and nobody is listened to.
-            _state.map { it.wanted && it.hidden == null }.distinctUntilChanged().collect {
-                if (it) return@collect
+            _state.map { it.wanted && it.hidden == null }.distinctUntilChanged().collectLatest {
+                if (it) {
+                    delay(LOOK_MS)
+                    return@collectLatest deck.messages.look(true)
+                }
+                deck.messages.look(false)
                 deck.messages.quiet()
                 deck.voice.stop()
             }
@@ -291,6 +295,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             standing = null
             store.edit().remove("lost").apply()
         }
+        lifecycleScope.launch { deck.titleBar.state.drop(1).collect { fitTitleBar() } }
         // At once when the gear or the camera changes, too.
         lifecycleScope.launch { deck.signals.raw.collect { check() } }
         running.value = this
@@ -670,6 +675,18 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         // Under a sheet the windows cannot be seen, so not checked either.
         if (panes.hidden || now.sheet != null || leaving) return
         asked = wanted
+        val first = wanted.values.firstOrNull()
+        if (first != null && deck.titleBar.mayMeasure()) {
+            arranging = lifecycleScope.launch {
+                val height = engine.titleBar(first)
+                asked = null
+                arranging = null
+                // The apps come after it, each already in its right place.
+                deck.titleBar.measured(height)
+                fitTitleBar()
+            }
+            return
+        }
         arranging = lifecycleScope.launch {
             val reports = engine.arrange(wanted, frame.usable, leftovers.packages.toSet())
             // Given up, but it may still come up.
@@ -689,6 +706,13 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
                 }
             }
         }
+    }
+
+    /** What the title bar of the apps is known to be has changed: they move at once, or when the deck is back. */
+    private fun fitTitleBar() {
+        measure()
+        arrangeIfNeeded()
+        draw()
     }
 
     /** Puts a pane on every pixel that is not an app's: while apps are being placed their cells are open, then their real bounds. */
@@ -762,8 +786,8 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         val insets = metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars())
         bars = Bars(insets.left, insets.top, insets.right, insets.bottom)
         val screen = metrics.bounds.let { PxRect(it.left, it.top, it.right, it.bottom) }
-        val caption = ceil(CAPTION_DP * resources.displayMetrics.density).toInt()
-        frame = DeckFrame(screen, bars, coverOverride ?: config.coverBars, config.driverSide, config.showRail || !following, caption)
+        val cover = coverOverride ?: config.coverBars
+        frame = DeckFrame(screen, bars, cover, config.driverSide, config.showRail || !following, deck.titleBar.height)
     }
 
     private val launcher by lazy {
@@ -785,15 +809,12 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         private const val CHECK_MS = 250L
         /** Longer than the system takes to bind the service itself, which another try would cut off. */
         private const val ENABLE_MS = 5_000L
-        /**
-         * The title bar that Android 11 draws on a freeform window: 57 pixels on the emulator. **Not yet seen on the car**, where the
-         * diagnostics ask for it. For a car that draws none, 0 is the only change needed: no gap is left over the window.
-         */
-        private const val CAPTION_DP = 42
         /** After Back, how long an app may take to close. */
         private const val BACK_MS = 5_000L
         /** When an app that was started may have its real screen, one after the other. */
         private val FIT_MS = listOf(3_000L, 7_000L)
+        /** Until then nobody has read what is on a page that comes back. */
+        private const val LOOK_MS = 1_500L
         private const val FIRST_READ_MS = 1_500L
         private const val FULL_SCREEN_MS = 5_000L
         private const val COVERED_MS = 1_000L

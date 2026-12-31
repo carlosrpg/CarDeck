@@ -110,6 +110,13 @@ data class DeckState(
     /** Whether the card [id] can show [app]: not when a card before it does. */
     fun canShow(id: AppCardId, app: String) = app in installed && layout.takeWhile { it.card != id }.none { it.app == app }
 
+    /** Where another app is chosen instead of [app]: among those of its [card], called [name], or, when it has no other, in its form. */
+    fun otherApp(app: String, card: AppCardId?, name: String): List<DeckEvent> = when {
+        card == null -> listOf(DeckEvent.Open(Page.APPS, null))
+        config.appCard(card)?.apps.orEmpty().any { it != app && canShow(card, it) } -> listOf(DeckEvent.ToggleSheet(Sheet.Switcher(card)))
+        else -> listOf(DeckEvent.Open(Page.SETTINGS, null), DeckEvent.OpenForm(card.id, name))
+    }
+
     /** The question about video in motion is on the screen. */
     val warning
         get() = fullScreen != null ||

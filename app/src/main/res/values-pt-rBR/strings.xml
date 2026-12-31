@@ -29,6 +29,13 @@
     <string name="lab_stop">Parar os testes</string>
     <string name="lab_working">Trabalhando, espere…</string>
     <string name="lab_not_ready">O serviço de acessibilidade não está ligado: ainda não dá para testar.</string>
+    <string name="title_bar">Barra de título dos apps</string>
+    <string name="title_bar_how">O Android pode desenhar uma barra com botões no topo de cada app, e o CarDeck a cobre. Se o topo dos apps aparecer cortado, escolha “Sem barra de título”; se os botões de maximizar e fechar aparecerem, escolha “Com barra de título”.</string>
+    <string name="title_bar_is">Medida: %1$s. Em uso: %2$s.</string>
+    <string name="title_bar_unknown">ainda não</string>
+    <string name="title_bar_auto">Automático</string>
+    <string name="title_bar_with">Com barra de título</string>
+    <string name="title_bar_without">Sem barra de título</string>
     <string name="lab_apps">Apps usados nos testes (toque para trocar):</string>
     <string name="lab_pick">Escolha o app %1$d</string>
     <string name="lab_live">Marcha e câmera agora</string>
@@ -243,7 +250,8 @@
     <string name="app_options">Opções de %1$s</string>
     <string name="app_in_other_card">Em outro card</string>
     <string name="app_opening">Abrindo %1$s…</string>
-    <string name="app_slow">%1$s está demorando para abrir.</string>
+    <string name="app_not_opened">%1$s não pôde ser aberto aqui.</string>
+    <string name="app_choose_other">Escolher outro app</string>
     <string name="app_gone">%1$s não está mais instalado.</string>
     <string name="app_closed">%1$s está fechado.</string>
     <string name="open">Abrir</string>

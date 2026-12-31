@@ -5,4 +5,9 @@
         <item name="android:statusBarColor">#FF04090F</item>
         <item name="android:navigationBarColor">#FF04090F</item>
     </style>
+    <style name="Theme.CarDeck.Unseen">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

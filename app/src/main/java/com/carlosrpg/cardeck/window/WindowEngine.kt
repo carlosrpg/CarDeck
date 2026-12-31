@@ -14,8 +14,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** [app] as it was asked for; [bounds] where its window is, null when it is not on screen. */
 data class AppReport(val app: String, val target: PxRect, val outcome: Outcome, val bounds: PxRect?, val steps: List<String>)
@@ -154,6 +157,27 @@ class WindowEngine(
     /** The packages that are open on the centre display, topmost first. Null: the task list cannot be read. */
     suspend fun running(): List<String>? = tasks.read()?.filter { it.display == CENTRE && it.alive }?.map { it.packageName }?.distinct()
 
+    /**
+     * How high a title bar Android draws in a freeform window, by one of ours that comes up at [at] and goes at once; null: it cannot be
+     * told, or Android has put the window elsewhere. Before the first app comes, when there is nothing in that place yet.
+     */
+    suspend fun titleBar(at: PxRect): Int? = one.withLock {
+        // Until its owner is known the deck would take the window for another app's.
+        _arranging.value = mapOf(context.packageName to at)
+        ProbeActivity.seen.value = null
+        ProbeActivity.wanted.value = true
+        try {
+            val flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION
+            if (start(Intent(context, ProbeActivity::class.java).addFlags(flags), options(FREEFORM, at)) != null) return null
+            val seen = withTimeoutOrNull(PROBE_MS) { ProbeActivity.seen.filterNotNull().first() }
+            Log.i(TAG, "title bar: $seen, asked ${at.text()}")
+            seen?.takeIf { it.bounds.near(at) && it.titleBar < at.height / 2 }?.titleBar
+        } finally {
+            ProbeActivity.wanted.value = false
+            _arranging.value = emptyMap()
+        }
+    }
+
     /** For the diagnostics page: asks for a window that is already freeform to move, by its intent only, or by its task. */
     suspend fun tryMove(app: String, target: PxRect, byTask: Boolean): Moved = one.withLock {
         val component = resolve(app) ?: return Moved(null, "not installed")
@@ -289,6 +313,7 @@ class WindowEngine(
         private const val BACKDROP_MS = 2_000L
         /** A map app starting cold on the car can take this long to draw. */
         private const val OPEN_MS = 12_000L
+        private const val PROBE_MS = 3_000L
         private const val WRONG_MS = 1_500L
     }
 }

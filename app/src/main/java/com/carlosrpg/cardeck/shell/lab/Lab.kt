@@ -210,6 +210,7 @@ class Lab(private val app: DeckApp) {
             appendLine("screen ${f.screen.text()} bars ${d.bars} usable ${f.usable.text()} centre ${f.centre.text()}")
             appendLine("strip ${f.strip.height} dock ${f.dock.height} density ${app.resources.displayMetrics.densityDpi}")
         }
+        app.titleBar.let { appendLine("title bar measured ${it.measured} choice ${it.state.value.choice} used ${it.height}") }
         appendLine("apps ${s.apps}")
         app.signals.raw.value.let { appendLine("last camera reads: video ${it.videoMs} ms, reversing ${it.reversingMs} ms") }
         appendLine("last read of the windows, for the cluster: ${app.cluster.readMs} ms")

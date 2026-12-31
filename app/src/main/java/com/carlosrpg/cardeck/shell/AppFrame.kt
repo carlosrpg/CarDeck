@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -228,14 +229,23 @@ private fun Notice(app: String?, text: String, buttons: @Composable () -> Unit) 
 internal fun Missing(service: DeckService, state: DeckState, report: AppReport) {
     val text = when (report.outcome) {
         Outcome.ON_CLUSTER -> R.string.app_on_cluster
-        Outcome.TIMED_OUT -> R.string.app_slow
+        Outcome.TIMED_OUT -> R.string.app_not_opened
         Outcome.NOT_INSTALLED -> R.string.app_gone
         else -> R.string.app_not_here
     }
     val whole = state.spots.size == 1
     Notice(report.app, stringResource(text, appName(report.app))) {
         when {
-            report.outcome == Outcome.TIMED_OUT -> BigButton(stringResource(R.string.try_again), main = true) { service.retry() }
+            report.outcome == Outcome.TIMED_OUT -> FlowRow(
+                horizontalArrangement = spacedBy(Space.gap, Alignment.CenterHorizontally), verticalArrangement = spacedBy(Space.gap),
+            ) {
+                BigButton(stringResource(R.string.try_again), main = true) { service.retry() }
+                val card = state.spots.find { it.app == report.app }?.card as AppCardId?
+                val name = card?.let(state.config::appCard)?.title().orEmpty()
+                BigButton(stringResource(R.string.app_choose_other)) {
+                    state.otherApp(report.app, card, name).forEach(service.controller::send)
+                }
+            }
             // Opening it here would take it from the cluster.
             report.outcome == Outcome.ON_CLUSTER || report.outcome == Outcome.NOT_INSTALLED -> Unit
             whole -> BigButton(stringResource(R.string.open_full_screen), main = true) { service.openWhole(report.app) }

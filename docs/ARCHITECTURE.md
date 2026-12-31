@@ -215,17 +215,26 @@ A zoomed card, or an app opened in the centre, is the same call with that one ap
 | A new launch intent, with any flags or `windowingMode=1`, for a task already freeform | Ignored: old place, old mode |
 | `moveTaskToFront` with bounds | Moves it in about a quarter of a second; also a full-screen task |
 | Duplicate tasks after all of it | None: one for each app |
-| Title bar of a freeform window | About 57 px at the top of the app, with maximize and close buttons |
+| Title bar of a freeform window | About 57 px at the top of the app, with maximize and close buttons. None on the Android 15 emulator |
 
 **The header.** Every app card has a header of ours: one opaque, touchable pane across the window, as high as Android's title bar and at
 least 76 px, with the top corners of a card. It shows the app's icon and name on the driver's side and an arrow at the other end, and all
 of it opens the switcher. It is there while the app opens, plays only audio or is closed. It lies over the title bar, so that nobody can
-maximize, drag or close the window there: a touch that starts on the header never reaches the window. Whether the car draws a title bar
-is not yet seen on the car, and the diagnostics page asks. Its height is one value, `CAPTION_DP` in `DeckService`: the header ends
+maximize, drag or close the window there: a touch that starts on the header never reaches the window. The header ends
 where the bar ends, so that the app's own first line is not cut, and what it needs above that is taken from the window
-(`DeckFrame.window`). With 0 the window starts below the header. Android 11 draws its bar over the app and only tells the app how high it
-is: one that does not heed that (seen on the emulator with an old action bar) can still have its
-first line behind the header. Two small untouchable panes give the bottom of the window the corners of a card, in the
+(`DeckFrame.window`); without a bar the window starts where the header ends. Android 11 draws its bar over the app and only tells the
+app how high it is: one that does not heed that (seen on the emulator with an old action bar) can still have its first line behind the
+header.
+
+**How high the title bar is** depends on the system, so it is measured and not assumed (`TitleBar`). Up to Android 13 every app draws the
+bar itself; from 14 on that is off, in 15 it is gone, and whether the system draws one is up to the maker of the car. Before the first
+app comes the deck opens `ProbeActivity`, a transparent window of its own that takes no touch, in that app's place for half a second, and
+reads how far below the top of the window the content begins. The value is kept with the build of the system and the density, and measured
+again when either is another. Until then, or when it fails (the window did not come within 3 seconds or came up elsewhere; the next start tries again):
+42 dp up to Android 13, none from 14 on. The diagnostics show the value and let the user choose "with" or "without"; the open windows then
+move by themselves. Not yet seen on the car.
+
+Two small untouchable panes give the bottom of the window the corners of a card, in the
 wallpaper's look.
 
 **An app that leaves its place** by any other way (enlarged, dragged) hides the deck, as any app in front does. When nothing but the

@@ -67,6 +67,12 @@ class Messages(
     /** The conversation whose page is open. */
     private var open: String? = null
 
+    /** The deck can be seen. */
+    private var seen = true
+
+    /** What became of an answer on the page that is [open], while nobody could see it. */
+    private var untold: Delivery? = null
+
     private val isSending get() = _state.value.answer?.step is Step.Sending
 
     /** All the conversations there are now. */
@@ -77,6 +83,10 @@ class Messages(
         val at = _state.value.run { reading ?: answer?.takeIf { !it.isGoing(it.chat) }?.chat }
         if (at != null && at !in known!!) quiet()
         if (_state.value.unsure.keys.any { it !in known!! }) messenger.lost(Delivery.UNSURE, gone = true)
+        if (open !in known!!) {
+            if (untold == Delivery.NOT_SENT) messenger.lost(Delivery.NOT_SENT, gone = true)
+            untold = null
+        }
         _state.update {
             val now = chats.map { chat -> chat.read(readUntil[chat.id] ?: Long.MIN_VALUE) }
             // An app takes the notification back when it is answered: the driver still has to see that the answer went out.
@@ -107,6 +117,7 @@ class Messages(
 
     fun dictate(chat: String) {
         if (isSending) return
+        untold = null
         quiet()
         run {
             step(chat, Step.Listening)
@@ -117,6 +128,7 @@ class Messages(
 
     fun draft(chat: String, text: String) {
         if (isSending) return
+        untold = null
         quiet()
         step(chat, Step.Draft(text))
     }
@@ -128,6 +140,7 @@ class Messages(
             is Step.Failed -> step.text
             else -> return
         }
+        untold = null
         quiet()
         // What comes after this moment has not been answered.
         val until = find(chat)?.last?.time
@@ -137,7 +150,9 @@ class Messages(
         scope.launch {
             val delivery = messenger.send(chat, text)
             val isHere = known?.contains(chat) != false
-            if (delivery != Delivery.SENT && (!isHere || chat != open)) messenger.lost(delivery, gone = !isHere)
+            if (delivery != Delivery.SENT) {
+                if (!isHere || chat != open) messenger.lost(delivery, gone = !isHere) else if (!seen) untold = delivery
+            }
             when (delivery) {
                 Delivery.NOT_SENT -> {
                     if (isHere) return@launch step(chat, Step.Failed(text))
@@ -173,16 +188,29 @@ class Messages(
     }
 
     fun left(chat: String) {
-        // It was seen there.
+        val missed = untold.takeIf { open == chat }
+        if (missed != null) {
+            // No longer the open page: a failed answer stays there, as one that failed after the page was left.
+            open = null
+            untold = null
+            messenger.lost(missed, gone = false)
+        }
+        // Else it was seen there.
         if (_state.value.answer?.chat == chat) quiet()
         if (open == chat) open = null
+    }
+
+    /** Whether the deck can be seen, and long enough to read what is on its page. */
+    fun look(can: Boolean) {
+        seen = can
+        if (can) untold = null
     }
 
     /** Stops reading, listening and the answer, but not one that is on its way, nor one that failed and was not seen on its page. */
     fun quiet() {
         work?.cancel()
         _state.update {
-            val stays = it.answer?.run { step is Step.Sending || step is Step.Failed && chat != open } == true
+            val stays = it.answer?.run { step is Step.Sending || step is Step.Failed && (chat != open || untold != null) } == true
             it.copy(reading = null, answer = it.answer.takeIf { stays })
         }
     }
