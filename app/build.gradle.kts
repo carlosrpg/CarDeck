@@ -1,6 +1,7 @@
 import com.android.build.api.artifact.SingleArtifact
 import java.io.File
 import java.util.Properties
+import java.util.zip.ZipFile
 
 plugins {
     alias(libs.plugins.android.application)
@@ -76,6 +77,8 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
         unitTests.all { it.useJUnitPlatform() }
+        // PublishedCommandsTest compares them with the app's permissions.
+        unitTests.all { it.inputs.files("../README.md", "../docs/index.html", "../docs/pt/index.html", "../install/First-Install.ps1") }
     }
     lint {
         // The head unit runs Android 11 and the app is sideloaded: it targets that, not the latest.
@@ -149,6 +152,13 @@ abstract class RenameApkTask : DefaultTask() {
         val outDir = outputDir.get().asFile
         if (outDir.exists()) outDir.listFiles()?.forEach { it.deleteRecursively() } else outDir.mkdirs()
         inputDir.get().asFile.listFiles()?.filter { it.extension == "apk" }?.forEach { f ->
+            // The tools for the emulator (src/debug) let adb steer the app.
+            if (debugSuffixProp.get().isEmpty()) ZipFile(f).use { apk ->
+                val tools = apk.entries().asSequence().filter { it.name.endsWith(".dex") }.any {
+                    apk.getInputStream(it).readBytes().toString(Charsets.ISO_8859_1).contains("cardeck/debug/")
+                }
+                check(!tools) { "${f.name} holds the debug tools" }
+            }
             val dest = File(outDir, "${appName.get()}-${versionNameProp.get()}${debugSuffixProp.get()}.apk")
             f.copyTo(dest, overwrite = true)
             println("APK Renamed and Copied to: ${dest.absolutePath}")

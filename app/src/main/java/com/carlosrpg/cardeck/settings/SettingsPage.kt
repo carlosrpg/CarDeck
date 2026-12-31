@@ -40,6 +40,7 @@ import com.carlosrpg.cardeck.BuildConfig
 import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.apps.InstalledApp
 import com.carlosrpg.cardeck.editor.AppCardForm
+import com.carlosrpg.cardeck.messages.MessagesInMotion
 import com.carlosrpg.cardeck.model.DeckConfig
 import com.carlosrpg.cardeck.model.DriverSide
 import com.carlosrpg.cardeck.model.Grid
@@ -51,6 +52,7 @@ import com.carlosrpg.cardeck.shell.DeckEvent
 import com.carlosrpg.cardeck.shell.DeckState
 import com.carlosrpg.cardeck.shell.Page
 import com.carlosrpg.cardeck.shell.Permissions
+import com.carlosrpg.cardeck.shell.deck
 import com.carlosrpg.cardeck.theme.BigButton
 import com.carlosrpg.cardeck.theme.DeckIcon
 import com.carlosrpg.cardeck.theme.DeckTheme
@@ -64,6 +66,10 @@ import com.carlosrpg.cardeck.theme.ToggleRow
 import com.carlosrpg.cardeck.theme.Words
 import com.carlosrpg.cardeck.theme.isDark
 import com.carlosrpg.cardeck.theme.palette
+import com.carlosrpg.cardeck.trip.TripPriceLines
+import com.carlosrpg.cardeck.trip.TripPrices
+import com.carlosrpg.cardeck.update.UpdateDot
+import com.carlosrpg.cardeck.update.UpdatePanel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
@@ -87,7 +93,7 @@ internal fun SettingsPage(
     val set = SetConfig { change -> send(DeckEvent.Configure { it.change() }) }
     val tab = SettingsTab.entries.find { it.name == state.detail } ?: SettingsTab.LAYOUTS
     val choose = { to: SettingsTab -> send(DeckEvent.Open(Page.SETTINGS, to.name)) }
-    SheetFrame(stringResource(R.string.rail_settings), Modifier.fillMaxSize()) {
+    SheetFrame(stringResource(R.string.rail_settings), Modifier.fillMaxSize(), { send(DeckEvent.Back) }) {
         val body = @Composable { modifier: Modifier ->
             Box(modifier) {
                 // Each from its own beginning.
@@ -97,9 +103,10 @@ internal fun SettingsPage(
                         SettingsTab.THEME -> Scrolled { Looks(config, set) }
                         SettingsTab.RAIL -> RailTab(config, installed, covered, send, set)
                         SettingsTab.VIDEO -> VideoTab(config, installed, covered, set)
-                        SettingsTab.CAR -> Scrolled { CarTab(config, set) }
+                        // The lines of the prices go up with the keyboard.
+                        SettingsTab.CAR -> Box(Modifier.padding(bottom = covered)) { Scrolled { CarTab(config, set) } }
                         SettingsTab.PERMISSIONS -> Scrolled { PermissionList() }
-                        SettingsTab.ABOUT -> Scrolled { About(send, openLab, leave) }
+                        SettingsTab.ABOUT -> Scrolled { About(config, set, send, openLab, leave) }
                     }
                 }
             }
@@ -108,7 +115,13 @@ internal fun SettingsPage(
             val names = SettingsTab.entries.map { stringResource(it.title) }
             Column(verticalArrangement = spacedBy(6.dp)) {
                 Segments(names.take(ROW), tab.ordinal, alike = names) { choose(SettingsTab.entries[it]) }
-                Segments(names.drop(ROW), tab.ordinal - ROW, alike = names) { choose(SettingsTab.entries[it + ROW]) }
+                Segments(
+                    names.drop(ROW), tab.ordinal - ROW, alike = names,
+                    mark = {
+                        val about = SettingsTab.ABOUT
+                        if (it + ROW == about.ordinal && tab != about) UpdateDot(Modifier.align(Alignment.TopEnd).padding(top = 6.dp))
+                    },
+                ) { choose(SettingsTab.entries[it + ROW]) }
             }
             body(Modifier.weight(1f).fillMaxWidth())
         } else {
@@ -121,7 +134,7 @@ internal fun SettingsPage(
         }
     }
     AppCardForm(state, installed, covered, send)
-    state.ask?.let { AskOver(it, set) { send(DeckEvent.Question(null)) } }
+    state.ask?.let { AskOver(it, state.leaving != null, set, send) }
 }
 
 /** Of the seven tabs, how many are in the first of two rows. */
@@ -131,8 +144,9 @@ private const val ROW = 4
 private fun Tabs(tab: SettingsTab, choose: (SettingsTab) -> Unit) =
     Column(Modifier.width(196.dp).fillMaxHeight(), spacedBy(8.dp)) {
         SettingsTab.entries.forEach {
-            BigButton(stringResource(it.title), Modifier.weight(1f, fill = false).heightIn(max = 72.dp).fillMaxSize(), main = it == tab) {
-                choose(it)
+            Box(Modifier.weight(1f, fill = false).heightIn(max = 72.dp)) {
+                BigButton(stringResource(it.title), Modifier.fillMaxSize(), main = it == tab) { choose(it) }
+                if (it == SettingsTab.ABOUT && it != tab) UpdateDot(Modifier.align(Alignment.TopEnd).padding(6.dp))
             }
         }
     }
@@ -177,9 +191,15 @@ internal fun DriversSide(config: DeckConfig, set: SetConfig) {
 
 @Composable
 private fun CarTab(config: DeckConfig, set: SetConfig) {
+    DriversSide(config, set)
     ToggleRow(stringResource(R.string.settings_start), config.startWithCar, filled = true) { set { copy(startWithCar = it) } }
     ToggleRow(stringResource(R.string.settings_home), config.answerHome, filled = true) { set { copy(answerHome = it) } }
     ToggleRow(stringResource(R.string.settings_cover), config.coverBars, filled = true) { set { copy(coverBars = it) } }
+    MessagesInMotion(LocalContext.current.deck.car, config.messagesInMotion) { set { copy(messagesInMotion = it) } }
+    How(stringResource(R.string.messages_in_motion_how))
+    Title(R.string.trips_prices)
+    How(stringResource(R.string.trips_prices_how))
+    TripPriceLines(TripPrices(config.litrePrice, config.kwhPrice)) { set { copy(litrePrice = it.litre, kwhPrice = it.kwh) } }
 }
 
 @Composable
@@ -216,8 +236,9 @@ internal fun AppGrid(
 @Composable
 internal fun PermissionList() {
     val lacking = rememberLacking()
+    val context = LocalContext.current
     How(stringResource(if (lacking.isEmpty()) R.string.settings_permissions_all else R.string.settings_permissions_how))
-    Permissions.entries.forEach { what ->
+    Permissions.useful(context).forEach { what ->
         val there = what !in lacking
         val colors = DeckTheme.colors
         Column(Modifier.fillMaxWidth().background(colors.button, DeckTheme.style.tile).padding(18.dp), spacedBy(12.dp)) {
@@ -246,9 +267,14 @@ private fun rememberLacking(): List<Permissions> {
 }
 
 @Composable
-private fun About(send: (DeckEvent) -> Unit, openLab: () -> Unit, leave: () -> Unit) {
+private fun About(config: DeckConfig, set: SetConfig, send: (DeckEvent) -> Unit, openLab: () -> Unit, leave: () -> Unit) {
     Words(stringResource(R.string.about_version, BuildConfig.VERSION_NAME), size = 24, bold = true)
-    How(stringResource(R.string.about_updates))
+    val updater = LocalContext.current.deck.updater
+    val update by updater.state.collectAsStateWithLifecycle()
+    // The simulated build has another key: no published version installs over it.
+    UpdatePanel(update, updater::install, if (BuildConfig.USE_MOCK) null else updater::search)
+    ToggleRow(stringResource(R.string.update_auto), config.autoUpdate, filled = true) { set { copy(autoUpdate = it) } }
+    How(stringResource(R.string.update_auto_how))
     if (BuildConfig.USE_MOCK) How(stringResource(R.string.about_mock))
     val button = Modifier.fillMaxWidth().height(72.dp)
     BigButton(stringResource(R.string.about_welcome), button) { send(DeckEvent.Open(Page.WELCOME, null)) }

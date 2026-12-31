@@ -51,7 +51,6 @@ internal fun RailTab(
             stringResource(R.string.card_favourites), detail = stringResource(R.string.rail_favourites_how),
             leading = { Glyph(DeckIcon.STAR) }, trailing = { Glyph(DeckIcon.CHEVRON_RIGHT) },
         ) { send(DeckEvent.Open(Page.FAVOURITES, SettingsTab.RAIL.name)) }
-        DriversSide(config, set)
         Title(R.string.rail_places)
         How(stringResource(R.string.rail_places_how))
         Row(horizontalArrangement = spacedBy(8.dp)) {

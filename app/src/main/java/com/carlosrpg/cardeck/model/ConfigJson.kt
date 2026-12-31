@@ -28,12 +28,15 @@ fun DeckConfig.toJson(): String = JSONObject()
     .put("answerHome", answerHome)
     .put("startWithCar", startWithCar)
     .put("coverBars", coverBars)
+    .put("autoUpdate", autoUpdate)
     .put("cluster", cluster.key)
     .put("clusterWidgets", clusterWidgets)
     // An empty place is an empty text: a null would not be written.
     .put("clusterPlaces", JSONArray(clusterPlaces.map { it?.key.orEmpty() }))
     .put("messagesInMotion", messagesInMotion)
     .put("welcomed", welcomed)
+    .putOpt("litrePrice", litrePrice)
+    .putOpt("kwhPrice", kwhPrice)
     .toString()
 
 /**
@@ -75,6 +78,7 @@ fun deckConfigFromJson(text: String): DeckConfig {
         answerHome = json.optBoolean("answerHome", default.answerHome),
         startWithCar = json.optBoolean("startWithCar", default.startWithCar),
         coverBars = json.optBoolean("coverBars", default.coverBars),
+        autoUpdate = json.optBoolean("autoUpdate", default.autoUpdate),
         cluster = json.enum("cluster", default.cluster),
         clusterWidgets = json.optBoolean("clusterWidgets", default.clusterWidgets),
         clusterPlaces = json.optJSONArray("clusterPlaces")?.takeIf { it.length() == default.clusterPlaces.size }?.let { places ->
@@ -84,6 +88,8 @@ fun deckConfigFromJson(text: String): DeckConfig {
         } ?: default.clusterPlaces,
         messagesInMotion = json.optBoolean("messagesInMotion", default.messagesInMotion),
         welcomed = json.optBoolean("welcomed", default.welcomed),
+        litrePrice = json.optDouble("litrePrice").takeIf { it >= 0 },
+        kwhPrice = json.optDouble("kwhPrice").takeIf { it >= 0 },
     )
 }
 

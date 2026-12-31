@@ -23,7 +23,7 @@ data class Trip(
     fun day(zone: ZoneId): LocalDate = Instant.ofEpochMilli(startMs).atZone(zone).toLocalDate()
 }
 
-/** [ready] false: this version does not record trips yet. [trips]: those that have ended. */
+/** [ready] false: the list has not been read yet. [trips]: those that have ended. */
 data class TripsState(val ready: Boolean = false, val current: Trip? = null, val trips: List<Trip> = emptyList()) {
     /** The newest first, the one under way before all. */
     val newest by lazy { listOfNotNull(current) + trips.sortedByDescending { it.startMs } }
@@ -54,11 +54,14 @@ fun List<Trip>.sum(of: (Trip) -> Double?): Sum? {
     return if (known.isEmpty()) null else Sum(known.sum(), known.size == size)
 }
 
-/** What the interface reads and asks of the trips. **Nothing records them yet**, so outside the simulation there is none to clear. */
-class Trips(first: TripsState = TripsState()) {
+/** What the interface reads and asks of the trips. [recorder] null: the simulation and the gallery, whose list is only in memory. */
+class Trips internal constructor(first: TripsState = TripsState(), private val recorder: TripRecorder? = null) {
     private val _state = MutableStateFlow(first)
-    val state: StateFlow<TripsState> = _state.asStateFlow()
+    val state: StateFlow<TripsState> = recorder?.state ?: _state.asStateFlow()
 
     /** The deck's own list, and not the trip under way. **Never the car's Trip B**: it is the driver's, and is only read. */
-    fun clear() = _state.update { it.copy(trips = emptyList()) }
+    fun clear() = recorder?.clear() ?: _state.update { it.copy(trips = emptyList()) }
+
+    /** One of the list, not the one under way. */
+    fun delete(id: String) = recorder?.delete(id) ?: _state.update { s -> s.copy(trips = s.trips.filter { it.id != id }) }
 }

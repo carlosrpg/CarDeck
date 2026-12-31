@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Read aloud. -->
+    <string name="talk_says">%1$s says: %2$s</string>
+    <string name="talk_says_in">%1$s, in %2$s, says: %3$s</string>
+    <string name="talk_voice_message">a voice message</string>
+
+    <string name="talk_heard_nothing">I did not hear anything</string>
+    <string name="talk_ear_failed">I could not listen. Is the car online?</string>
+    <string name="talk_no_ear">To speak, allow the microphone to QuickSettings or to CarDeck</string>
+    <string name="talk_needs_quicksettings">Speaking needs QuickSettings with its microphone allowed</string>
+    <string name="talk_start_quicksettings">QuickSettings is not running. Open it once and speak again.</string>
+    <string name="talk_in_call">Not during a call</string>
+    <string name="talk_no_voice">There is no voice to read aloud with</string>
+    <string name="talk_busy">Another sound is in the way. Try again.</string>
+    <string name="talk_unsure">It may have been sent. Look at the conversation before you send it again.</string>
+    <string name="talk_not_sent">It was not sent: the conversation is no longer here</string>
+    <string name="talk_send_again">Your answer was not sent. Open the messages to try again.</string>
+    <string name="talk_reply">Reply</string>
+    <string name="talk_open_app">Open the app</string>
+    <string name="talk_no_access">Messages need access to the notifications</string>
+
+    <string name="talk_example">“Open Waze”</string>
+    <string name="talk_help">I can open an app, a page or a layout. Say “open Waze”, “messages” or “next layout”.</string>
+    <string name="talk_opening">Opening %1$s</string>
+    <string name="talk_done">Done</string>
+
+    <string name="talk_need_microphone">Microphone</string>
+    <string name="talk_gives_microphone">Speaking to the deck without QuickSettings.</string>
+</resources>

@@ -46,7 +46,7 @@ internal enum class WelcomeStep(val title: Int, val text: Int) {
 }
 
 /**
- * The first run, one thing at a time; each choice is made at once, behind the page too. Skipping keeps the standard ones, and Home only
+ * The first run, one thing at a time; each choice is made at once, behind the page too. Skipping keeps the standard ones; closing it only
  * puts it off until the next start.
  */
 @Composable
@@ -59,7 +59,7 @@ internal fun WelcomePage(state: DeckState, send: (DeckEvent) -> Unit) {
         send(DeckEvent.Home)
     }
     val last = step == WelcomeStep.entries.last()
-    SheetFrame(stringResource(step.title), Modifier.fillMaxSize(), action = {
+    SheetFrame(stringResource(step.title), Modifier.fillMaxSize(), { send(DeckEvent.Home) }, action = {
         if (!last) BigButton(stringResource(R.string.welcome_skip)) { finish() }
     }) {
         Words(stringResource(step.text), size = 20)

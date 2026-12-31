@@ -38,25 +38,48 @@ enum class Permissions(@param:StringRes val title: Int, @param:StringRes val giv
     LOCATION(
         R.string.need_location, R.string.gives_location, grant("ACCESS_COARSE_LOCATION"), grant("ACCESS_FINE_LOCATION"),
         grant("ACCESS_BACKGROUND_LOCATION"),
-    );
+    ),
+
+    /** Asked for only where QuickSettings does not listen for the deck. */
+    MICROPHONE(R.string.talk_need_microphone, R.string.talk_gives_microphone, grant("RECORD_AUDIO")),
+
+    /** Android still asks each time. Without it Android may first ask for this, on a page that the car may not have. */
+    UPDATES(R.string.need_updates, R.string.gives_updates, "appops set --user USER com.carlosrpg.cardeck REQUEST_INSTALL_PACKAGES allow");
 
     /** For the Android [user] that the car runs the apps as: without its number the shell would give some of them to another. */
     fun commands(user: Int = Process.myUid() / UIDS_PER_USER) = asks.map { "adb shell ${it.replace("USER", "$user")}" }
 
     companion object {
         /** All that is not there yet. */
-        fun lacking(context: Context) = entries.filter {
-            when (it) {
-                OVERLAY -> !Settings.canDrawOverlays(context)
-                ACCESSIBILITY -> DeckAccessibilityService.running.value == null
-                TASKS -> !Tasks.readable(context)
-                NOTIFICATIONS -> !hearsNotifications(context)
-                LOCATION -> LOCATIONS.any { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-            }
+        fun lacking(context: Context) = entries.filter { it.lacks(context) }
+
+        /** All but the deck's own microphone where it is of no use: only QuickSettings can listen there. */
+        fun useful(context: Context) = entries.filter {
+            it != MICROPHONE || context.deck.ear.missing() != R.string.talk_needs_quicksettings
         }
 
-        /** What the deck cannot float without. */
-        fun missing(context: Context) = lacking(context).filter { it == OVERLAY || it == ACCESSIBILITY }
+        /** The last answer of [ask]; null: not asked yet. */
+        @Volatile private var overlay: Boolean? = null
+
+        /** Asks the system for [missing], which may take long to answer: not on the main thread. */
+        fun ask(context: Context) {
+            overlay = Settings.canDrawOverlays(context)
+        }
+
+        /** What the deck cannot float without. Looked at several times a second, on the main thread, so it asks nobody. */
+        fun missing() = listOfNotNull(
+            OVERLAY.takeIf { overlay != true }, ACCESSIBILITY.takeIf { DeckAccessibilityService.running.value == null },
+        )
+
+        private fun Permissions.lacks(context: Context) = when (this) {
+            OVERLAY -> !Settings.canDrawOverlays(context)
+            ACCESSIBILITY -> DeckAccessibilityService.running.value == null
+            TASKS -> !Tasks.readable(context)
+            NOTIFICATIONS -> !hearsNotifications(context)
+            LOCATION -> LOCATIONS.any { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+            MICROPHONE -> context.deck.ear.missing() == R.string.talk_no_ear
+            UPDATES -> !context.packageManager.canRequestPackageInstalls()
+        }
 
         fun hearsNotifications(context: Context) = context.getSystemService(NotificationManager::class.java)
             .isNotificationListenerAccessGranted(ComponentName(context, DeckNotificationListener::class.java))

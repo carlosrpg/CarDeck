@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,10 +39,14 @@ import com.carlosrpg.cardeck.cards.oneDecimal
 import com.carlosrpg.cardeck.cards.orNone
 import com.carlosrpg.cardeck.cards.spanText
 import com.carlosrpg.cardeck.cards.timeText
+import com.carlosrpg.cardeck.editor.Sure
+import com.carlosrpg.cardeck.settings.SettingsTab
+import com.carlosrpg.cardeck.shell.Ask
+import com.carlosrpg.cardeck.shell.DeckEvent
+import com.carlosrpg.cardeck.shell.Page
 import com.carlosrpg.cardeck.theme.BigButton
 import com.carlosrpg.cardeck.theme.DeckIcon
 import com.carlosrpg.cardeck.theme.DeckTheme
-import com.carlosrpg.cardeck.theme.DialogFrame
 import com.carlosrpg.cardeck.theme.FittedWords
 import com.carlosrpg.cardeck.theme.IconButton
 import com.carlosrpg.cardeck.theme.ListRow
@@ -63,30 +65,31 @@ import java.time.ZoneId
 import java.time.temporal.WeekFields
 import java.util.Currency
 import java.util.Locale
+import kotlin.math.abs
+
+/** Kept while the deck runs. */
+private var period by mutableStateOf(Period.WEEK)
 
 private val PERIODS = listOf(R.string.weather_today, R.string.trips_week, R.string.trips_month, R.string.trips_all)
 
 /** The totals of a day, a week or a month over its trips, and what the car itself counts; or the one trip whose id is [open]. */
 @Composable
-internal fun TripsPage(actions: CardActions, open: String?) {
+internal fun TripsPage(actions: CardActions, open: String?, ask: Ask?, send: (DeckEvent) -> Unit) {
     val state by actions.trips.state.collectAsStateWithLifecycle()
-    state.newest.find { it.id == open }?.let { return Detail(actions, it, it === state.current) }
+    state.newest.find { it.id == open }?.let { return Detail(actions, it, it === state.current, ask, send) }
     // It is gone: or the first Back would do nothing that can be seen.
     if (open != null) LaunchedEffect(open) { actions.showTrips() }
-    var period by remember { mutableStateOf(Period.WEEK) }
-    var clearing by remember { mutableStateOf(false) }
     val zone = ZoneId.systemDefault()
     val today = now().toLocalDate()
     Box(Modifier.fillMaxSize()) {
-        SheetFrame(stringResource(R.string.trips_title), Modifier.fillMaxSize(), action = {
-            if (state.trips.isNotEmpty()) BigButton(stringResource(R.string.trips_clear)) { clearing = true }
+        SheetFrame(stringResource(R.string.trips_title), Modifier.fillMaxSize(), actions::goBack, action = {
+            if (state.trips.isNotEmpty()) BigButton(stringResource(R.string.trips_clear)) { send(DeckEvent.Question(Ask.ClearTrips)) }
         }) {
             LazyColumn(Modifier.fillMaxSize(), verticalArrangement = spacedBy(Space.gap)) {
-                if (state.newest.isEmpty()) item {
-                    Words(
-                        stringResource(if (state.ready) R.string.trips_none else R.string.trips_not_ready),
-                        Modifier.padding(vertical = 8.dp), 20, color = DeckTheme.colors.muted,
-                    )
+                if (state.newest.isEmpty()) {
+                    if (state.ready) item {
+                        Words(stringResource(R.string.trips_none), Modifier.padding(vertical = 8.dp), 20, color = DeckTheme.colors.muted)
+                    }
                 } else {
                     val shown = state.newest.of(period, today, WeekFields.of(Locale.getDefault()).firstDayOfWeek, zone)
                     item { Segments(PERIODS.map { stringResource(it) }, period.ordinal) { period = Period.entries[it] } }
@@ -104,14 +107,13 @@ internal fun TripsPage(actions: CardActions, open: String?) {
                 item { FromTheCar(actions) }
             }
         }
-        if (clearing) DialogFrame(stringResource(R.string.trips_clear_title), stringResource(R.string.trips_clear_text), actions = {
-            val button = Modifier.weight(1f).fillMaxHeight()
-            BigButton(stringResource(R.string.cancel), button, main = true) { clearing = false }
-            BigButton(stringResource(R.string.trips_clear), button) {
-                actions.trips.clear()
-                clearing = false
-            }
-        })
+        if (ask == Ask.ClearTrips) Sure(
+            stringResource(R.string.trips_clear_title), stringResource(R.string.trips_clear_text), R.string.trips_clear,
+            { send(DeckEvent.Question(null)) },
+        ) {
+            actions.trips.clear()
+            send(DeckEvent.Question(null))
+        }
     }
 }
 
@@ -150,13 +152,20 @@ private fun decimal(name: Int, value: Double?, unit: String) =
 private fun Sum?.fact(name: Int, unit: String) =
     decimal(name, this?.value, unit).let { if (this?.whole == false) Fact(name, "≥ ${it.value}", unit) else it }
 
+/** Less than nothing was used when the engine left the battery fuller. With trips that do not say, nobody knows whether it did. */
+private fun energy(used: Sum?): Fact {
+    val back = used != null && used.value < 0
+    val known = used?.takeIf { !back || it.whole }
+    return known?.copy(value = abs(known.value)).fact(if (back) R.string.trips_recovered else R.string.trip_energy, "kWh")
+}
+
 /**
- * Without the cents: at a glance they say nothing.
- * shortcut: always in reais, whatever the language; the price settings of the recorder should bring the currency.
+ * From R$ 10 on without the cents: at a glance they say nothing.
+ * shortcut: always in reais, whatever the language; the price settings should bring the currency when somebody pays in another.
  */
-private fun money(value: Double) = NumberFormat.getCurrencyInstance().apply {
+internal fun money(value: Double) = NumberFormat.getCurrencyInstance().apply {
     currency = Currency.getInstance("BRL")
-    maximumFractionDigits = 0
+    maximumFractionDigits = if (value < 10) 2 else 0
 }.format(value)
 
 @Composable
@@ -168,7 +177,7 @@ private fun Totals(trips: List<Trip>) {
         listOf(
             decimal(R.string.trip_distance, km, "km"), Fact(R.string.trip_time, spanText(trips.sumOf { it.endMs - it.startMs })),
             Fact(R.string.trip_average, averageKmh(km, driving).orNone(), "km/h"),
-            trips.sum { it.kwh }.fact(R.string.trip_energy, "kWh"), trips.sum { it.litres }.fact(R.string.trip_fuel, "L"),
+            energy(trips.sum { it.kwh }), trips.sum { it.litres }.fact(R.string.trip_fuel, "L"),
             Fact(R.string.trip_cost, cost?.let { (if (it.whole) "" else "≥ ") + money(it.value) }.orNone()),
         ),
     )
@@ -222,9 +231,24 @@ private fun FromTheCar(actions: CardActions) = Column(verticalArrangement = spac
 }
 
 @Composable
-private fun Detail(actions: CardActions, trip: Trip, now: Boolean) = SheetFrame(trip.way(), Modifier.fillMaxSize(), action = {
-    IconButton(DeckIcon.BACK, stringResource(R.string.trips_back)) { actions.showTrips() }
-}) {
+private fun Detail(actions: CardActions, trip: Trip, now: Boolean, ask: Ask?, send: (DeckEvent) -> Unit) = Box(Modifier.fillMaxSize()) {
+    DetailSheet(actions, trip, now, { send(DeckEvent.Open(Page.SETTINGS, SettingsTab.CAR.name)) }) {
+        send(DeckEvent.Question(Ask.DeleteTrip(trip.id)))
+    }
+    if (ask == Ask.DeleteTrip(trip.id)) Sure(
+        stringResource(R.string.trips_delete_title), stringResource(R.string.trips_delete_text), R.string.trips_delete,
+        { send(DeckEvent.Question(null)) },
+    ) {
+        actions.trips.delete(trip.id)
+        // The list; the question goes with the page of the trip.
+        actions.showTrips()
+    }
+}
+
+@Composable
+private fun DetailSheet(actions: CardActions, trip: Trip, now: Boolean, onPrices: () -> Unit, onDelete: () -> Unit) = SheetFrame(
+    trip.way(), Modifier.fillMaxSize(), { actions.showTrips() }, stringResource(R.string.trips_back),
+) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), spacedBy(Space.gap)) {
         val day = dayText(trip.day(ZoneId.systemDefault()), now().toLocalDate())
         Words("$day, ${trip.hours(now)}", size = 20, color = DeckTheme.colors.muted)
@@ -234,12 +258,19 @@ private fun Detail(actions: CardActions, trip: Trip, now: Boolean) = SheetFrame(
             listOf(
                 decimal(R.string.trip_distance, trip.km, "km"), Fact(R.string.trip_time, spanText(trip.endMs - trip.startMs)),
                 Fact(R.string.trip_average, trip.averageKmh.orNone(), "km/h"),
-                decimal(R.string.trip_energy, trip.kwh, "kWh"), decimal(R.string.trip_energy_rate, trip.kwhPer100, "kWh/100"),
+                energy(trip.kwh?.let { Sum(it, true) }), decimal(R.string.trip_energy_rate, trip.kwhPer100, "kWh/100"),
                 decimal(R.string.trip_electric, trip.electricKm, "km"),
                 decimal(R.string.trip_fuel, trip.litres, "L"), decimal(R.string.trip_fuel_rate, trip.kmPerL, "km/L"),
                 Fact(R.string.trip_max, trip.maxKmh.orNone(), "km/h"),
                 Fact(R.string.trip_cost, trip.cost?.let(::money).orNone()),
             ),
         )
+        // What was used is known, so only a price can have been missing.
+        if (!now && trip.cost == null && trip.litres != null && trip.kwh != null) {
+            Words(stringResource(R.string.trips_no_price), color = DeckTheme.colors.muted)
+            BigButton(stringResource(R.string.trips_enter_prices), Modifier.fillMaxWidth(), onClick = onPrices)
+        }
+        // Not beside the title, which can be two long names. The one under way is not in the list yet.
+        if (!now) BigButton(stringResource(R.string.trips_delete), Modifier.fillMaxWidth(), onClick = onDelete)
     }
 }

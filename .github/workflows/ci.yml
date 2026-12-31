@@ -6,18 +6,30 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "MAJOR.MINOR.PATCH to publish; empty for the next patch, or only the site if the app did not change"
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
+  # On main one run at a time, by merge or by hand, so that no two choose the same version. Of the runs that wait GitHub keeps the last,
+  # which has the others in it.
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Every change, without the release key: this job never names a secret. scripts/merge.sh reads its result by the name "build".
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      RELEASE_STORE_FILE: /tmp/throwaway.keystore
+      RELEASE_STORE_PASSWORD: throwaway
+      RELEASE_KEY_ALIAS: throwaway
+      RELEASE_KEY_PASSWORD: throwaway
     steps:
       - uses: actions/checkout@v5
         with:
@@ -28,7 +40,8 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Install Android SDK
+      - &sdk
+        name: Install Android SDK
         run: |
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
@@ -36,15 +49,245 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Create a key for this run only
+        run: >-
+          keytool -genkeypair -noprompt -keystore "$RELEASE_STORE_FILE" -storetype PKCS12
+          -storepass throwaway -keypass throwaway -alias throwaway
+          -keyalg RSA -keysize 2048 -validity 1 -dname "CN=CarDeck CI not a release"
+
+      - name: Site
+        run: node docs/site.test.mjs
+
       - name: Unit tests, lint and both APKs
         run: |
           chmod +x gradlew
           ./gradlew app:testDebugUnitTest app:lintDebug app:assembleDebug --stacktrace
           ./gradlew app:assembleRelease -Pdeck.mock=false --stacktrace
 
-      # Debug uses the simulated car; the release build is unsigned here (docs/ARCHITECTURE.md, "Releases").
+      # Debug uses the simulated car; the release build has the key above and does not install over a published version.
       - uses: actions/upload-artifact@v4
         with:
           name: CarDeck
           path: app/build/renamedApks/**/*.apk
           if-no-files-found: error
+
+  # From here on only on main, never for a pull request. Without a change to the app since the last release: no version, only the site.
+  version:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      new: ${{ steps.version.outputs.new }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The next patch of the newest vX.Y.Z tag, as the local builds count it.
+      - name: Choose the version
+        id: version
+        env:
+          ASKED: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          LAST="$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)"
+          LAST="${LAST#v}"
+          if [ -n "$LAST" ] && ! git merge-base --is-ancestor "v$LAST" HEAD; then
+            echo "::error::v$LAST is newer than this commit: run the newest one instead."
+            exit 1
+          fi
+          # A tag whose release is not there is passed over: the next number is published.
+          if [ -z "$ASKED" ] && [ -n "$LAST" ] && gh release view "v$LAST" > /dev/null &&
+            git diff --quiet "v$LAST" HEAD -- . ':!docs' ':!design' ':!scripts' ':!.github' ':!*.md'; then
+            echo "The app is the same as in v$LAST: only the site is updated."
+            printf 'version=%s\nnew=false\n' "$LAST" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          IFS=. read -r MAJOR MINOR PATCH <<< "${LAST:-0.1.0}"
+          VERSION="${ASKED:-$MAJOR.$MINOR.$((PATCH + 1))}"
+          N='(0|[1-9][0-9]{0,2})'
+          [[ "$VERSION" =~ ^$N\.$N\.$N$ ]]
+          # The car takes no lower version.
+          test "$VERSION" != "$LAST"
+          test "$(printf '%s\n' "$VERSION" "${LAST:-0.1.0}" | sort -V | tail -n 1)" = "$VERSION"
+          printf 'version=%s\nnew=true\n' "$VERSION" >> "$GITHUB_OUTPUT"
+
+  # Signs, and can write nothing on GitHub.
+  release:
+    needs: version
+    if: needs.version.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RELEASE_STORE_FILE: /tmp/cardeck-release.keystore
+      APP_VERSION: ${{ needs.version.outputs.version }}
+      ORG_GRADLE_PROJECT_appVersionName: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - *sdk
+
+      # Nothing that another run left in the cache gets near the key.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: true
+
+      - name: Restore the release key
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$RELEASE_KEYSTORE_BASE64"
+          (umask 077; printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RELEASE_STORE_FILE")
+
+      - name: Build the signed APK for the car
+        env:
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          test -n "$RELEASE_STORE_PASSWORD" && test -n "$RELEASE_KEY_ALIAS" && test -n "$RELEASE_KEY_PASSWORD"
+          chmod +x gradlew
+          ./gradlew app:assembleRelease -Pdeck.mock=false --stacktrace
+          mkdir dist
+          cp "app/build/renamedApks/release/CarDeck-$APP_VERSION.apk" dist/
+
+      - name: Verify the signature, the version and that the car is real
+        env:
+          # The public certificate of the owner's key. A car takes an update only with the signature it already has.
+          CERTIFICATE: d3d14f6e4c6a156944a3b731d849ab6e98ea5342331d1aed8d4831415f4a094b
+        run: |
+          APK="dist/CarDeck-$APP_VERSION.apk"
+          TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          SIGNED="$("$TOOLS/apksigner" verify --print-certs "$APK" | sed -n 's/^.*certificate SHA-256 digest: //p' | sort -u)"
+          test "$SIGNED" = "$CERTIFICATE"
+          "$TOOLS/aapt2" dump badging "$APK" > badging.txt
+          grep -F "package: name='com.carlosrpg.cardeck'" badging.txt | grep -F "versionName='$APP_VERSION'"
+          if grep -F "application-debuggable" badging.txt; then exit 1; fi
+          ANALYZER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name apkanalyzer | sort -V | tail -n 1)"
+          "$ANALYZER" dex code --class com.carlosrpg.cardeck.BuildConfig "$APK" > config.txt
+          grep -F "USE_MOCK:Z = false" config.txt
+
+      - name: Delete the release key
+        if: always()
+        run: rm -f "$RELEASE_STORE_FILE"
+
+      # version.json is what the app reads (update/Update.kt) and what the site shows.
+      - name: Checksum, version file and first-install kit
+        run: |
+          (cd install && zip -r ../dist/CarDeck-FirstInstall.zip .)
+          cd dist
+          APK="CarDeck-$APP_VERSION.apk"
+          sha256sum "$APK" > "$APK.sha256"
+          printf '{"version":"%s","size":%s,"sha256":"%s"}\n' \
+            "$APP_VERSION" "$(stat -c %s "$APK")" "$(cut -d ' ' -f 1 "$APK.sha256")" | tee version.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: dist
+          if-no-files-found: error
+          overwrite: true
+
+  # Writes on GitHub, and never sees the key.
+  publish:
+    needs: [version, release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: dist
+
+      # Again after a failure: what is already published stays, and a draft left halfway is made anew.
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v${{ needs.version.outputs.version }}
+        run: |
+          DRAFT="$(gh release view "$TAG" --json isDraft --jq .isDraft || true)"
+          if [ "$DRAFT" = false ]; then
+            # Of this commit, and not of a later run that took the same number.
+            test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$GITHUB_SHA"
+            exit 0
+          fi
+          if [ "$DRAFT" = true ]; then gh release delete "$TAG" --yes; fi
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "CarDeck ${TAG#v}" --generate-notes \
+            --notes "Install and permissions: https://carlosrpg.github.io/CarDeck/ ([português](https://carlosrpg.github.io/CarDeck/pt/)). CarDeck is an independent project: use it at your own risk, and set it up with the car parked."
+
+  # The site, with the APK of the release under latest/: GitHub's own download links cannot be read by a page. Both files are taken from
+  # the release itself and go up in one piece with the pages, so the site never offers what was not published.
+  pages:
+    needs: [version, publish]
+    if: ${{ !cancelled() && (needs.publish.result == 'success' || needs.version.outputs.new == 'false') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url || steps.redeploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Assemble the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          APP_VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          # An old run that is done again must not put an older version back.
+          test "$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)" = "v$APP_VERSION"
+          gh release download "v$APP_VERSION" --dir dist --pattern version.json --pattern "CarDeck-$APP_VERSION.apk"
+          cp -r docs _site
+          rm _site/ARCHITECTURE.md _site/site.test.mjs
+          mkdir _site/latest
+          cp dist/version.json _site/latest/
+          cp "dist/CarDeck-$APP_VERSION.apk" _site/latest/CarDeck.apk
+          cat _site/latest/version.json
+          test "$(jq -r .version _site/latest/version.json)" = "$APP_VERSION"
+          jq -r '.sha256 + "  _site/latest/CarDeck.apk"' _site/latest/version.json | sha256sum --check
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          # One name for each attempt: the deploy refuses two of the same.
+          name: github-pages-${{ github.run_attempt }}
+          path: _site
+
+      # GitHub may not list the upload yet, and the deploy gives up at once: wait, then try once more.
+      - name: Deploy to GitHub Pages
+        id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+
+      - name: Wait before the second try
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+
+      - name: Deploy to GitHub Pages, second try
+        id: redeploy
+        if: steps.deploy.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}

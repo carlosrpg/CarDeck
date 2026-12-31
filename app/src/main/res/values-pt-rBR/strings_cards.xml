@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="climate_power">Liga</string>
+    <string name="tyres_none">Ainda sem leitura. Costuma aparecer depois de andar um pouco.</string>
+    <string name="weather_old">%1$s · atualizar</string>
+    <string name="weather_refreshing">atualizando…</string>
+    <string name="weather_not_refreshed">não atualizou</string>
+    <string name="climate_switch">Ligar ou desligar o ar</string>
+    <string name="climate_is_on">O ar está ligado</string>
+    <string name="climate_is_off">O ar está desligado</string>
+    <string name="climate_unknown">O carro não diz se o ar está ligado</string>
+    <string name="climate_turn_on">Ligar</string>
+    <string name="climate_turn_off">Desligar</string>
+    <string name="volume_mute">Tirar o som</string>
+    <string name="volume_unmute">Trazer o som de volta</string>
+    <string name="open_partial">Aqui só aparecem os apps que o CarDeck abriu. Para ver todos, dê a ele mais uma permissão.</string>
+    <string name="cluster_lost">%1$s assumiu o cluster. Envie de novo na página Cluster.</string>
+    <string name="cluster_lost_some">Outro app está no cluster</string>
+</resources>

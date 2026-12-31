@@ -1,9 +1,6 @@
 package com.carlosrpg.cardeck.model
 
-/** The five buttons that are always on the rail, in order. */
-enum class FixedButton { HOME, BACK, APPS, OPEN_APPS, SETTINGS }
-
-/** What the user can put in one of the other five. */
+/** What the user can put in one of the five places of the rail that are not fixed. */
 sealed interface QuickAction {
     val key: String
 
@@ -23,7 +20,7 @@ sealed interface QuickAction {
 /** The names are stored in the user's file. What each does is in the shell's `Quick.kt`. */
 enum class BuiltinAction : QuickAction {
     CLUSTER, FILES, ANDROID_AUTO, CARPLAY, MESSAGES, DRIVE_MODE, BATTERY_MODE, REGEN, AUTO_HOLD, RECIRCULATION, AC, VOICE, NOTIFICATIONS,
-    TRIPS;
+    TRIPS, HOME, BACK;
 
     override val key get() = name.lowercase()
 }

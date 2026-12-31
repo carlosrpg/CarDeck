@@ -77,7 +77,7 @@ internal fun Alert.text(actions: CardActions) = if (message && !actions.showsMes
 @Composable
 internal fun NoAlerts(actions: CardActions, state: AlertsState) {
     val access by actions.notificationAccess.collectAsStateWithLifecycle()
-    val allow = Way(DeckIcon.SETTINGS, stringResource(R.string.how_to_allow), actions::showPermissions).takeIf { state.ready && !access }
-    val text = if (!state.ready) R.string.alerts_not_ready else if (!access) R.string.alerts_no_access else R.string.alerts_none
+    val allow = Way(DeckIcon.SETTINGS, stringResource(R.string.how_to_allow), actions::showPermissions).takeIf { !access }
+    val text = if (!access) R.string.alerts_no_access else if (!state.ready) R.string.alerts_not_ready else R.string.alerts_none
     Notice(DeckIcon.NOTIFICATIONS, stringResource(text), actions, *listOfNotNull(allow).toTypedArray())
 }

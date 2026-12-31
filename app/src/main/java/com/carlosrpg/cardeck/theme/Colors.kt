@@ -44,10 +44,10 @@ class DeckPalette(val base: DeckColors, val dock: DeckColors = base, private val
 }
 
 /** The label and the switcher over an app's window: they follow the mode, not the skin. */
-class WindowColors(val back: Color, val text: Color, val route: Color, val onRoute: Color)
+class WindowColors(val back: Color, val text: Color)
 
-internal val WindowDark = WindowColors(Color(0xFF0C1117), Color(0xFFF2F6FA), Color(0xFF4F9DFF), Color(0xFF06121F))
-internal val WindowLight = WindowColors(Color.White, Color(0xFF121820), Color(0xFF1F6FE5), Color.White)
+internal val WindowDark = WindowColors(Color(0xFF0C1117), Color(0xFFF2F6FA))
+internal val WindowLight = WindowColors(Color.White, Color(0xFF121820))
 
 fun palette(skin: Skin, dark: Boolean): DeckPalette = when (skin) {
     Skin.AURORA -> DeckPalette(if (dark) AuroraDark else AuroraLight)

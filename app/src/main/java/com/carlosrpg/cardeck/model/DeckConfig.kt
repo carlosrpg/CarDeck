@@ -31,6 +31,8 @@ data class DeckConfig(
     val startWithCar: Boolean = true,
     /** The strip and the dock lie over the car's own bars; false: everything fits between them. */
     val coverBars: Boolean = true,
+    /** A new version is downloaded by itself, and offered on the deck. */
+    val autoUpdate: Boolean = true,
     val cluster: ClusterView = ClusterView.CAR,
     val clusterWidgets: Boolean = true,
     /** What is in each place of the cluster, as in [CLUSTER_WIDGETS]; null: nothing. */
@@ -39,6 +41,9 @@ data class DeckConfig(
     val messagesInMotion: Boolean = false,
     /** The first run has been gone through, or skipped. */
     val welcomed: Boolean = false,
+    /** What the driver pays, for the cost of a trip. Null: not said. */
+    val litrePrice: Double? = null,
+    val kwhPrice: Double? = null,
 ) {
     val allLayouts get() = Preset.entries.map { it.layout } + layouts
     val currentLayout get() = layout(active[selected]) ?: Preset.DUO.layout

@@ -99,5 +99,9 @@ internal fun Chat.preview(actions: CardActions): String {
 internal fun Message.words() = if (voice) stringResource(R.string.message_voice) else text
 
 @Composable
-internal fun NoMessages(actions: CardActions, state: MessagesState) =
-    Notice(DeckIcon.MESSAGE, stringResource(if (state.ready) R.string.messages_none else R.string.messages_not_ready), actions)
+internal fun NoMessages(actions: CardActions, state: MessagesState) {
+    val access by actions.notificationAccess.collectAsStateWithLifecycle()
+    val allow = Way(DeckIcon.SETTINGS, stringResource(R.string.how_to_allow), actions::showPermissions).takeIf { !access }
+    val text = if (!access) R.string.talk_no_access else if (!state.ready) R.string.messages_not_ready else R.string.messages_none
+    Notice(DeckIcon.MESSAGE, stringResource(text), actions, *listOfNotNull(allow).toTypedArray())
+}

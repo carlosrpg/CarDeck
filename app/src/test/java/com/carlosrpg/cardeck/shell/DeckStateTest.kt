@@ -5,9 +5,11 @@ import com.carlosrpg.cardeck.car.CarState
 import com.carlosrpg.cardeck.car.isMoving
 import com.carlosrpg.cardeck.editor.Hint
 import com.carlosrpg.cardeck.model.AppCardId
+import com.carlosrpg.cardeck.model.BuiltinAction
 import com.carlosrpg.cardeck.model.DeckConfig
 import com.carlosrpg.cardeck.model.DragKind
 import com.carlosrpg.cardeck.model.Grid
+import com.carlosrpg.cardeck.model.Layout
 import com.carlosrpg.cardeck.model.Preset
 import com.carlosrpg.cardeck.model.Refusal
 import com.google.common.truth.Truth.assertThat
@@ -51,6 +53,18 @@ class DeckStateTest {
             assertThat(saved.config.layouts).hasSize(1)
             assertThat(saved.leaving).isNull()
         }
+    }
+
+    @Test
+    fun `in place of an app that did not open another one can always be chosen`() {
+        fun DeckState.chosen(app: String, card: AppCardId?) = after(*otherApp(app, card, "Vídeo").toTypedArray())
+        val card = AppCardId.NAV
+        assertThat(start.config.appCard(card)!!.apps).containsAtLeast(waze, maps)
+        assertThat(start.chosen(waze, card).sheet).isEqualTo(Sheet.Switcher(card))
+        val alone = start.copy(installed = setOf(waze)).chosen(waze, card)
+        assertThat(alone.page).isEqualTo(Page.SETTINGS)
+        assertThat(alone.form?.id).isEqualTo(card.id)
+        assertThat(start.after(DeckEvent.OpenApp(files)).chosen(files, null).page).isEqualTo(Page.APPS)
     }
 
     @Test
@@ -119,6 +133,31 @@ class DeckStateTest {
         val saved = filled.after(DeckEvent.SaveAppCard(null, "Meus", listOf(files)))
         assertThat(saved.form).isNull()
         assertThat(saved.page).isEqualTo(Page.SETTINGS)
+    }
+
+    @Test
+    fun `a new name of a layout asks before anything drops it`() {
+        val settings = start.after(DeckEvent.Open(Page.SETTINGS, "LAYOUTS"))
+        val ask = Ask.Rename(Layout("u1", "Meu", emptyMap(), emptyMap()))
+        val opened = settings.after(DeckEvent.Question(ask))
+        val typed = opened.after(DeckEvent.Question(ask.copy(name = "Outro")))
+        assertThat(opened.after(DeckEvent.Back)).isEqualTo(settings)
+        assertThat(typed.differsInDraft(opened)).isTrue()
+        assertThat(opened.differsInDraft(settings)).isFalse()
+        for (event in listOf(DeckEvent.Back, DeckEvent.Home)) {
+            val asked = typed.after(event)
+            assertThat(asked.ask).isEqualTo(typed.ask)
+            assertThat(asked.after(DeckEvent.Stay)).isEqualTo(typed)
+            assertThat(asked.after(DeckEvent.Back)).isEqualTo(typed)
+            assertThat(asked.after(DeckEvent.DropForm)).isEqualTo(if (event == DeckEvent.Home) start else settings)
+        }
+    }
+
+    @Test
+    fun `typing under the question about leaving a form is going on`() {
+        val opened = changed.after(DeckEvent.OpenForm(null, ""))
+        val asked = opened.after(DeckEvent.Fill("M", emptyList()), DeckEvent.Home)
+        assertThat(asked.after(DeckEvent.Fill("", emptyList()))).isEqualTo(opened)
     }
 
     @Test
@@ -372,10 +411,101 @@ class DeckStateTest {
     }
 
     @Test
+    fun `Back closes a question about the trips before the trip or the page, and going elsewhere clears it`() {
+        val list = start.after(DeckEvent.Open(Page.TRIPS, null))
+        val trip = start.after(DeckEvent.Open(Page.TRIPS, "1"))
+        for ((page, ask) in listOf(list to Ask.ClearTrips, trip to Ask.DeleteTrip("1"))) {
+            val asked = page.after(DeckEvent.Question(ask))
+            assertThat(asked.ask).isEqualTo(ask)
+            assertThat(asked.after(DeckEvent.Back)).isEqualTo(page)
+            val others = listOf(DeckEvent.Open(Page.TRIPS, null), DeckEvent.Open(Page.TRIPS, "2"), DeckEvent.Toggle(Page.MESSAGES))
+            for (event in others + DeckEvent.Home) {
+                assertThat(asked.after(event)).isEqualTo(page.after(event))
+            }
+        }
+    }
+
+    @Test
+    fun `when the panes are taken away the voice sheet does not come back to listen, and another sheet does`() {
+        val s = start
+        assertThat(s.after(DeckEvent.ToggleSheet(Sheet.Voice)).after(DeckEvent.PanesGone).sheet).isNull()
+        assertThat(s.after(DeckEvent.ToggleSheet(Sheet.Rail)).after(DeckEvent.PanesGone).sheet).isEqualTo(Sheet.Rail)
+    }
+
+    @Test
     fun `the rail's sheet closes when the rail is shown for good`() {
         fun rail(shown: Boolean) = DeckEvent.Configure { it.copy(showRail = shown) }
         val open = start.after(rail(false), DeckEvent.ToggleSheet(Sheet.Rail))
         assertThat(open.after(DeckEvent.Configure { it.copy(answerHome = false) }).sheet).isEqualTo(Sheet.Rail)
         assertThat(open.after(rail(true)).sheet).isNull()
+    }
+
+    /** What a visible button of each state sends; the rail and the dock are left out, because they may be hidden. */
+    @Test
+    fun `without Home and Back on the rail everything has its own way back to the layout`() {
+        val pages = Page.entries.map { DeckEvent.Open(it, null) } + DeckEvent.Open(Page.MESSAGES, "ana") + DeckEvent.Open(Page.TRIPS, "1") +
+            DeckEvent.Open(Page.FAVOURITES, "RAIL") + DeckEvent.Open(Page.WELCOME, "VIDEO") + DeckEvent.Open(Page.SETTINGS, "RAIL")
+        for (page in pages) {
+            var s = start.after(page)
+            // The way out of the first run closes it; the others go one step back.
+            repeat(3) { if (s.page != null) s = s.after(if (s.page == Page.WELCOME) DeckEvent.Home else DeckEvent.Back) }
+            assertWithMessage("$page").that(s).isEqualTo(start)
+        }
+        val sheets = listOf(Sheet.Switcher(AppCardId.NAV), Sheet.Switcher(null), Sheet.Choice(BuiltinAction.AC), Sheet.Rail, Sheet.Voice)
+        for (sheet in sheets) {
+            assertWithMessage("$sheet").that(start.after(DeckEvent.ToggleSheet(sheet), DeckEvent.CloseSheet)).isEqualTo(start)
+        }
+        for (over in listOf(DeckEvent.OpenApp(files), DeckEvent.Zoom(AppCardId.VIDEO))) {
+            val s = start.after(over)
+            assertWithMessage("$over").that(s).isNotEqualTo(start)
+            // The header, then the name and the arrows in the dock.
+            assertWithMessage("$over").that(s.after(DeckEvent.LeaveCentre)).isEqualTo(start)
+            assertWithMessage("$over").that(s.after(DeckEvent.Home)).isEqualTo(start)
+            assertWithMessage("$over").that(s.after(DeckEvent.Turn(1), DeckEvent.Turn(-1))).isEqualTo(start)
+        }
+        assertThat(edited.after(DeckEvent.EndEdit(save = false))).isEqualTo(start)
+    }
+
+    @Test
+    fun `an own layout is edited from the settings, and saving goes back there with the dock as it was`() {
+        val settings = start.after(
+            DeckEvent.Configure { it.duplicate("duo", "Meu") }, DeckEvent.ShowLayout(1), DeckEvent.Open(Page.SETTINGS, "LAYOUTS"),
+        )
+        val id = settings.config.layouts.single().id
+        val edited = settings.after(DeckEvent.EditOwn(id), DeckEvent.Edit { it.remove(it.draft.cards.keys.last()) })
+        assertThat(edited.after(DeckEvent.Back, DeckEvent.EndEdit(save = false))).isEqualTo(settings)
+        val saved = edited.after(DeckEvent.EndEdit(save = true))
+        assertThat(saved).isEqualTo(settings.copy(config = settings.config.copy(layouts = saved.config.layouts)))
+        assertThat(saved.config.layouts.single().portrait).hasSize(Preset.DUO.layout.portrait.size - 1)
+        // Saved on the way to somewhere else.
+        val home = edited.after(DeckEvent.Home, DeckEvent.EndEdit(save = true))
+        assertThat(home).isEqualTo(saved.after(DeckEvent.Home))
+
+        val moving = settings.after(DeckEvent.Moving(true))
+        assertThat(moving.after(DeckEvent.EditOwn(id))).isEqualTo(moving)
+        assertThat(settings.after(DeckEvent.EditOwn("gone"))).isEqualTo(settings)
+        assertThat(settings.after(DeckEvent.EditOwn("duo"))).isEqualTo(settings)
+    }
+
+    @Test
+    fun `Back closes the question about the notifications before their page`() {
+        val list = start.after(DeckEvent.Toggle(Page.NOTIFICATIONS))
+        val asked = list.after(DeckEvent.Question(Ask.ClearAlerts(setOf("1"))))
+        assertThat(asked.after(DeckEvent.Back)).isEqualTo(list)
+        assertThat(asked.after(DeckEvent.Home)).isEqualTo(start)
+    }
+
+    @Test
+    fun `an update is offered only over the bare cards of a car that stands, and goes when it moves`() {
+        val offer = DeckEvent.OfferUpdate("0.3.0")
+        val offered = start.after(offer)
+        assertThat(offered.sheet).isEqualTo(Sheet.Update("0.3.0"))
+        assertThat(offered.after(DeckEvent.Back)).isEqualTo(start)
+        assertThat(offered.after(DeckEvent.Moving(true)).sheet).isNull()
+        val busy = listOf(
+            start.after(DeckEvent.Moving(true)), start.after(DeckEvent.Toggle(Page.TRIPS)), start.after(DeckEvent.ToggleSheet(Sheet.Voice)),
+            start.after(DeckEvent.AskFullScreen(youtube)), edited,
+        )
+        busy.forEach { assertThat(it.after(offer)).isEqualTo(it) }
     }
 }

@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +60,7 @@ import com.carlosrpg.cardeck.shell.Page
 import com.carlosrpg.cardeck.shell.deck
 import com.carlosrpg.cardeck.shell.on
 import com.carlosrpg.cardeck.theme.BigButton
+import com.carlosrpg.cardeck.theme.LocalDriver
 import com.carlosrpg.cardeck.theme.Segments
 import com.carlosrpg.cardeck.theme.Space
 import com.carlosrpg.cardeck.theme.ToggleRow
@@ -75,13 +78,13 @@ private val NAMES = listOf(
 
 /** The pages as large as on the car's screen, held so or turned, with what they do; below, the states that a tap does not reach. */
 @Composable
-internal fun PageSamples(grid: Grid) {
+internal fun PageSamples(grid: Grid, start: Start) {
     val scope = rememberCoroutineScope()
     val installed = LocalContext.current.deck.apps.installed
-    var page by rememberSaveable { mutableIntStateOf(0) }
-    var content by rememberSaveable { mutableIntStateOf(0) }
-    var moving by rememberSaveable { mutableStateOf(false) }
-    var right by rememberSaveable { mutableStateOf(false) }
+    var page by rememberSaveable { mutableIntStateOf(start.page) }
+    var content by rememberSaveable { mutableIntStateOf(start.content) }
+    var moving by rememberSaveable { mutableStateOf(start.moving) }
+    var right by rememberSaveable { mutableStateOf(start.right) }
     val size = if (grid == Grid.PORTRAIT) Modifier.size(769.dp, 1022.dp) else Modifier.size(1069.dp, 722.dp)
     val side = if (right) DriverSide.RIGHT else DriverSide.LEFT
 
@@ -89,24 +92,33 @@ internal fun PageSamples(grid: Grid) {
     @Composable
     fun Sample(which: Page, detail: String? = null, feeds: Feeds, start: DeckConfig = DeckConfig()) {
         var open by remember { mutableStateOf(detail) }
+        var ask by remember { mutableStateOf<Ask?>(null) }
         var config by remember { mutableStateOf(start) }
         val actions = remember(moving, side) {
             val car = CarRepository(MockCar().apply { if (moving) setSpeed(62) }, scope, { if (moving) Gear.D else Gear.P })
-            SampleActions(car, installed, feeds, scope, { side }, go = { to, id -> if (to == which) open = id })
+            SampleActions(car, installed, feeds, scope, { side }, go = { to, id ->
+                if (to == which) {
+                    open = id
+                    ask = null
+                }
+            })
         }
         Box(Modifier.horizontalScroll(rememberScrollState())) {
             Box(size) {
                 when (which) {
-                    Page.NOTIFICATIONS -> AlertsPage(actions)
+                    Page.NOTIFICATIONS -> AlertsPage(actions, ask) { if (it is DeckEvent.Question) ask = it.ask }
                     Page.MESSAGES -> MessagesPage(actions, open)
-                    Page.TRIPS -> TripsPage(actions, open)
+                    Page.TRIPS -> TripsPage(actions, open, ask) { if (it is DeckEvent.Question) ask = it.ask }
                     else -> ClusterPage(config, actions) { config = it(config) }
                 }
             }
         }
     }
 
-    LazyColumn(contentPadding = PaddingValues(bottom = 14.dp), verticalArrangement = spacedBy(Space.gap)) {
+    CompositionLocalProvider(LocalDriver provides side) { LazyColumn(
+        state = rememberLazyListState(start.item), contentPadding = PaddingValues(bottom = 14.dp),
+        verticalArrangement = spacedBy(Space.gap),
+    ) {
         items(NAMES.chunked(4).withIndex().toList()) { (row, four) ->
             val names = NAMES.map { stringResource(it) }
             Segments(four.map { stringResource(it) }, page - row * 4, alike = names) { page = row * 4 + it }
@@ -132,7 +144,7 @@ internal fun PageSamples(grid: Grid) {
         }
         if (page > 4) return@LazyColumn
         if (which == null) {
-            items(VOICE) { VoiceSheet(it, Modifier.width(if (grid == Grid.PORTRAIT) 769.dp else 1069.dp), {}, {}) {} }
+            items(VOICE) { VoiceSheet(it, Modifier.width(if (grid == Grid.PORTRAIT) 769.dp else 1069.dp), {}, {}, {}) {} }
             return@LazyColumn
         }
         item("$page $content") {
@@ -153,6 +165,7 @@ internal fun PageSamples(grid: Grid) {
         if (content != 0) return@LazyColumn
         if (which == Page.MESSAGES) {
             item("chat") { Sample(which, "familia", remember { Feeds() }) }
+            item("unsure") { Sample(which, "ana", remember { Feeds(messages = sampleMessages().copy(unsure = mapOf("ana" to DICTATED))) }) }
             items(STEPS) { step ->
                 Sample(which, "ana", remember { Feeds(messages = sampleMessages().copy(answer = Answer("ana", step))) })
             }
@@ -161,7 +174,7 @@ internal fun PageSamples(grid: Grid) {
         if (which == Page.CLUSTER) items(ClusterView.entries.drop(1)) {
             Sample(which, feeds = remember { Feeds() }, start = DeckConfig(cluster = it))
         }
-    }
+    } }
 }
 
 /** The settings, the first run and the editor over a deck of their own: everything on them works, and none of it is kept. */
@@ -226,6 +239,6 @@ private val STEPS = listOf(Step.Listening, Step.Draft(DICTATED), Step.Sending(DI
 private val VOICE = sampleVoice.let { (question, answer) ->
     listOf(
         VoiceState.Idle, VoiceState.Listening(), VoiceState.Listening(question), VoiceState.Working(question),
-        VoiceState.Answer(question, answer), VoiceState.Failed, VoiceState.Unavailable,
+        VoiceState.Answer(question, answer), VoiceState.Trouble(R.string.talk_ear_failed), VoiceState.Trouble(R.string.talk_no_ear),
     )
 }

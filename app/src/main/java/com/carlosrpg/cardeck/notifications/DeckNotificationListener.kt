@@ -14,11 +14,21 @@ class DeckNotificationListener : NotificationListenerService() {
         // The access may have been taken away in between.
         val all = runCatching { activeNotifications }.getOrNull().orEmpty()
         deck.nav.reset(all.toList())
+        deck.alertsFeed?.connected(this)
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification) = deck.nav.posted(sbn)
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        deck.nav.posted(sbn)
+        deck.alertsFeed?.posted(sbn)
+    }
 
-    override fun onNotificationRemoved(sbn: StatusBarNotification) = deck.nav.removed(sbn.key)
+    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        deck.nav.removed(sbn.key)
+        deck.alertsFeed?.removed(sbn.key)
+    }
 
-    override fun onListenerDisconnected() = deck.nav.reset(emptyList())
+    override fun onListenerDisconnected() {
+        deck.nav.reset(emptyList())
+        deck.alertsFeed?.disconnected()
+    }
 }

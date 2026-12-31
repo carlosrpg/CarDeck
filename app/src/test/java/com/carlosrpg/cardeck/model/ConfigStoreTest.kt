@@ -25,9 +25,10 @@ class ConfigStoreTest {
         .duplicate("painel", "Outro").chooseQuick(2, OpenApp("x.y")).chooseQuick(3, BuiltinAction.REGEN)
         .copy(
             skin = Skin.BLOCKS, mode = ThemeMode.AUTO, driverSide = DriverSide.RIGHT, videoWarning = false, answerHome = false,
-            startWithCar = false, coverBars = false, cluster = ClusterView.WAZE, clusterWidgets = false, messagesInMotion = true, welcomed = true,
+            startWithCar = false, coverBars = false, autoUpdate = false,
+            cluster = ClusterView.WAZE, clusterWidgets = false, messagesInMotion = true, welcomed = true,
             clusterPlaces = listOf(ClusterWidget.REGEN, null, ClusterWidget.TYRES, null, null, ClusterWidget.SPEED),
-            favourites = listOf("z.z", "a.b"), videoApps = setOf("disney", "a.b"),
+            favourites = listOf("z.z", "a.b"), videoApps = setOf("disney", "a.b"), litrePrice = 6.49, kwhPrice = 0.0,
         )
 
     private fun assertValid(c: DeckConfig, what: String) {
@@ -56,6 +57,11 @@ class ConfigStoreTest {
     @Test
     fun `a file from before the first run existed asks for it`() {
         assertThat(changed { remove("welcomed") }).isEqualTo(full.copy(welcomed = false))
+    }
+
+    @Test
+    fun `what is no price is not said`() {
+        assertThat(changed { put("litrePrice", -1); put("kwhPrice", "x") }).isEqualTo(full.copy(litrePrice = null, kwhPrice = null))
     }
 
     @Test

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -35,7 +36,6 @@ import app.jconfig.carbus.carinfo.Gear
 import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.car.CarRepository
 import com.carlosrpg.cardeck.car.MockCar
-import com.carlosrpg.cardeck.car.Verdict
 import com.carlosrpg.cardeck.cards.CardContent
 import com.carlosrpg.cardeck.model.BuiltinCard
 import com.carlosrpg.cardeck.model.CellRect
@@ -76,7 +76,6 @@ import com.carlosrpg.cardeck.theme.ToggleRow
 import com.carlosrpg.cardeck.theme.Wallpaper
 import com.carlosrpg.cardeck.theme.Words
 import com.carlosrpg.cardeck.theme.isDark
-import kotlinx.coroutines.launch
 
 /**
  * Every shared control, and every card in all its sizes, in a skin and a mode chosen here. The values are those of a car of its own:
@@ -104,25 +103,7 @@ internal fun Gallery(onClose: () -> Unit) {
                 val names = partNames.map { stringResource(it) }
                 names.chunked(3).forEachIndexed { row, three -> Segments(three, part - row * 3, alike = names) { part = row * 3 + it } }
             }
-            when (part) {
-                0 -> LazyColumn(contentPadding = PaddingValues(bottom = 14.dp), verticalArrangement = spacedBy(Space.gap)) {
-                    item { Examples() }
-                    item { Bar() }
-                    item { Controls() }
-                    item { Rail() }
-                    item { States() }
-                    item { Lists() }
-                    item { Heading(stringResource(R.string.gallery_icons)) }
-                    items(DeckIcon.entries.chunked(12)) { line ->
-                        DeckCard(Modifier.fillMaxWidth()) {
-                            Row { line.forEach { Box(Modifier.weight(1f), Alignment.Center) { Glyph(it, label = it.name, size = 34) } } }
-                        }
-                    }
-                }
-                3 -> CardStates()
-                4, 5 -> PageSamples(if (part == 4) Grid.PORTRAIT else Grid.LANDSCAPE)
-                else -> CardSizes(if (part == 1) Grid.PORTRAIT else Grid.LANDSCAPE)
-            }
+            GalleryPart(part)
         }
         when (over) {
             R.string.gallery_sheet -> Box(Modifier.fillMaxSize().padding(14.dp), Alignment.BottomCenter) {
@@ -130,6 +111,37 @@ internal fun Gallery(onClose: () -> Unit) {
             }
             R.string.gallery_dialog -> Warning { over = null }
         }
+    }
+}
+
+/** Where a part of the gallery starts: [item] is the first one of its list to be seen. For pictures by adb. */
+internal class Start(
+    val page: Int = 0, val content: Int = 0, val moving: Boolean = false, val right: Boolean = false, val item: Int = 0,
+)
+
+@Composable
+internal fun GalleryPart(part: Int, start: Start = Start()) {
+    when (part) {
+        0 -> LazyColumn(
+            state = rememberLazyListState(start.item), contentPadding = PaddingValues(bottom = 14.dp),
+            verticalArrangement = spacedBy(Space.gap),
+        ) {
+            item { Examples() }
+            item { Bar() }
+            item { Controls() }
+            item { Rail() }
+            item { States() }
+            item { Lists() }
+            item { Heading(stringResource(R.string.gallery_icons)) }
+            items(DeckIcon.entries.chunked(12)) { line ->
+                DeckCard(Modifier.fillMaxWidth()) {
+                    Row { line.forEach { Box(Modifier.weight(1f), Alignment.Center) { Glyph(it, label = it.name, size = 34) } } }
+                }
+            }
+        }
+        3 -> CardStates(start)
+        4, 5 -> PageSamples(if (part == 4) Grid.PORTRAIT else Grid.LANDSCAPE, start)
+        else -> CardSizes(if (part == 1) Grid.PORTRAIT else Grid.LANDSCAPE, start)
     }
 }
 
@@ -145,19 +157,21 @@ private val partNames = listOf(
 /** As large as they are beside the rail and the bar on the car's screen, held so or turned. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CardSizes(grid: Grid) {
+private fun CardSizes(grid: Grid, start: Start) {
     val scope = rememberCoroutineScope()
     val mock = remember { MockCar() }
     val installed = LocalContext.current.deck.apps.installed
     var silent by rememberSaveable { mutableStateOf(false) }
-    var driver by rememberSaveable { mutableStateOf(DriverSide.LEFT) }
-    var said by remember { mutableStateOf<Verdict?>(null) }
+    var driver by rememberSaveable { mutableStateOf(if (start.right) DriverSide.RIGHT else DriverSide.LEFT) }
     val feeds = remember { Feeds() }
     val actions = remember {
-        SampleActions(CarRepository(mock, scope, { Gear.P }), installed, feeds, scope, { driver }) { scope.launch { said = it() } }
+        SampleActions(CarRepository(mock, scope, { Gear.P }), installed, feeds, scope, { driver })
     }
     val area = if (grid == Grid.PORTRAIT) PxRect(0, 0, 769, 1022) else PxRect(0, 0, 1069, 722)
-    LazyColumn(contentPadding = PaddingValues(bottom = 14.dp), verticalArrangement = spacedBy(Space.gap)) {
+    LazyColumn(
+        state = rememberLazyListState(start.item), contentPadding = PaddingValues(bottom = 14.dp),
+        verticalArrangement = spacedBy(Space.gap),
+    ) {
         item {
             ToggleRow(stringResource(R.string.gallery_silent), silent, filled = true) {
                 silent = it
@@ -166,7 +180,6 @@ private fun CardSizes(grid: Grid) {
             ToggleRow(stringResource(R.string.driver_right), driver == DriverSide.RIGHT, filled = true) {
                 driver = if (it) DriverSide.RIGHT else DriverSide.LEFT
             }
-            (said as? Verdict.Refused)?.let { Words(stringResource(it.reason.text)) }
         }
         items(BuiltinCard.entries) { card ->
             FlowRow(horizontalArrangement = spacedBy(Space.gap), verticalArrangement = spacedBy(Space.gap)) {
@@ -224,7 +237,7 @@ private fun Bar() {
     var fan by remember { mutableIntStateOf(3) }
     var layout by remember { mutableIntStateOf(0) }
     DeckBar(Modifier.height(96.dp)) {
-        Pager(stringResource(R.string.gallery_layout), 3, layout) { layout = (layout + it).mod(3) }
+        Pager(stringResource(R.string.gallery_layout), 3, layout, onName = {}) { layout = (layout + it).mod(3) }
         Stepper(
             "$temperature°", stringResource(R.string.label_temperature), canLess = temperature > 16, canMore = temperature < 30,
             onLess = { temperature-- }, onMore = { temperature++ },
@@ -243,8 +256,8 @@ private fun Controls() {
     var fan by remember { mutableIntStateOf(3) }
     Row(Modifier.height(124.dp), spacedBy(Space.gap)) {
         val rail = Modifier.size(92.dp, 124.dp)
-        RailButton(DeckIcon.HOME, stringResource(R.string.rail_home), rail, on = true, fixed = true) {}
-        RailButton(DeckIcon.BACK, stringResource(R.string.rail_back), rail, fixed = true) {}
+        RailButton(DeckIcon.APPS, stringResource(R.string.rail_apps), rail, on = true, fixed = true) {}
+        RailButton(DeckIcon.OPEN_APPS, stringResource(R.string.rail_open), rail, fixed = true) {}
         RailButton(DeckIcon.CLUSTER, "Cluster", rail, on = true) {}
         RailButton(DeckIcon.MESSAGE, stringResource(R.string.gallery_messages), rail) {}
         DeckCard(Modifier.weight(1f).fillMaxHeight(), BuiltinCard.CLIMATE, stringResource(R.string.gallery_fan_level, fan)) {
@@ -256,15 +269,15 @@ private fun Controls() {
     }
 }
 
-/** The longest names of the rail, on buttons as high as ten of them are on a portrait and on a landscape screen. */
+/** The longest names of the rail, on buttons as high as eight of them are on a portrait and on a landscape screen. */
 @Composable
 private fun Rail() = Column(verticalArrangement = spacedBy(7.dp)) {
-    for (height in listOf(95, 65)) Row(horizontalArrangement = spacedBy(7.dp)) {
+    for (height in listOf(121, 84)) Row(horizontalArrangement = spacedBy(7.dp)) {
         listOf(
             DeckIcon.ANDROID_AUTO to "Android Auto", DeckIcon.NOTIFICATIONS to stringResource(R.string.gallery_notifications),
             DeckIcon.SETTINGS to stringResource(R.string.gallery_settings), DeckIcon.MESSAGE to stringResource(R.string.gallery_messages),
             DeckIcon.RECIRCULATION to stringResource(R.string.gallery_recirculation), DeckIcon.CLOSE to stringResource(R.string.leave),
-        ).forEach { (icon, name) -> RailButton(icon, name, Modifier.size(91.dp, height.dp)) {} }
+        ).forEach { (icon, name) -> RailButton(icon, name, Modifier.size(91.dp, height.dp), size = TextSize.LABEL) {} }
     }
 }
 
@@ -307,7 +320,10 @@ private fun Lists() = SheetFrame(stringResource(R.string.gallery_lists), Modifie
     Row(horizontalArrangement = spacedBy(Space.gap)) {
         TextLine(text, stringResource(R.string.search), Modifier.weight(1f), DeckIcon.SEARCH) { text = it }
     }
-    AppHeader({ Glyph(DeckIcon.NAVIGATE) }, "Waze", stringResource(R.string.gallery_app_label), Modifier.fillMaxWidth().height(48.dp)) {}
+    for (back in listOf(null, {})) {
+        val label = stringResource(R.string.gallery_app_label)
+        AppHeader({ Glyph(DeckIcon.NAVIGATE) }, "Waze", label, Modifier.fillMaxWidth().height(56.dp), onBack = back) {}
+    }
 }
 
 @Composable

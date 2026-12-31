@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cluster_looking">Vendo o que está no cluster…</string>
+    <string name="cluster_opening">Abrindo no cluster: %1$s…</string>
+    <string name="cluster_on">No cluster agora: %1$s.</string>
+    <string name="cluster_sent">Enviado ao cluster: %1$s.</string>
+    <string name="cluster_leaving">Devolvendo o cluster ao carro…</string>
+    <string name="cluster_is_car">O CarDeck não está mostrando nada no cluster.</string>
+    <string name="cluster_show">Mostrar no cluster: %1$s</string>
+    <string name="cluster_give_back">Voltar ao painel do carro</string>
+    <string name="cluster_no_app">É preciso a versão do app de mapa feita para o cluster do carro, e ela não está instalada.</string>
+    <string name="cluster_no_display">A tela do cluster não foi encontrada.</string>
+    <string name="cluster_cannot_see">O CarDeck não consegue ver o que está no cluster. Pode haver outro app lá, então ele não pede nada ao carro. Se continuar, confira “Mover apps abertos” em Ajustes, Permissões.</string>
+    <string name="cluster_taken">%1$s assumiu o cluster. O CarDeck saiu e não volta sozinho. Voltar ao painel do carro tira o cluster também desse app.</string>
+    <string name="cluster_no_answer">O carro não respondeu ao pedido do cluster.</string>
+    <string name="cluster_not_open">Abra o app de mapa nesta tela primeiro.</string>
+    <string name="cluster_did_not_open">O mapa não abriu no cluster.</string>
+    <string name="cluster_closed">O mapa fechou no cluster.</string>
+    <string name="cluster_lost_display">A tela do cluster sumiu.</string>
+    <string name="cluster_refused">O Android recusou a janela no cluster.</string>
+    <string name="cluster_interrupted">O CarDeck foi interrompido várias vezes, então devolve o cluster ao carro.</string>
+    <string name="cluster_no_widgets">O Android recusou os widgets sobre o mapa.</string>
+    <string name="cluster_way_out">Não apareceu? O carro não avisa quando a visão dele muda, por exemplo pelo volante ou por outro app. Mostre de novo.</string>
+    <string name="cluster_show_again">Mostrar no cluster de novo: %1$s</string>
+    <string name="cluster_covered">%1$s continuou na frente no cluster e cobre o que você pediu. O CarDeck deixou o cluster como está. Voltar ao painel do carro tira o cluster também desse app.</string>
+    <string name="cluster_unchecked">O CarDeck não conseguiu ver se abriu, então devolveu o cluster ao carro.</string>
+</resources>

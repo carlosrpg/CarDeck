@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -58,33 +59,38 @@ fun Wallpaper(modifier: Modifier = Modifier, screen: IntSize? = null, at: IntOff
             DeckTheme.style.skin, DeckTheme.palette.base, screen ?: IntSize(constraints.maxWidth, constraints.maxHeight),
             LocalDensity.current.density,
         )
-        val picture by produceState(Picture.last, look) { value = Picture.of(look) }
-        Spacer(Modifier.fillMaxSize().drawBehind {
-            val last = picture?.takeIf { it.look.size == look.size } ?: return@drawBehind drawRect(look.colors.background)
+        val picture by produceState<Picture?>(null, look) { value = Picture.of(look) }
+        // The picture is of the whole screen, and a pane's window can be larger than the pane.
+        Spacer(Modifier.fillMaxSize().clipToBounds().drawBehind {
+            val last = picture?.takeIf { it.look.size == look.size } ?: Picture.last(look.size)
+                ?: return@drawBehind drawRect(look.colors.background)
             drawImage(last.image, Offset(-at.x.toFloat(), -at.y.toFloat()))
         })
     }
 
 private data class Look(val skin: Skin, val colors: DeckColors, val size: IntSize, val density: Float)
 
-/** The whole screen's wallpaper, drawn once and off the main thread. Every window shows its part of this one, about 11 MB. */
+/**
+ * The whole screen's wallpaper, drawn once and off the main thread. Every window shows its part of this one, about 11 MB. The last two
+ * sizes are kept: the screen held so and turned.
+ */
 private class Picture(val look: Look, val image: ImageBitmap) {
     companion object {
         private val one = Mutex()
 
-        /** The only one kept: another look takes its place. */
-        @Volatile var last: Picture? = null
-            private set
+        @Volatile private var kept = emptyList<Picture>()
+
+        fun last(size: IntSize) = kept.find { it.look.size == size }
 
         suspend fun of(look: Look): Picture = one.withLock {
-            last?.takeIf { it.look == look } ?: withContext(Dispatchers.Default) {
+            last(look.size)?.takeIf { it.look == look } ?: withContext(Dispatchers.Default) {
                 val image = ImageBitmap(look.size.width.coerceAtLeast(1), look.size.height.coerceAtLeast(1), hasAlpha = false)
                 CanvasDrawScope().draw(Density(look.density), LayoutDirection.Ltr, Canvas(image), look.size.toSize()) {
                     wallpaper(look.skin, look.colors)
                 }
                 // In the graphics memory: otherwise each window would send all of it there again.
                 Picture(look, image.asAndroidBitmap().copy(Bitmap.Config.HARDWARE, false)?.asImageBitmap() ?: image)
-            }.also { last = it }
+            }.also { new -> kept = (kept.filter { it.look.size != look.size } + new).takeLast(2) }
         }
     }
 }

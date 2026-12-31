@@ -1,6 +1,7 @@
 package com.carlosrpg.cardeck.cards
 
 import app.jconfig.carbus.carinfo.BatteryMode
+import app.jconfig.carbus.carinfo.ClimateSwitch
 import com.carlosrpg.cardeck.car.CarState
 import com.carlosrpg.cardeck.car.Item
 import com.carlosrpg.cardeck.theme.NONE
@@ -35,6 +36,10 @@ internal fun oneDecimal(value: Double?, locale: Locale) = value?.let { "%.1f".fo
  */
 internal fun canHold(state: CarState, raw: Map<Item, List<Int>>) = state.holdTarget != null && state.batteryMode == BatteryMode.FORCED &&
     raw[Item.BATTERY_MODE]?.firstOrNull()?.let(BatteryMode::fromStatus) == BatteryMode.FORCED
+
+/** Whether the climate is on by the car's own word: [state] also has what was asked and not answered yet. */
+internal fun climateReads(state: CarState, raw: Map<Item, List<Int>>): Boolean? =
+    if (state.climateOn == null) null else ClimateSwitch.POWER.isOn(raw[Item.CLIMATE]?.firstOrNull())
 
 /** The apps that the user chose and are installed, in that order; with none, the first installed. */
 internal fun <T> favouriteApps(all: List<T>, chosen: List<String>, packageName: (T) -> String): List<T> {

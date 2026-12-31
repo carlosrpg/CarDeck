@@ -9,6 +9,7 @@ import com.carlosrpg.cardeck.model.CellRect
 import com.carlosrpg.cardeck.model.DeckConfig
 import com.carlosrpg.cardeck.model.Grid
 import com.carlosrpg.cardeck.model.Layout
+import com.carlosrpg.cardeck.settings.SettingsTab
 import com.carlosrpg.cardeck.settings.WelcomeStep
 
 /** [FAVOURITES]: the page of the apps, where a tap puts one among the favourites or takes it out. */
@@ -25,14 +26,28 @@ sealed interface Sheet {
     /** The rail, while it is hidden. */
     data object Rail : Sheet
     data object Voice : Sheet
+
+    /** The offer of a new version that is ready to install. */
+    data class Update(val version: String) : Sheet
 }
 
-/** A question over the settings or the form of an app card, until it is answered. */
+/** A question over the settings, the form of an app card, the trips or the notifications, until it is answered. */
 sealed interface Ask {
-    data class Rename(val layout: Layout) : Ask
+    /** [name]: as typed so far. */
+    data class Rename(val layout: Layout, val name: String = layout.name.orEmpty()) : Ask {
+        val isChanged get() = name != layout.name.orEmpty()
+    }
+
     data class Delete(val layout: Layout) : Ask
     data class DeleteCard(val card: AppCardId) : Ask
     data object Restore : Ask
+
+    /** [id]: of the trip. */
+    data class DeleteTrip(val id: String) : Ask
+    data object ClearTrips : Ask
+
+    /** [keys]: those that were there when it was asked. One that comes meanwhile stays. */
+    data class ClearAlerts(val keys: Set<String>) : Ask
 }
 
 /** The app card [id] as it is being changed, or a new one (null), over the settings or the editor. [first]: as it was opened. */
@@ -74,7 +89,7 @@ data class DeckState(
     /** The layout that is being changed, over the [page] it was asked for on. */
     val editor: Editor? = null,
     val form: AppForm? = null,
-    /** What the user asked for while the [form], or else the [editor], has changes, until they say what becomes of them. */
+    /** What the user asked for while a new name of a layout ([renamed]), the [form], or else the [editor], has changes, until they decide. */
     val leaving: DeckEvent? = null,
     val ask: Ask? = null,
 ) {
@@ -102,18 +117,33 @@ data class DeckState(
     /** Whether the card [id] can show [app]: not when a card before it does. */
     fun canShow(id: AppCardId, app: String) = app in installed && layout.takeWhile { it.card != id }.none { it.app == app }
 
+    /** Where another app is chosen instead of [app]: among those of its [card], called [name], or, when it has no other, in its form. */
+    fun otherApp(app: String, card: AppCardId?, name: String): List<DeckEvent> = when {
+        card == null -> listOf(DeckEvent.Open(Page.APPS, null))
+        config.appCard(card)?.apps.orEmpty().any { it != app && canShow(card, it) } -> listOf(DeckEvent.ToggleSheet(Sheet.Switcher(card)))
+        else -> listOf(DeckEvent.Open(Page.SETTINGS, SettingsTab.LAYOUTS.name), DeckEvent.OpenForm(card.id, name))
+    }
+
     /** The question about video in motion is on the screen. */
     val warning
         get() = fullScreen != null ||
             moving && page == null && editor == null && video == null && config.videoWarning && windows.keys.any(config::isVideoApp)
 
+    /** Something lies over the cards. */
+    val covered get() = editor != null || page != null || sheet != null || warning
+
     /** Before [app] opens over the whole screen, where its picture cannot be covered: "only audio" does not answer that. */
     fun mustAsk(app: String) = moving && video != VideoAnswer.KEEP && config.videoWarning && config.isVideoApp(app)
 
-    /** Only the editor or the form is different from [drawn]: what shows them follows by itself, and no window has to be drawn again. */
+    private val renames get() = ask is Ask.Rename
+
+    /** A new name of a layout is typed and not saved. */
+    val renamed get() = (ask as? Ask.Rename)?.isChanged == true
+
+    /** Only what is being edited is different from [drawn]: what shows it follows by itself, and no window has to be drawn again. */
     fun differsInDraft(drawn: DeckState) = (editor == null) == (drawn.editor == null) &&
-        (editor != null || form != null && drawn.form != null) &&
-        copy(editor = drawn.editor, form = drawn.form, leaving = drawn.leaving) == drawn
+        (editor != null || form != null && drawn.form != null || renames && drawn.renames) &&
+        copy(editor = drawn.editor, form = drawn.form, leaving = drawn.leaving, ask = if (renames && drawn.renames) drawn.ask else ask) == drawn
 
     /** The picture of [app] is covered, and its sound goes on. */
     fun isQuiet(app: String) = moving && video == VideoAnswer.AUDIO && config.isVideoApp(app)
@@ -137,8 +167,14 @@ sealed interface DeckEvent {
     data class Open(val page: Page, val detail: String?) : Leaves
     data class ToggleSheet(val sheet: Sheet) : DeckEvent
 
+    /** By itself, so only over the bare cards of a car that stands. */
+    data class OfferUpdate(val version: String) : DeckEvent
+
     /** A tap outside the sheet, or its work is done. */
     data object CloseSheet : DeckEvent
+
+    /** Every pane was taken away, and will be made again: the voice sheet would then listen without a tap. */
+    data object PanesGone : DeckEvent
 
     /** Any app, over the whole centre. */
     data class OpenApp(val app: String) : Leaves
@@ -168,6 +204,9 @@ sealed interface DeckEvent {
 
     /** Opens the editor on the layout in place [slot], or on a [blank] one for it. [newName]: of the layout that this makes. */
     data class EditLayout(val slot: Int, val newName: String, val blank: Boolean = false) : DeckEvent
+
+    /** Opens the editor on the user's own layout [id], which keeps its place in the dock, or none. */
+    data class EditOwn(val id: String) : DeckEvent
     data class Edit(val change: (Editor) -> Editor) : DeckEvent
 
     /** Saves, or lets the changes go, and then does what waits in [DeckState.leaving]. */
@@ -180,7 +219,7 @@ sealed interface DeckEvent {
     data class OpenForm(val id: String?, val name: String) : DeckEvent
     data class Fill(val name: String, val apps: List<String>) : DeckEvent
 
-    /** Lets what was filled in go, and then does what waits in [DeckState.leaving]. */
+    /** Lets what was filled in, or the new name of a layout, go, and then does what waits in [DeckState.leaving]. */
     data object DropForm : DeckEvent
     data class DeleteAppCard(val card: AppCardId) : DeckEvent
 
@@ -197,6 +236,7 @@ data class Step(val state: DeckState, val back: Boolean = false)
 /** The whole behaviour of the shell. Pure. */
 fun DeckState.on(event: DeckEvent): Step {
     if (event is DeckEvent.Leaves) {
+        if (renamed) return Step(copy(leaving = event, sheet = null))
         if (form?.isChanged == true || editor?.isChanged == true) return Step(copy(leaving = event, sheet = null, ask = null))
         if (editor != null) return copy(editor = null, form = null, page = null, detail = null).on(event)
     }
@@ -211,7 +251,7 @@ fun DeckState.on(event: DeckEvent): Step {
             warning -> return on(DeckEvent.Video(VideoAnswer.AUDIO, silent = false))
             sheet != null -> copy(sheet = null)
             leaving != null -> copy(leaving = null)
-            ask != null -> copy(ask = null)
+            ask != null -> if (renamed) copy(leaving = event) else copy(ask = null)
             form != null -> if (form.isChanged) copy(leaving = event) else copy(form = null)
             editor?.adding == true -> copy(editor = editor.copy(adding = false))
             editor != null -> if (editor.isChanged) copy(leaving = event) else copy(editor = null)
@@ -231,7 +271,9 @@ fun DeckState.on(event: DeckEvent): Step {
         is DeckEvent.Toggle -> copy(page = event.page.takeIf { it != page }, detail = null, sheet = null, form = null, ask = null)
         is DeckEvent.Open -> copy(page = event.page, detail = event.detail, sheet = null, form = null, ask = null)
         is DeckEvent.ToggleSheet -> copy(sheet = event.sheet.takeIf { it != sheet })
+        is DeckEvent.OfferUpdate -> if (moving || covered) this else copy(sheet = Sheet.Update(event.version))
         DeckEvent.CloseSheet -> copy(sheet = null)
+        DeckEvent.PanesGone -> copy(sheet = sheet.takeUnless { it == Sheet.Voice })
         is DeckEvent.OpenApp -> layout.copy(centre = event.app, closed = closed - event.app)
         is DeckEvent.AskFullScreen -> copy(fullScreen = event.app)
         is DeckEvent.Choose -> if (!canShow(event.card, event.app)) this else {
@@ -242,7 +284,10 @@ fun DeckState.on(event: DeckEvent): Step {
         is DeckEvent.Closed -> copy(closed = closed + event.apps, centre = centre.takeIf { it !in event.apps })
         is DeckEvent.Reopen -> copy(closed = closed - event.app)
         // The answer is for one drive: the next time the car moves it asks again.
-        is DeckEvent.Moving -> copy(moving = event.on, video = video.takeIf { event.on }, fullScreen = fullScreen.takeIf { event.on })
+        is DeckEvent.Moving -> copy(
+            moving = event.on, video = video.takeIf { event.on }, fullScreen = fullScreen.takeIf { event.on },
+            sheet = sheet.takeUnless { event.on && it is Sheet.Update },
+        )
         is DeckEvent.Video -> copy(
             // For the whole screen "audio" means that the app does not open: nothing changes for the cards.
             video = if (fullScreen != null && event.answer == VideoAnswer.AUDIO) video else event.answer, fullScreen = null,
@@ -260,6 +305,9 @@ fun DeckState.on(event: DeckEvent): Step {
                 editor = Editor.of(config, slot, grid, event.newName, event.blank), form = null, leaving = null, sheet = null, ask = null,
             )
         }
+        is DeckEvent.EditOwn -> if (moving) this else {
+            Editor.ofOwn(config, event.id, grid)?.let { copy(editor = it, form = null, leaving = null, sheet = null, ask = null) } ?: this
+        }
         is DeckEvent.Edit -> copy(editor = editor?.let(event.change))
         DeckEvent.Stay -> copy(leaving = null)
         is DeckEvent.EndEdit -> {
@@ -270,7 +318,9 @@ fun DeckState.on(event: DeckEvent): Step {
             }
             // Back only closes the editor: the page it was opened on is under it.
             val next = leaving.takeIf { it != DeckEvent.Back }
-            val after = if (saved != null) layout.copy(config = saved.value) else copy(editor = null, form = null, leaving = null)
+            // One without a place in the dock may not be the layout on the screen: the list it was opened from shows it.
+            val after = if (saved != null && open.slot != null) layout.copy(config = saved.value)
+                else copy(config = saved?.value ?: config, editor = null, form = null, leaving = null)
             return if (next == null) Step(after) else after.copy(page = null, detail = null).on(next)
         }
         is DeckEvent.SaveAppCard -> {
@@ -283,14 +333,15 @@ fun DeckState.on(event: DeckEvent): Step {
         }
         is DeckEvent.OpenForm ->
             copy(form = AppForm(event.id, event.name, event.id?.let { config.appCard(AppCardId(it)) }?.apps.orEmpty()), leaving = null)
-        is DeckEvent.Fill -> copy(form = form?.copy(name = event.name, apps = event.apps))
+        // Typed while the question about leaving is there: the keyboard can still be up. That is going on.
+        is DeckEvent.Fill -> copy(form = form?.copy(name = event.name, apps = event.apps), leaving = null)
         DeckEvent.DropForm -> {
             val next = leaving.takeIf { it != DeckEvent.Back }
-            val after = copy(form = null, leaving = null)
+            val after = copy(form = null, ask = null, leaving = null)
             return if (next == null) Step(after) else after.on(next)
         }
         is DeckEvent.DeleteAppCard ->
             if (editor?.uses(event.card) == true) this else copy(config = config.deleteAppCard(event.card), form = null, ask = null)
-        is DeckEvent.Question -> copy(ask = event.ask)
+        is DeckEvent.Question -> copy(ask = event.ask, leaving = null)
     }.let(::Step)
 }

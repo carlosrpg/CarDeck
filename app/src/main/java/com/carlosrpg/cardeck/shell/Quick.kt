@@ -4,8 +4,11 @@ import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -24,6 +27,11 @@ import com.carlosrpg.cardeck.car.DriveMode
 import com.carlosrpg.cardeck.car.Verdict
 import com.carlosrpg.cardeck.car.label
 import com.carlosrpg.cardeck.car.shown
+import com.carlosrpg.cardeck.cards.Answering
+import com.carlosrpg.cardeck.cards.climateReads
+import com.carlosrpg.cardeck.cards.rememberAnswers
+import com.carlosrpg.cardeck.cluster.ClusterState
+import com.carlosrpg.cardeck.cluster.Problem
 import com.carlosrpg.cardeck.model.BuiltinAction
 import com.carlosrpg.cardeck.model.OpenApp
 import com.carlosrpg.cardeck.model.QuickAction
@@ -32,10 +40,13 @@ import com.carlosrpg.cardeck.theme.DeckIcon
 import com.carlosrpg.cardeck.theme.SheetFrame
 import com.carlosrpg.cardeck.theme.Space
 
-/** A button of the user's part of the rail as it is now. [stays]: it changes something in place, so a rail opened for a moment stays. */
+/**
+ * A button of the user's part of the rail as it is now. [stays]: it changes something in place, so a rail opened for a moment stays.
+ * [news]: what the dot on it says; null: no dot.
+ */
 class QuickButton(
     val icon: DeckIcon, val text: String, val on: Boolean = false, val picture: ImageBitmap? = null, val stays: Boolean = false,
-    val unread: Int = 0, val onClick: () -> Unit,
+    val unread: Int = 0, val news: String? = null, val onClick: () -> Unit,
 )
 
 /** What the button of this action shows of the car. */
@@ -65,6 +76,8 @@ val BuiltinAction.label
         BuiltinAction.VOICE -> R.string.quick_voice
         BuiltinAction.NOTIFICATIONS -> R.string.card_notifications
         BuiltinAction.TRIPS -> R.string.trips_title
+        BuiltinAction.HOME -> R.string.rail_home
+        BuiltinAction.BACK -> R.string.rail_back
     }
 
 val BuiltinAction.icon
@@ -83,6 +96,8 @@ val BuiltinAction.icon
         BuiltinAction.VOICE -> DeckIcon.VOICE
         BuiltinAction.NOTIFICATIONS -> DeckIcon.NOTIFICATIONS
         BuiltinAction.TRIPS -> DeckIcon.TRIP
+        BuiltinAction.HOME -> DeckIcon.HOME
+        BuiltinAction.BACK -> DeckIcon.BACK
     }
 
 /** [car] has the [group] of this action. */
@@ -101,8 +116,8 @@ fun QuickAction.button(service: DeckService, state: DeckState, car: CarState): Q
     ) { send(DeckEvent.ToggleSheet(Sheet.Choice(this))) }
 
     @Composable
-    fun BuiltinAction.page(page: Page, unread: Int = 0) =
-        QuickButton(icon, stringResource(label), state.page == page, unread = unread) { send(DeckEvent.Toggle(page)) }
+    fun BuiltinAction.page(page: Page, unread: Int = 0, news: String? = null) =
+        QuickButton(icon, stringResource(label), state.page == page, unread = unread, news = news) { send(DeckEvent.Toggle(page)) }
 
     return when (this) {
         BuiltinAction.FILES -> {
@@ -133,8 +148,16 @@ fun QuickAction.button(service: DeckService, state: DeckState, car: CarState): Q
                 service.openApp(packageName)
             }
         }
-        BuiltinAction.CLUSTER -> BuiltinAction.CLUSTER.page(Page.CLUSTER)
+        BuiltinAction.CLUSTER -> {
+            val lost = service.clusterLost.collectAsStateWithLifecycle().value
+            BuiltinAction.CLUSTER.page(Page.CLUSTER, news = if (lost) stringResource(R.string.cluster_lost_some) else null)
+        }
         BuiltinAction.TRIPS -> BuiltinAction.TRIPS.page(Page.TRIPS)
+        BuiltinAction.HOME -> {
+            val home = state.page == null && state.centre == null && state.zoom == null
+            QuickButton(DeckIcon.HOME, stringResource(R.string.rail_home), home) { send(DeckEvent.Home) }
+        }
+        BuiltinAction.BACK -> QuickButton(DeckIcon.BACK, stringResource(R.string.rail_back)) { service.goBack() }
         BuiltinAction.MESSAGES -> {
             BuiltinAction.MESSAGES.page(Page.MESSAGES, service.deck.messages.state.collectAsStateWithLifecycle().value.unread)
         }
@@ -147,19 +170,34 @@ fun QuickAction.button(service: DeckService, state: DeckState, car: CarState): Q
     }
 }
 
+/** The deck gave way on the cluster to another app. It only says so: the way back is on the cluster's page. */
+internal val ClusterState.isLost get() = problem == Problem.TAKEN || problem == Problem.COVERED
+
 /** Not yet seen on the car. */
 private fun connectPhone(which: String) = Intent("com.desaysv.setting.ACTION_LINK_DEVICE_SETTING_$which")
     .setClassName("com.desaysv.setting", "com.desaysv.setting.ui.activity.SettingActivity")
 
 /**
  * The values of a mode side by side, not a button that cycles: the car answers a change of the drive mode with a full-screen picker of
- * its own, which would be over the button at the second tap.
+ * its own, which would be over the button at the second tap. It closes when the car takes the order; why it does not is said in it.
+ *
+ * [BuiltinAction.AC] is the whole climate system, from the dock's temperature: it stays open, for the title to say what the car answers.
  */
 @Composable
 internal fun Choice(service: DeckService, action: BuiltinAction, modifier: Modifier) {
     val repo = service.deck.car
-    val car = repo.shown(CarGroup.MODES)
+    val climate = action == BuiltinAction.AC
+    val car = repo.shown(if (climate) CarGroup.CLIMATE else CarGroup.MODES)
+    val raw by repo.raw.collectAsStateWithLifecycle()
+    val answers = rememberAnswers()
     val (title, options) = when (action) {
+        BuiltinAction.AC -> when (climateReads(car, raw)) {
+            true -> R.string.climate_is_on
+            false -> R.string.climate_is_off
+            null -> R.string.climate_unknown
+        } to listOf(true, false).map {
+            Option(if (it) R.string.climate_turn_on else R.string.climate_turn_off, false) { repo.setClimate(ClimateSwitch.POWER, it) }
+        }
         BuiltinAction.DRIVE_MODE -> R.string.car_drive_mode to
             DriveMode.entries.map { Option(it.label, it == car.driveMode) { repo.setDriveMode(it) } }
         BuiltinAction.BATTERY_MODE -> R.string.car_battery_mode to
@@ -168,11 +206,15 @@ internal fun Choice(service: DeckService, action: BuiltinAction, modifier: Modif
     }
     val close = { service.controller.send(DeckEvent.CloseSheet); Unit }
     SheetFrame(stringResource(title), modifier.pointerInput(Unit) { detectTapGestures { } }, close) {
-        Row(horizontalArrangement = spacedBy(Space.gap)) {
-            options.forEach { option ->
-                BigButton(stringResource(option.label), Modifier.weight(1f).heightIn(min = 96.dp), main = option.on, size = 22) {
-                    service.tell(option.set)
-                    close()
+        Answering(answers, R.string.car_climate, modifier = Modifier.fillMaxWidth().height(96.dp)) { place ->
+            Row(place, spacedBy(Space.gap)) {
+                options.forEach { option ->
+                    BigButton(stringResource(option.label), Modifier.weight(1f).fillMaxHeight(), main = option.on, size = 22) {
+                        // One place for the answer, whatever the sheet is of.
+                        answers.tell(R.string.car_climate) {
+                            option.set().also { if (it is Verdict.Allowed && !climate) close() }
+                        }
+                    }
                 }
             }
         }

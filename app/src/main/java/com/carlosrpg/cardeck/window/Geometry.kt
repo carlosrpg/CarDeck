@@ -18,6 +18,68 @@ fun PxRect.near(o: PxRect) = holds(o) && o.holds(this)
 
 private const val SLACK = 4
 
+private fun PxRect.beside(o: PxRect) = top < o.bottom && o.top < bottom
+private fun PxRect.inLine(o: PxRect) = left < o.right && o.left < right
+
+/** What both have; without a size when they do not touch. */
+fun PxRect.cut(o: PxRect) = PxRect(maxOf(left, o.left), maxOf(top, o.top), minOf(right, o.right), minOf(bottom, o.bottom))
+
+/**
+ * Whether one of the windows [under] lies above one of [over], which is about to move to the bounds given there. [order]: all there are,
+ * the lowest first, those of [under] in their new places already.
+ */
+fun hides(order: List<Pair<String, PxRect>>, under: Set<String>, over: Map<String, PxRect>) = order.withIndex().any { (i, one) ->
+    val at = over[one.first] ?: return@any false
+    order.drop(i + 1).any { (id, bounds) -> id in under && bounds.overlaps(at) }
+}
+
+/** One window for neighbouring [cards], each at its own pixels of the screen, and for the gaps between and around them. */
+data class Area(val bounds: PxRect, val cards: Map<String, PxRect>)
+
+/** The centre without its apps: [gaps] is what no area reaches. No two overlap, but where an app lies over a card. */
+data class Tiles(val areas: List<Area>, val gaps: List<PxRect>)
+
+/** Few windows for all [cards] in this rectangle, none over [blocked]: the apps, their headers and the panes in their place. */
+fun PxRect.tiles(cards: Map<String, PxRect>, blocked: Collection<PxRect>): Tiles {
+    val order = compareBy<Area>({ it.bounds.top }, { it.bounds.left })
+    var areas = cards.map { (id, at) -> Area(at, mapOf(id to at)) }.sortedWith(order)
+    while (true) areas = joined(areas, blocked)?.sortedWith(order) ?: break
+    val grown = areas.toMutableList()
+    grown.forEachIndexed { i, area ->
+        var r = area.bounds
+        // An app that is not in its cell lies over this card: no more of it may be covered than the card does.
+        if (blocked.any(r::overlaps)) return@forEachIndexed
+        val others = blocked + grown.filter { it !== area }.map { it.bounds }
+        r = r.copy(
+            left = others.filter { it.beside(r) && it.right <= r.left }.maxOfOrNull { it.right }?.coerceAtLeast(left) ?: left,
+            right = others.filter { it.beside(r) && it.left >= r.right }.minOfOrNull { it.left }?.coerceAtMost(right) ?: right,
+        )
+        r = r.copy(
+            top = others.filter { it.inLine(r) && it.bottom <= r.top }.maxOfOrNull { it.bottom }?.coerceAtLeast(top) ?: top,
+            bottom = others.filter { it.inLine(r) && it.top >= r.bottom }.minOfOrNull { it.top }?.coerceAtMost(bottom) ?: bottom,
+        )
+        grown[i] = area.copy(bounds = r)
+    }
+    return Tiles(grown, without(blocked + grown.map { it.bounds }))
+}
+
+/** The first two that can be one window, with all that the rectangle around both touches; null: none can. */
+private fun joined(all: List<Area>, blocked: Collection<PxRect>): List<Area>? {
+    for ((i, a) in all.withIndex()) for (b in all.drop(i + 1)) {
+        var parts = listOf(a, b)
+        var box: PxRect
+        while (true) {
+            val each = parts.map { it.bounds }
+            box = PxRect(each.minOf { it.left }, each.minOf { it.top }, each.maxOf { it.right }, each.maxOf { it.bottom })
+            val touched = all.filter { it.bounds.overlaps(box) }
+            if (touched.size == parts.size) break
+            parts = touched
+        }
+        if (blocked.none(box::overlaps)) return all - parts.toSet() + Area(box, parts.flatMap { it.cards.toList() }.toMap())
+    }
+    return null
+}
+
 /**
  * Where everything goes, from the prototype's 900-unit wide drawing ([unit] is one of its pixels). [cover]: the strip and the dock lie
  * over the car's bars, and are at least as tall; otherwise all is inside the bars. Bars on the sides are never covered.
@@ -62,7 +124,8 @@ class DeckFrame(
 
     fun cell(rect: CellRect) = grid.toPx(rect, centre, gap)
 
-    val headerHeight = maxOf(u(48), caption)
+    /** Enough for a finger: with an app over the whole centre the way back is in it. */
+    val headerHeight = maxOf(u(56), caption)
 
     /** Where the window of the app in this cell goes. */
     fun window(rect: CellRect) = cell(rect).let { it.copy(top = it.top + headerHeight - caption) }
@@ -70,8 +133,8 @@ class DeckFrame(
     /** Our header of an app's [window]. */
     fun header(window: PxRect) = (window.top + caption).let { window.copy(top = it - headerHeight, bottom = it) }
 
-    /** What no pane, their headers included, and no app covers, except [eye]: the gaps, for panes of their own with the wallpaper. */
-    fun fillers(apps: Collection<PxRect>, panes: Collection<PxRect>): List<PxRect> = usable.without(apps + panes + eye)
+    /** What is left beside the centre and the bars, except [eye], for panes of their own with the wallpaper. [apps]: with their headers. */
+    fun edges(apps: Collection<PxRect>): List<PxRect> = usable.without(listOf(strip, rail, dock, centre, eye) + apps)
 
     /**
      * Whether a pane over an app's window may stay while a sheet is open. No window is moved then, but the frame may have changed: what is

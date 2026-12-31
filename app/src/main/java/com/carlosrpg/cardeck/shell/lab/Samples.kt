@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,7 +45,6 @@ import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.apps.InstalledApp
 import com.carlosrpg.cardeck.car.CarRepository
 import com.carlosrpg.cardeck.car.MockCar
-import com.carlosrpg.cardeck.car.Verdict
 import com.carlosrpg.cardeck.cards.CardActions
 import com.carlosrpg.cardeck.cards.CardContent
 import com.carlosrpg.cardeck.cards.SkyArt
@@ -94,7 +94,6 @@ internal class Feeds(
 internal class SampleActions(
     override val car: CarRepository, override val apps: StateFlow<List<InstalledApp>>, private val feeds: Feeds, scope: CoroutineScope,
     private val side: () -> DriverSide = { DriverSide.LEFT }, private val go: (Page, String?) -> Unit = { _, _ -> },
-    private val said: (suspend () -> Verdict) -> Unit = {},
 ) : CardActions {
     override val alerts get() = feeds.alerts
     override val trips get() = feeds.trips
@@ -106,6 +105,7 @@ internal class SampleActions(
         messagesInMotion = on
     }
 
+    override fun goBack() = Unit
     override fun showAlerts() = go(Page.NOTIFICATIONS, null)
     override fun showMessages(id: String?) = go(Page.MESSAGES, id)
     override fun showTrips(id: String?) = go(Page.TRIPS, id)
@@ -113,7 +113,6 @@ internal class SampleActions(
     override val driver get() = side()
     override fun chooseFavourites() = Unit
     override fun openApp(packageName: String) = Unit
-    override fun tell(control: suspend () -> Verdict) = said(control)
     override val media get() = feeds.media
     override fun command(command: MediaCommand) {
         val now = SystemClock.elapsedRealtime()
@@ -162,7 +161,7 @@ private val sampleRoute = Route(
 /** What each card says when things are not as they should be, or do not fit. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun CardStates() {
+internal fun CardStates(start: Start) {
     val scope = rememberCoroutineScope()
     val car = remember { CarRepository(MockCar(), scope, { Gear.P }) }
     val installed = LocalContext.current.deck.apps.installed
@@ -197,7 +196,10 @@ internal fun CardStates() {
         Feeds(trips = Trips(sampleTrips().copy(current = null))), Feeds(trips = Trips(TripsState(ready = true))), Feeds(trips = Trips()),
     )
     val weather = WeatherProblem.entries.map { Feeds(weather = WeatherState(problem = it)) } + Feeds(weather = WeatherState())
-    LazyColumn(contentPadding = PaddingValues(bottom = 14.dp), verticalArrangement = spacedBy(Space.gap)) {
+    LazyColumn(
+        state = rememberLazyListState(start.item), contentPadding = PaddingValues(bottom = 14.dp),
+        verticalArrangement = spacedBy(Space.gap),
+    ) {
         item {
             DeckCard {
                 FlowRow(horizontalArrangement = spacedBy(14.dp), verticalArrangement = spacedBy(Space.gap)) {

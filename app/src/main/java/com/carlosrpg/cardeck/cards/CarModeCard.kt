@@ -63,6 +63,7 @@ internal fun CarModeCard(actions: CardActions) =
     DeckCard(Modifier.fillMaxSize(), BuiltinCard.CAR_MODE, stringResource(R.string.card_car_mode)) {
         val repo = actions.car
         val car = repo.shown(CarGroup.MODES)
+        val answers = rememberAnswers()
         val drive = Mode(
             DeckIcon.DRIVE_MODE, R.string.car_drive_mode, DriveMode.entries.map { it.label }, car.driveMode?.ordinal,
             works = car.driveModeCode != null,
@@ -92,7 +93,10 @@ internal fun CarModeCard(actions: CardActions) =
                     Row(Modifier.weight(1f, fill = false).heightIn(max = 104.dp), spacedBy(18.dp)) {
                         row.forEach { mode ->
                             val place = Modifier.weight(1f).fillMaxHeight()
-                            if (mode == null) Hold(actions, car, naming, place) else ModeLine(mode, actions, naming, alike, short, place)
+                            Answering(answers, mode?.name ?: R.string.car_hold_target, modifier = place) {
+                                if (mode == null) Hold(actions, car, answers, naming, it)
+                                else ModeLine(mode, answers, naming, alike, short, it)
+                            }
                         }
                     }
                 }
@@ -104,7 +108,7 @@ internal fun CarModeCard(actions: CardActions) =
 private fun Int.text(short: Boolean) = stringResource(if (this == R.string.battery_smart && short) R.string.battery_smart_short else this)
 
 @Composable
-private fun ModeLine(mode: Mode, actions: CardActions, naming: Naming, alike: List<String>, short: Boolean, modifier: Modifier) {
+private fun ModeLine(mode: Mode, answers: Answers, naming: Naming, alike: List<String>, short: Boolean, modifier: Modifier) {
     val name = stringResource(mode.name)
     Named(name, null, mode.icon, naming, modifier.semantics { contentDescription = name }) { place ->
         val texts = mode.values.map { it.text(short) }
@@ -114,18 +118,18 @@ private fun ModeLine(mode: Mode, actions: CardActions, naming: Naming, alike: Li
                     RailButton(
                         mode.icons[i], text, Modifier.weight(1f).fillMaxHeight(), i == mode.now, enabled = mode.works,
                         onCard = true, alike = alike, size = TextSize.LABEL,
-                    ) { actions.tell { mode.set(i) } }
+                    ) { answers.tell(mode.name) { mode.set(i) } }
                 }
             }
         } else {
-            Segments(texts, mode.now ?: -1, place, mode.works, alike) { actions.tell { mode.set(it) } }
+            Segments(texts, mode.now ?: -1, place, mode.works, alike) { answers.tell(mode.name) { mode.set(it) } }
         }
     }
 }
 
 /** Only in Forced does the car take a target. */
 @Composable
-private fun Hold(actions: CardActions, car: CarState, naming: Naming, modifier: Modifier) {
+private fun Hold(actions: CardActions, car: CarState, answers: Answers, naming: Naming, modifier: Modifier) {
     val raw by actions.car.raw.collectAsStateWithLifecycle()
     val works = canHold(car, raw)
     var held by remember { mutableStateOf<Float?>(null) }
@@ -135,7 +139,7 @@ private fun Hold(actions: CardActions, car: CarState, naming: Naming, modifier: 
     Named(name, number.takeIf { naming == Naming.NAME }, DeckIcon.BATTERY_FORCED, naming, modifier) { place ->
         Row(place, spacedBy(10.dp), Alignment.CenterVertically) {
             DeckSlider(shareOf(car.holdTarget, HOLD_RANGE), name, Modifier.weight(1f), works, onMove = { held = it }) {
-                actions.tell { actions.car.setHoldTarget(valueAt(it, HOLD_RANGE)) }
+                answers.tell(R.string.car_hold_target) { actions.car.setHoldTarget(valueAt(it, HOLD_RANGE)) }
             }
             if (naming != Naming.NAME) Box(Modifier.width(52.dp).alpha(if (works || percent == null) 1f else .5f), Alignment.CenterEnd) {
                 Numeral(number, 24)

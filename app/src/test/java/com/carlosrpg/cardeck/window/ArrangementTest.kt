@@ -182,4 +182,22 @@ class ArrangementTest {
         assertThat(Moved(bottom, null).verdict(top)).isEqualTo("REFUSED")
         assertThat(Moved(null, null).verdict(top)).isEqualTo("REFUSED")
     }
+
+    @Test
+    fun `an app that was given up and comes to its place after all is one of the deck's`() {
+        val reports = listOf(
+            AppReport("map", top, Outcome.PLACED, top, emptyList()),
+            AppReport("video/.Main", bottom, Outcome.TIMED_OUT, null, emptyList()),
+        )
+        val map = AppWindow("map", top)
+        assertThat(reports.withLate(listOf(map), emptySet())).isNull()
+        assertThat(reports.withLate(listOf(map, AppWindow("video", usable)), emptySet())).isNull()
+        assertThat(reports.withLate(listOf(map, AppWindow("other", bottom)), setOf("other"))).isNull()
+        val come = reports.withLate(listOf(map, AppWindow("video", bottom)), emptySet())!!
+        assertThat(come[1].outcome).isEqualTo(Outcome.PLACED)
+        assertThat(come.waited()).isEmpty()
+        // Not before it is known whose window it is.
+        assertThat(reports.withLate(listOf(map, AppWindow(null, bottom)), emptySet())).isNull()
+        assertThat(come.withLate(listOf(map, AppWindow("video", bottom)), emptySet())).isNull()
+    }
 }

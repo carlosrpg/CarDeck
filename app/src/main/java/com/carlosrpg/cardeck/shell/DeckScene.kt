@@ -28,10 +28,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.carlosrpg.cardeck.R
-import com.carlosrpg.cardeck.car.Verdict
 import com.carlosrpg.cardeck.cards.CardActions
 import com.carlosrpg.cardeck.cards.CardContent
 import com.carlosrpg.cardeck.cluster.ClusterPage
@@ -54,6 +56,7 @@ import com.carlosrpg.cardeck.theme.CheckRow
 import com.carlosrpg.cardeck.theme.DeckTheme
 import com.carlosrpg.cardeck.theme.DialogFrame
 import com.carlosrpg.cardeck.trip.TripsPage
+import com.carlosrpg.cardeck.update.UpdateSheet
 import com.carlosrpg.cardeck.voice.VoiceSheet
 import com.carlosrpg.cardeck.window.DeckFrame
 import com.carlosrpg.cardeck.window.PROJECTIONS
@@ -66,7 +69,8 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
         state.grid,
         apps = state.windows,
         panes = state.spots.filter { it.app == null || it.app in state.closed }.associate { key(it) to it.cell },
-        focus = Scene.SHEET.takeIf { state.editor != null || state.page in WITH_TEXT },
+        // With the focus Android's own Back closes it; without it the app below would get that, unseen.
+        focus = Scene.SHEET.takeIf { state.covered },
         strip = { Strip(service, state) },
         // Under a page the windows stay where they were when a setting moves the rail: they must not show behind it.
         rail = { OnWallpaper { Rail(service, state) } },
@@ -75,7 +79,10 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
         missing = { Missing(service, state, it) },
         over = { app, bounds, report -> overApp(service, state, app, bounds, report, holdToEdit) },
         gone = { Gone(service, it) { service.retry() } },
-        sheet = if (state.editor != null || state.page != null || state.sheet != null || state.warning) { { Centre() } } else null,
+        opening = { OpeningCard(it, Modifier.fillMaxSize()) },
+        menu = (state.sheet as? Sheet.Switcher)?.let { menu -> state.spots.find { it.card == menu.card }?.app },
+        asks = state.warning,
+        sheet = if (state.covered) { { Centre() } } else null,
         again = { DeckScene(service, state).scene() },
     )
 
@@ -88,7 +95,6 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
     }
 
     override fun openApp(packageName: String) = service.openApp(packageName)
-    override fun tell(control: suspend () -> Verdict) = service.tell(control)
 
     override val media get() = service.deck.media.state
     override fun command(command: MediaCommand) = service.deck.media.send(command)
@@ -107,6 +113,10 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
     override val messagesInMotion get() = config.messagesInMotion
     override fun allowMessagesInMotion(on: Boolean) {
         service.controller.send(DeckEvent.Configure { it.copy(messagesInMotion = on) })
+    }
+
+    override fun goBack() {
+        service.controller.send(DeckEvent.Back)
     }
 
     override fun showAlerts() = show(Page.NOTIFICATIONS)
@@ -202,10 +212,12 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
                 leave = service::leave,
             )
             Page.WELCOME -> WelcomePage(state, send)
-            Page.NOTIFICATIONS -> AlertsPage(this@DeckScene)
+            Page.NOTIFICATIONS -> AlertsPage(this@DeckScene, state.ask, send)
             Page.MESSAGES -> MessagesPage(this@DeckScene, state.detail)
-            Page.TRIPS -> TripsPage(this@DeckScene, state.detail)
-            Page.CLUSTER -> ClusterPage(config, this@DeckScene) { change -> service.controller.send(DeckEvent.Configure(change)) }
+            Page.TRIPS -> TripsPage(this@DeckScene, state.detail, state.ask, send)
+            Page.CLUSTER -> ClusterPage(
+                config, this@DeckScene, service.deck.cluster.state.collectAsStateWithLifecycle().value, service.deck.cluster::show,
+            ) { change -> service.controller.send(DeckEvent.Configure(change)) }
             null -> Unit
         }
     }
@@ -213,7 +225,15 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
     @Composable
     private fun BoxScope.SheetOver(sheet: Sheet) {
         val shade = if (sheet is Sheet.Switcher) Color.Transparent else Color(0x88000000)
+        val close = stringResource(R.string.close)
         val outside = Modifier.pointerInput(Unit) { detectTapGestures { service.controller.send(DeckEvent.CloseSheet) } }
+            .semantics {
+                contentDescription = close
+                onClick {
+                    service.controller.send(DeckEvent.CloseSheet)
+                    true
+                }
+            }
         Box(Modifier.fillMaxSize().background(shade).then(outside))
         when (sheet) {
             is Sheet.Switcher -> Switcher(service, state, sheet.card)
@@ -227,7 +247,7 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
                 VoiceSheet(
                     voice.state.collectAsStateWithLifecycle().value,
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().pointerInput(Unit) { detectTapGestures { } },
-                    voice::listen, voice::stop,
+                    voice::listen, voice::stop, ::showPermissions,
                 ) { service.controller.send(DeckEvent.CloseSheet) }
             }
             Sheet.Rail -> Box(
@@ -235,6 +255,14 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
                     .width(DeckFrame.RAIL.dp).fillMaxHeight().background(DeckTheme.colors.background, DeckTheme.style.button)
                     .padding(vertical = 8.dp),
             ) { Rail(service, state) }
+            is Sheet.Update -> UpdateSheet(
+                sheet.version, Modifier.align(Alignment.BottomCenter).fillMaxWidth().pointerInput(Unit) { detectTapGestures { } },
+                onLater = { service.controller.send(DeckEvent.CloseSheet) },
+            ) {
+                service.controller.send(DeckEvent.CloseSheet)
+                service.say(service.getString(R.string.update_preparing, sheet.version))
+                service.deck.updater.install { service.say(service.getString(it.text), keep = true) }
+            }
         }
     }
 
@@ -259,8 +287,6 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
     }
 }
 
-/** The pages with something to type in. */
-private val WITH_TEXT = setOf(Page.APPS, Page.FAVOURITES, Page.SETTINGS)
 private const val RISE_MS = 160
 
 /** Longer than Android's own, because the cards are full of buttons that a driver may press slowly. */

@@ -16,6 +16,8 @@ class PermissionsTest {
             "adb shell pm grant --user 10 com.carlosrpg.cardeck android.permission.ACCESS_COARSE_LOCATION",
             "adb shell pm grant --user 10 com.carlosrpg.cardeck android.permission.ACCESS_FINE_LOCATION",
             "adb shell pm grant --user 10 com.carlosrpg.cardeck android.permission.ACCESS_BACKGROUND_LOCATION",
+            "adb shell pm grant --user 10 com.carlosrpg.cardeck android.permission.RECORD_AUDIO",
+            "adb shell appops set --user 10 com.carlosrpg.cardeck REQUEST_INSTALL_PACKAGES allow",
         ).inOrder()
         assertThat(com.carlosrpg.cardeck.notifications.DeckNotificationListener::class.java.name)
             .isEqualTo("com.carlosrpg.cardeck" + ".notifications.DeckNotificationListener")

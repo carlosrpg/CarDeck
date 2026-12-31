@@ -26,9 +26,11 @@ internal fun sampleAlerts(): AlertsState {
         all = listOf(
             Alert(
                 "1", "com.example.chat", "Conversas", "Ana Lima", "Você já saiu? O portão da garagem está aberto.", now - 2 * MINUTE,
-                message = true, actions = listOf(AlertAction(0, "Responder"), AlertAction(1, "Marcar como lida")),
+                message = true, actions = listOf(AlertAction(1, "Marcar como lida")), chat = "ana",
             ),
-            Alert("2", "com.example.chat", "Conversas", "Família", "Bruno: trouxe o bolo?", now - 9 * MINUTE, message = true),
+            Alert(
+                "2", "com.example.chat", "Conversas", "Família", "Bruno: trouxe o bolo?", now - 9 * MINUTE, message = true, chat = "familia",
+            ),
             Alert(
                 "3", "com.example.agenda", "Agenda", "Dentista às 16:30", "Rua das Palmeiras, 120. Saia até 15:55 para chegar na hora.",
                 now - 25 * MINUTE, actions = listOf(AlertAction(0, "Adiar")),

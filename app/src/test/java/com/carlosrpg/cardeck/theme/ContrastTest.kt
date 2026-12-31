@@ -54,7 +54,6 @@ class ContrastTest {
         }
         for (window in listOf(WindowDark, WindowLight)) {
             check("window", window.text, window.back)
-            check("window chosen", window.onRoute, window.route)
         }
         assertWithMessage(poor.joinToString("\n")).that(poor).isEmpty()
     }

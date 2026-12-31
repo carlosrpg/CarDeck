@@ -7,16 +7,22 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -29,29 +35,60 @@ import com.carlosrpg.cardeck.theme.DeckTheme
 import com.carlosrpg.cardeck.theme.FittedWords
 import com.carlosrpg.cardeck.theme.Numeral
 import com.carlosrpg.cardeck.theme.Space
-import com.carlosrpg.cardeck.theme.TextSize
+import com.carlosrpg.cardeck.theme.press
 import com.carlosrpg.cardeck.weather.Day
 import com.carlosrpg.cardeck.weather.Forecast
 import com.carlosrpg.cardeck.weather.WeatherProblem
+import com.carlosrpg.cardeck.weather.WeatherState
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.Locale
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
-/** The sky now, and as many of the days ahead as there is room for. */
+/** The sky now, and as many of the days ahead as there is room for. While the forecast is old, a tap asks for a new one. */
 @Composable
 internal fun WeatherCard(actions: CardActions) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val state by actions.weather.collectAsStateWithLifecycle()
     val forecast = state.forecast
     val narrow = maxWidth < 200.dp
-    DeckCard(
-        Modifier.fillMaxSize(), BuiltinCard.WEATHER, forecast?.let { it.place ?: stringResource(R.string.card_weather) }.takeIf { !narrow },
-        // An old one says so.
-        forecast?.takeIf { System.currentTimeMillis() - it.at > OLD_MS }?.let {
-            val at = LocalDateTime.ofInstant(Instant.ofEpochMilli(it.at), ZoneId.systemDefault())
-            timeText(at, DateFormat.is24HourFormat(LocalContext.current), Locale.getDefault())
+    // It gets old while nothing else changes: look again each minute.
+    now()
+    val old = forecast?.takeIf { it.isOld(System.currentTimeMillis()) }
+    val again = stringResource(R.string.try_again)
+    val scope = rememberCoroutineScope()
+    // How the refresh goes, in place of the time.
+    var note by remember { mutableStateOf<Int?>(null) }
+    fun refresh() {
+        if (note == R.string.weather_refreshing) return
+        scope.launch {
+            note = R.string.weather_refreshing
+            if (!refreshed(actions.weather, ANSWER_MS, actions::retryWeather)) {
+                note = R.string.weather_not_refreshed
+                delay(NOTE_MS)
+            }
+            note = null
+        }
+    }
+    val card = Modifier.fillMaxSize().then(
+        if (old == null) Modifier else {
+            Modifier.semantics { onClick(again, null) }.press(DeckTheme.style.card, Color.Transparent, onClick = ::refresh)
         },
+    )
+    // An old one says so.
+    val age = old?.let {
+        val at = LocalDateTime.ofInstant(Instant.ofEpochMilli(it.at), ZoneId.systemDefault())
+        val time = timeText(at, DateFormat.is24HourFormat(LocalContext.current), Locale.getDefault())
+        note?.let { text -> stringResource(text) } ?: stringResource(R.string.weather_old, time)
+    }
+    DeckCard(
+        card, BuiltinCard.WEATHER, forecast?.let { it.place ?: stringResource(R.string.card_weather) }.takeIf { !narrow },
+        age,
         PaddingValues(if (narrow) 12.dp else Space.card),
     ) {
         if (forecast == null) return@DeckCard NoWeather(actions, state.problem)
@@ -69,7 +106,10 @@ internal fun WeatherCard(actions: CardActions) = BoxWithConstraints(Modifier.fil
                     Numeral("${forecast.tempC}°", 50)
                     val line = Modifier.fillMaxWidth()
                     FittedWords(stringResource(forecast.sky.label), line, bold = true, align = TextAlign.Center)
-                    forecast.today()?.let { FittedWords(range(it), line, 16, color = DeckTheme.colors.muted, align = TextAlign.Center) }
+                    // It has no header for the age.
+                    (age ?: forecast.today()?.let(::range))?.let {
+                        FittedWords(it, line, 16, color = DeckTheme.colors.muted, align = TextAlign.Center)
+                    }
                 }
                 // The sky's name needs the whole width.
                 wide < 300.dp -> Column(Modifier.fillMaxSize(), spacedBy(6.dp)) {
@@ -98,6 +138,20 @@ internal fun WeatherCard(actions: CardActions) = BoxWithConstraints(Modifier.fil
 }
 
 private const val OLD_MS = 45 * 60_000L
+
+internal fun Forecast.isOld(now: Long) = now - at > OLD_MS
+
+/** A position, a connection and an answer can take this long together. */
+private const val ANSWER_MS = 60_000L
+private const val NOTE_MS = 5_000L
+
+/** Whether [ask] brought another forecast. */
+internal suspend fun refreshed(weather: StateFlow<WeatherState>, waitMs: Long, ask: () -> Unit): Boolean {
+    val before = weather.value
+    ask()
+    withTimeoutOrNull(waitMs) { weather.first { it.triedAt != before.triedAt } }
+    return weather.value.forecast?.at != before.forecast?.at
+}
 
 /** The first day may be missing from a forecast of yesterday evening. */
 internal fun Forecast.today() = days.firstOrNull { it.date == LocalDate.now() }
@@ -133,7 +187,7 @@ private fun Days(forecast: Forecast, count: Int, high: Dp, modifier: Modifier) =
 
 @Composable
 private fun NoWeather(actions: CardActions, problem: WeatherProblem?) {
-    val again = Way(DeckIcon.REGEN, stringResource(R.string.try_again), actions::retryWeather)
+    val again = Way(DeckIcon.RECIRCULATION, stringResource(R.string.try_again), actions::retryWeather)
     val (text, way) = when (problem) {
         null -> R.string.weather_loading to null
         WeatherProblem.NO_PERMISSION ->

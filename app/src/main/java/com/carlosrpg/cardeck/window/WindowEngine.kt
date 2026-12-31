@@ -10,12 +10,17 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
 import com.carlosrpg.cardeck.model.PxRect
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** [app] as it was asked for; [bounds] where its window is, null when it is not on screen. */
 data class AppReport(val app: String, val target: PxRect, val outcome: Outcome, val bounds: PxRect?, val steps: List<String>)
@@ -61,6 +66,13 @@ class WindowEngine(
 
     /** The packages that the last [arrange] had to start. */
     private var started = emptySet<String>()
+    private var probes = 0
+
+    /** When the last move was asked for. */
+    @Volatile private var movedAt: Long? = null
+
+    /** Apps are being moved, or were a moment ago: Android may still be at it, and tell nothing of the windows meanwhile. */
+    fun isMoving(now: Long) = _arranging.value.isNotEmpty() || movedAt?.let { now - it < AFTER_MOVE_MS } == true
 
     /**
      * Makes the screen show exactly these apps. [targets]: package name, or `package/class`, to pixels; they must not overlap. For a
@@ -69,7 +81,7 @@ class WindowEngine(
      * [late]: packages of steps that were cut short, which may still come up and are not to be taken for a screen of another app.
      */
     suspend fun arrange(targets: Map<String, PxRect>, usable: PxRect, late: Set<String>): List<AppReport> = one.withLock {
-        val components = targets.keys.associateWith(::resolve)
+        val components = withContext(Dispatchers.IO) { targets.keys.associateWith(::resolve) }
         val away = tasks.read().orEmpty().groupBy { it.packageName }.filterValues { all -> all.none { it.display == CENTRE } }.keys
         // Two names for one package would fight for its only window: the first keeps it.
         val byPackage = LinkedHashMap<String, String>()
@@ -91,7 +103,7 @@ class WindowEngine(
         try {
             var checks = 0
             while (true) {
-                val move = plan.next(attributed(look()?.apps.orEmpty(), asked, before))
+                val move = plan.next(attributed(known(), asked, before))
                 if (move == null) {
                     // An app may still jump just after it settled (a splash screen, a second activity).
                     if (checks++ == 1) break
@@ -104,15 +116,17 @@ class WindowEngine(
                 val target = app?.let { plan.boundsOf(it) ?: places.getValue(it) }
                 if (app != null) asked[app] = target!!
                 var name = "backdrop"
+                var patience = WRONG_MS
                 val error = if (move is Move.Open) {
                     val (way, problem) = open(components.getValue(byPackage.getValue(move.app))!!, target!!, move.again, ways)
                     name = way.name.lowercase()
+                    if (way == Way.TASK) patience = SLOW_MS
                     problem
                 } else {
                     showBackdrop()
                 }
                 if (error != null && app != null) plan.refused(app)
-                if (error == null) await(app, target, before)
+                if (error == null) await(app, target, before, patience)
                 val at = app?.let { a -> look()?.apps?.firstOrNull { it.packageName == a }?.bounds }
                 val line = "$name ${SystemClock.elapsedRealtime() - start} ms" + (at?.let { " -> ${it.text()}" } ?: "") + (error?.let { " $it" } ?: "")
                 Log.i(TAG, "${app ?: ""} $line")
@@ -154,6 +168,29 @@ class WindowEngine(
     /** The packages that are open on the centre display, topmost first. Null: the task list cannot be read. */
     suspend fun running(): List<String>? = tasks.read()?.filter { it.display == CENTRE && it.alive }?.map { it.packageName }?.distinct()
 
+    /**
+     * How high a title bar Android draws in a freeform window, by one of ours that comes up at [at] and goes at once; null: it cannot be
+     * told, or Android has put the window elsewhere. Before the first app comes, when there is nothing in that place yet.
+     */
+    suspend fun titleBar(at: PxRect): Int? = one.withLock {
+        // Until its owner is known the deck would take the window for another app's.
+        _arranging.value = mapOf(context.packageName to at)
+        ProbeActivity.seen.value = null
+        ProbeActivity.wanted.value = ++probes
+        try {
+            // A task of its own each time: one that was cut short may still be closing.
+            val intent = Intent(context, ProbeActivity::class.java).putExtra(ProbeActivity.TURN, probes)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            if (start(intent, options(FREEFORM, at)) != null) return null
+            val seen = withTimeoutOrNull(PROBE_MS) { ProbeActivity.seen.filterNotNull().first() }
+            Log.i(TAG, "title bar: $seen, asked ${at.text()}")
+            seen?.takeIf { it.bounds.near(at) && it.titleBar < at.height / 2 }?.titleBar
+        } finally {
+            ProbeActivity.wanted.value = 0
+            _arranging.value = emptyMap()
+        }
+    }
+
     /** For the diagnostics page: asks for a window that is already freeform to move, by its intent only, or by its task. */
     suspend fun tryMove(app: String, target: PxRect, byTask: Boolean): Moved = one.withLock {
         val component = resolve(app) ?: return Moved(null, "not installed")
@@ -174,6 +211,11 @@ class WindowEngine(
     /** How many tasks each of [packages] has; more than one is a duplicate. Null: the task list cannot be read. */
     suspend fun taskCounts(packages: Set<String>): Map<String, Int>? =
         tasks.read()?.let { all -> packages.associateWith { p -> all.count { it.packageName == p && it.display == CENTRE } } }
+
+    /** An app that was given up has come to its place after all. */
+    fun adopt(app: String, at: PxRect) {
+        _placed.value += app to at
+    }
 
     /** Forgets the apps: the deck no longer floats. */
     fun release() {
@@ -223,6 +265,7 @@ class WindowEngine(
 
     private fun launch(component: ComponentName, bounds: PxRect): String? =
         start(launcher(component).addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT), options(FREEFORM, bounds))
+            .also { movedAt = SystemClock.elapsedRealtime() }
 
     private fun launcher(component: ComponentName) =
         Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -230,6 +273,7 @@ class WindowEngine(
     /** The only call of an ordinary app that sets the bounds of another app's window. */
     private fun moveTask(id: Int, bounds: PxRect): String? = guarded("task $id") {
         context.getSystemService(ActivityManager::class.java).moveTaskToFront(id, 0, options(FREEFORM, bounds))
+        movedAt = SystemClock.elapsedRealtime()
     }
 
     /** The keys are hidden API constants, the ones the car's launcher passes. */
@@ -251,8 +295,17 @@ class WindowEngine(
         e.javaClass.simpleName
     }
 
-    /** Waits until the step on [app] shows its effect, or its time is up; null: until the backdrop covers all. */
-    private suspend fun await(app: String?, target: PxRect?, before: Set<String> = emptySet()) {
+    /** The windows as soon as they are known: an app that nobody can see now is not gone, and must not be opened again. */
+    private suspend fun known(): List<AppWindow> {
+        withTimeoutOrNull(LastSeen.GRACE_MS) { while (look() == null) delay(LOOK_MS) }
+        return look()?.apps.orEmpty()
+    }
+
+    /**
+     * Waits until the step on [app] shows its effect, or its time is up; null: until the backdrop covers all. One that stays in another
+     * place for [patience] will not come.
+     */
+    private suspend fun await(app: String?, target: PxRect?, before: Set<String> = emptySet(), patience: Long = WRONG_MS) {
         val start = SystemClock.elapsedRealtime()
         var wrong: PxRect? = null
         var wrongSince = start
@@ -271,7 +324,7 @@ class WindowEngine(
                     wrongSince = now
                 }
                 // Still where it was: the system has ignored the bounds.
-                if (elsewhere != null && now - wrongSince > WRONG_MS) return
+                if (elsewhere != null && now - wrongSince > patience) return
             }
             delay(LOOK_MS)
         }
@@ -289,7 +342,11 @@ class WindowEngine(
         private const val BACKDROP_MS = 2_000L
         /** A map app starting cold on the car can take this long to draw. */
         private const val OPEN_MS = 12_000L
+        private const val PROBE_MS = 3_000L
         private const val WRONG_MS = 1_500L
+        /** A move by the task does come, but late when the system is busy: 5.7 s was seen. Asked for again, the app is placed twice. */
+        private const val SLOW_MS = 6_000L
+        private const val AFTER_MOVE_MS = 5_000L
     }
 }
 

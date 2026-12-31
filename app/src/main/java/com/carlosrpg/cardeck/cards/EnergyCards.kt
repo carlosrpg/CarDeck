@@ -89,7 +89,7 @@ private fun Source(percent: Int?, km: Int?, name: Int, icon: DeckIcon?, color: C
         if (named) FittedWords(label, Modifier, TextSize.SMALL, color = muted)
         Row(horizontalArrangement = spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (!named && icon != null && km != null) Glyph(icon, size = 17, color = muted)
-            Words(range, size = if (named || icon != null) TextSize.SMALL else 13, color = if (named) DeckTheme.colors.text else muted, maxLines = 1)
+            Words(range, size = TextSize.SMALL, color = if (named) DeckTheme.colors.text else muted, maxLines = 1)
         }
     }
 }

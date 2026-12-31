@@ -4,7 +4,8 @@ Read `docs/ARCHITECTURE.md` first; it is the contract between the parts. Change 
 
 ## Every change is a pull request
 
-1. Branch from an up-to-date `main` in this checkout. **No git worktrees and no second clones**; one writer at a time.
+1. Branch from an up-to-date `main` in this checkout. **No git worktrees and no second clones.** Several
+   writers may share this checkout when each owns separate files; one integrator alone edits shared files and uses git.
 2. Commit, push, open the PR. Its text says what was built, how it was tested, and what is not yet seen on the car.
 3. Two reviewers, neither the author, read the diff and run what they need. Each records a verdict with
    `scripts/review.sh <pr> a|b approve|changes <file>`. A new commit needs both verdicts again.
@@ -30,7 +31,8 @@ JSON is `org.json`. Compose is pinned in the version catalog; keep it.
 ## Emulator
 
 Use the SDK's adb first on PATH (`$LOCALAPPDATA/Android/Sdk/platform-tools`). `Jaecoo_J7_Portrait_API_30` is the default; apps run as
-user 10 (`--user 10`). If an emulator is already running it is the owner's: do not close it. Keep checks to a scripted pass of about a minute.
+user 10 (`--user 10`). If an emulator is already running it is the owner's: do not close it. Checks come in few, large rounds, when
+most of the work is there, not for each PR; fix what a round finds in one go. A PR that was not seen on the emulator says so.
 Never run anything against a real car or send a real message.
 A real device may be connected to this PC over wireless adb: always export `ANDROID_SERIAL=emulator-5554` (or the emulator's own serial)
 and never run a bare adb command.

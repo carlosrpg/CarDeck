@@ -97,6 +97,9 @@ internal fun LayoutsTab(state: DeckState, send: (DeckEvent) -> Unit, set: SetCon
                 set { duplicate(layout.id, freeName(copyName, layouts.map { it.name })) }
             }
             if (mine) {
+                IconButton(DeckIcon.EDIT, stringResource(R.string.layout_edit_of, name), button) {
+                    if (state.moving) say(moving) else send(DeckEvent.EditOwn(layout.id))
+                }
                 IconButton(DeckIcon.RENAME, stringResource(R.string.layout_rename_of, name), button) { ask(Ask.Rename(layout)) }
                 IconButton(DeckIcon.DELETE, stringResource(R.string.layout_delete_of, name), button) { ask(Ask.Delete(layout)) }
             }
@@ -120,41 +123,53 @@ internal fun LayoutsTab(state: DeckState, send: (DeckEvent) -> Unit, set: SetCon
 }
 
 @Composable
-internal fun AskOver(ask: Ask, set: SetConfig, close: () -> Unit) {
+internal fun AskOver(ask: Ask, leaving: Boolean, set: SetConfig, send: (DeckEvent) -> Unit) {
+    val close = { send(DeckEvent.Question(null)) }
     when (ask) {
-        is Ask.Rename -> Rename(ask.layout, close) { name -> set { rename(ask.layout.id, name) } }
+        is Ask.Rename -> {
+            Rename(ask, send) {
+                set { rename(ask.layout.id, ask.name) }
+                close()
+            }
+            if (leaving && ask.isChanged) Sure(
+                stringResource(R.string.form_drop_title), stringResource(R.string.edit_leave_text), R.string.edit_discard,
+                { send(DeckEvent.Stay) }, R.string.edit_go_on,
+            ) { send(DeckEvent.DropForm) }
+        }
         is Ask.Delete -> Sure(
             stringResource(R.string.layout_delete_title, ask.layout.title()), stringResource(R.string.layout_delete_text), R.string.delete,
-            R.string.cancel, close,
+            close,
         ) {
             set { delete(ask.layout.id) }
             close()
         }
         Ask.Restore -> Sure(
             stringResource(R.string.layouts_restore_title), stringResource(R.string.layouts_restore_text), R.string.restore,
-            R.string.cancel, close,
+            close,
         ) {
             set { restorePresets() }
             close()
         }
-        // The form asks it.
-        is Ask.DeleteCard -> Unit
+        // The form and the page of the trips ask theirs.
+        else -> Unit
     }
 }
 
 /** At the top, where the keyboard does not reach. */
 @Composable
-private fun Rename(layout: Layout, close: () -> Unit, save: (String) -> Unit) {
-    var name by remember { mutableStateOf(layout.name.orEmpty()) }
+private fun Rename(ask: Ask.Rename, send: (DeckEvent) -> Unit, save: () -> Unit) {
+    // The state follows, but a field that waits for it would lose letters.
+    var name by remember(ask.layout.id) { mutableStateOf(ask.name) }
     Box(
         Modifier.fillMaxSize().background(Color(0xAA000000)).pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume() } }
             .padding(Space.gap),
     ) {
-        SheetFrame(stringResource(R.string.layout_rename), Modifier.fillMaxWidth(), onClose = close, action = {
-            BigButton(stringResource(R.string.save), main = true, enabled = name.isNotBlank()) {
-                save(name)
-                close()
+        SheetFrame(stringResource(R.string.layout_rename), Modifier.fillMaxWidth(), onClose = { send(DeckEvent.Back) }, action = {
+            BigButton(stringResource(R.string.save), main = true, enabled = ask.name.isNotBlank(), onClick = save)
+        }) { TextLine(name, stringResource(R.string.layout_name), Modifier.fillMaxWidth(), DeckIcon.RENAME) {
+                name = it
+                send(DeckEvent.Question(ask.copy(name = it)))
             }
-        }) { TextLine(name, stringResource(R.string.layout_name), Modifier.fillMaxWidth(), DeckIcon.RENAME) { name = it } }
+        }
     }
 }

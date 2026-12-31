@@ -40,18 +40,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.carlosrpg.cardeck.R
-import com.carlosrpg.cardeck.car.CarGroup
 import com.carlosrpg.cardeck.car.CarState
-import com.carlosrpg.cardeck.car.degrees
-import com.carlosrpg.cardeck.car.label
 import com.carlosrpg.cardeck.car.shown
 import com.carlosrpg.cardeck.cards.CardActions
-import com.carlosrpg.cardeck.cards.oneDecimal
 import com.carlosrpg.cardeck.cards.orNone
-import com.carlosrpg.cardeck.cards.psi
-import com.carlosrpg.cardeck.cards.totalRange
 import com.carlosrpg.cardeck.model.CLUSTER_SIDE
 import com.carlosrpg.cardeck.model.ClusterView
 import com.carlosrpg.cardeck.model.ClusterWidget
@@ -61,7 +54,6 @@ import com.carlosrpg.cardeck.theme.DeckIcon
 import com.carlosrpg.cardeck.theme.DeckTheme
 import com.carlosrpg.cardeck.theme.FittedWords
 import com.carlosrpg.cardeck.theme.Glyph
-import com.carlosrpg.cardeck.theme.NONE
 import com.carlosrpg.cardeck.theme.Numeral
 import com.carlosrpg.cardeck.theme.SheetFrame
 import com.carlosrpg.cardeck.theme.Space
@@ -69,43 +61,59 @@ import com.carlosrpg.cardeck.theme.Tile
 import com.carlosrpg.cardeck.theme.ToggleRow
 import com.carlosrpg.cardeck.theme.Words
 import com.carlosrpg.cardeck.theme.press
-import java.util.Locale
 
 /**
- * What the instrument cluster shows, over a picture of it with the car's own values. **Nothing reaches the cluster yet**: the choices are
- * kept, and the page says so. With widgets a tap on a place of the picture chooses it, and the list below what goes there.
+ * What the instrument cluster shows, over a picture of it with the car's own values. A tap on a source
+ * puts it on the cluster. With widgets a tap on a place of the picture chooses it, and the list below what goes there.
  */
 @Composable
-internal fun ClusterPage(config: DeckConfig, actions: CardActions, set: ((DeckConfig) -> DeckConfig) -> Unit) {
+internal fun ClusterPage(
+    config: DeckConfig, actions: CardActions, state: ClusterState = ClusterState(), show: (ClusterView) -> Unit = {},
+    set: ((DeckConfig) -> DeckConfig) -> Unit,
+) {
     var place by remember { mutableIntStateOf(CLUSTER_SIDE) }
     val map = config.cluster == ClusterView.WAZE || config.cluster == ClusterView.GOOGLE_MAPS
     val widgets = config.cluster == ClusterView.WIDGETS || map && config.clusterWidgets
-    SheetFrame(stringResource(R.string.cluster_title), Modifier.fillMaxSize()) {
+    SheetFrame(stringResource(R.string.cluster_title), Modifier.fillMaxSize(), actions::goBack) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val choice = @Composable { modifier: Modifier ->
-                Column(modifier, spacedBy(Space.gap)) {
-                    Words(stringResource(R.string.cluster_not_ready), color = DeckTheme.colors.warning, bold = true)
-                    Preview(config, actions, if (widgets) place else null) { place = it }
+            val picture = @Composable {
+                ClusterStatus(state, config.cluster, show)
+                Preview(config, actions, if (widgets) place else null) { place = it }
+            }
+            val sources = @Composable { columns: Int ->
+                VIEWS.chunked(columns).forEach { views ->
                     Row(horizontalArrangement = spacedBy(Space.gap)) {
-                        VIEWS.forEach { (view, icon, name) ->
+                        views.forEach { (view, icon, name) ->
                             Tile(
                                 stringResource(name), Modifier.weight(1f).height(124.dp), view == config.cluster,
-                                onClick = { set { it.copy(cluster = view) } },
+                                onClick = {
+                                    set { it.copy(cluster = view) }
+                                    show(view)
+                                },
                             ) { Glyph(icon, size = 36) }
                         }
                     }
-                    if (map) ToggleRow(stringResource(R.string.cluster_over), config.clusterWidgets, filled = true) { on ->
-                        set { it.copy(clusterWidgets = on) }
-                    }
+                }
+            }
+            val over = @Composable {
+                if (map) ToggleRow(stringResource(R.string.cluster_over), config.clusterWidgets, filled = true) { on ->
+                    set { it.copy(clusterWidgets = on) }
                 }
             }
             val what = @Composable { if (widgets) Choose(config.clusterPlaces, place, set) }
             if (maxWidth >= 900.dp) Row(Modifier.fillMaxSize(), spacedBy(24.dp)) {
-                choice(Modifier.weight(1.3f).fillMaxHeight().verticalScroll(rememberScrollState()))
-                // Also when it is empty, or the picture would change its size.
-                Box(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) { what() }
-            } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), spacedBy(18.dp)) {
-                choice(Modifier.fillMaxWidth())
+                Column(Modifier.weight(1.3f).fillMaxHeight().verticalScroll(rememberScrollState()), spacedBy(Space.gap)) {
+                    picture()
+                    over()
+                }
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), spacedBy(Space.gap)) {
+                    sources(2)
+                    what()
+                }
+            } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), spacedBy(Space.gap)) {
+                picture()
+                sources(VIEWS.size)
+                over()
                 what()
             }
         }
@@ -132,7 +140,7 @@ private fun Choose(places: List<ClusterWidget?>, place: Int, set: ((DeckConfig) 
     FlowRow(horizontalArrangement = spacedBy(8.dp), verticalArrangement = spacedBy(8.dp)) {
         (listOf(null) + ClusterWidget.entries).forEach { widget ->
             BigButton(
-                stringResource(widget?.name() ?: R.string.cluster_empty), main = widget == places[place], icon = widget?.icon(),
+                stringResource(widget?.name() ?: R.string.cluster_empty), main = widget == places[place], icon = widget?.glyph,
             ) { set { it.placeWidget(place, widget) } }
         }
     }
@@ -152,9 +160,7 @@ private fun Preview(config: DeckConfig, actions: CardActions, chosen: Int?, onCh
     val shape = RoundedCornerShape(24.dp)
     val picture = stringResource(R.string.cluster_picture)
     val map = config.cluster == ClusterView.WAZE || config.cluster == ClusterView.GOOGLE_MAPS
-    val car = actions.car.shown(
-        CarGroup.DRIVE, CarGroup.CLIMATE, CarGroup.ENERGY, CarGroup.TYRES, CarGroup.TRIP, CarGroup.LAST_50, CarGroup.MODES,
-    )
+    val car = actions.car.shown(*CLUSTER_GROUPS)
     Box(
         Modifier.fillMaxWidth().aspectRatio(8 / 3f).clip(shape).background(Glass).semantics { contentDescription = picture }
             .drawBehind { if (map) roads() },
@@ -186,7 +192,7 @@ private fun CarPanel(car: CarState) = Row(
         Words("km/h", size = 16, color = Dim)
     }
     Column(horizontalAlignment = Alignment.End) {
-        Numeral(car.range().orNone(), 56, color = Ink)
+        Numeral(car.wholeRangeKm.orNone(), 56, color = Ink)
         Words(stringResource(R.string.cluster_range), size = 16, color = Dim)
     }
 }
@@ -205,32 +211,8 @@ private fun Place(
         spacedBy(8.dp, if (right) Alignment.End else Alignment.Start), Alignment.CenterVertically,
     ) {
         if (widget == null) return@Row Glyph(DeckIcon.PLUS, size = 20, color = Dim)
-        Glyph(widget.icon(), size = 24, color = Dim)
-        FittedWords(widget.value(car, actions), Modifier.weight(1f, fill = false), 21, bold = true, color = Ink)
-    }
-}
-
-private fun CarState.range() = totalRange(electricRangeKm, fuelRangeKm, batterySoc, fuelPercent)
-
-@Composable
-private fun ClusterWidget.value(car: CarState, actions: CardActions): String {
-    val locale = Locale.getDefault()
-    fun Int?.with(unit: String) = this?.let { "$it$unit" }.orNone()
-    fun Double?.with(unit: String) = this?.let { oneDecimal(it, locale) + unit }.orNone()
-    return when (this) {
-        ClusterWidget.SPEED -> car.speedKmh.with(" km/h")
-        ClusterWidget.CLIMATE -> car.cabinTempC?.let(::degrees).orNone()
-        ClusterWidget.BATTERY -> car.batterySoc.with("%")
-        ClusterWidget.FUEL -> car.fuelPercent.with("%")
-        ClusterWidget.RANGE -> car.range().with(" km")
-        ClusterWidget.MEDIA -> actions.media.collectAsStateWithLifecycle().value.track?.let { it.title ?: it.source }.orNone()
-        ClusterWidget.WEATHER -> actions.weather.collectAsStateWithLifecycle().value.forecast?.tempC.with("°")
-        // The lowest is the one to know.
-        ClusterWidget.TYRES -> psi(car.tyreKpa?.takeIf { null !in it }?.minOf { it!! }).with(" psi")
-        ClusterWidget.TRIP -> car.runKm.with(" km")
-        ClusterWidget.CONSUMPTION -> car.last50Kwh.with(" kWh/100")
-        ClusterWidget.BATTERY_MODE -> car.batteryMode?.let { stringResource(it.label) } ?: NONE
-        ClusterWidget.REGEN -> car.regen?.let { stringResource(it.label) } ?: NONE
+        Glyph(widget.glyph, size = 24, color = Dim)
+        FittedWords(widget.text(car, actions.media, actions.weather), Modifier.weight(1f, fill = false), 21, bold = true, color = Ink)
     }
 }
 
@@ -247,21 +229,6 @@ private fun ClusterWidget.name() = when (this) {
     ClusterWidget.CONSUMPTION -> R.string.card_consumption
     ClusterWidget.BATTERY_MODE -> R.string.car_battery_mode
     ClusterWidget.REGEN -> R.string.car_regen
-}
-
-private fun ClusterWidget.icon() = when (this) {
-    ClusterWidget.SPEED -> DeckIcon.DRIVE_MODE
-    ClusterWidget.CLIMATE -> DeckIcon.TEMPERATURE
-    ClusterWidget.BATTERY -> DeckIcon.BATTERY
-    ClusterWidget.FUEL -> DeckIcon.FUEL
-    ClusterWidget.RANGE -> DeckIcon.NAVIGATE
-    ClusterWidget.MEDIA -> DeckIcon.MUSIC
-    ClusterWidget.WEATHER -> DeckIcon.PARTLY_CLOUDY
-    ClusterWidget.TYRES -> DeckIcon.TYRE
-    ClusterWidget.TRIP -> DeckIcon.TRIP
-    ClusterWidget.CONSUMPTION -> DeckIcon.CHARGE
-    ClusterWidget.BATTERY_MODE -> DeckIcon.BATTERY_MODE
-    ClusterWidget.REGEN -> DeckIcon.REGEN
 }
 
 /** On the prototype's 960 x 360. */

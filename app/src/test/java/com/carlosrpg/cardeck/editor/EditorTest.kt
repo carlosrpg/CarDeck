@@ -126,4 +126,33 @@ class EditorTest {
         assertThat(freeName("Meu", listOf(null, "Outro"))).isEqualTo("Meu")
         assertThat(freeName("Meu", listOf("Meu", "Meu 2"))).isEqualTo("Meu 3")
     }
+
+    @Test
+    fun `an own layout is saved where it is, and nothing else changes`() {
+        val r = Random(5)
+        for (side in DriverSide.entries) {
+            // Only the first copy has a place in the dock, and it is not the one that is shown.
+            val config = config.copy(driverSide = side).duplicate("duo", "Um").duplicate("painel", "Dois").duplicate("navegar", "Tres")
+                .run { assign(1, layouts[0].id) }.copy(selected = 2)
+            for (own in config.layouts) for (grid in Grid.entries) {
+                val start = Editor.ofOwn(config, own.id, grid)!!
+                assertThat(start.adding).isFalse()
+                assertThat(start.save(config).value).isEqualTo(config)
+                val one = start.remove(start.draft.cards.keys.random(r))
+                val both = one.turn(config, grid.other).let { it.remove(it.draft.cards.keys.random(r)) }
+                for (editor in listOf(one, both)) {
+                    val saved = editor.save(config).value
+                    val changed = saved.layouts.single { it.id == own.id }
+                    assertThat(saved).isEqualTo(config.copy(layouts = config.layouts.map { if (it.id == own.id) changed else it }))
+                    assertThat(changed.name).isEqualTo(own.name)
+                    for (g in Grid.entries) assertThat(saved.cards(changed, g)).isEqualTo(editor.drafts.getValue(g).cards)
+                }
+                val none = start.draft.cards.keys.fold(start) { e, id -> e.remove(id) }.save(config)
+                assertThat(none.refusal).isEqualTo(Refusal.EMPTY_LAYOUT)
+                assertThat(none.value).isEqualTo(config)
+            }
+        }
+        assertThat(Editor.ofOwn(config, "duo", Grid.PORTRAIT)).isNull()
+        assertThat(Editor.ofOwn(config, "gone", Grid.PORTRAIT)).isNull()
+    }
 }

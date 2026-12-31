@@ -42,6 +42,7 @@ class WeatherRepository(private val context: Context, scope: CoroutineScope, pri
     private var problem: WeatherProblem? = null
     private var tries = 0
     private var next = 0L
+    private var triedAt = 0L
     private var loaded = false
 
     val state: StateFlow<WeatherState> = flow {
@@ -51,6 +52,7 @@ class WeatherRepository(private val context: Context, scope: CoroutineScope, pri
             if (SystemClock.elapsedRealtime() >= next) {
                 problem = fetch()
                 tries = failures(tries, problem)
+                triedAt = SystemClock.elapsedRealtime()
                 next = SystemClock.elapsedRealtime() + when (problem) {
                     null -> FRESH_MS
                     // Nothing was sent: it is only waiting for the owner to type the command.
@@ -69,7 +71,7 @@ class WeatherRepository(private val context: Context, scope: CoroutineScope, pri
         wake.trySend(Unit)
     }
 
-    private fun now() = WeatherState(kept?.usable(System.currentTimeMillis(), LocalDate.now()), problem)
+    private fun now() = WeatherState(kept?.usable(System.currentTimeMillis(), LocalDate.now()), problem, triedAt)
 
     private fun load() {
         loaded = true

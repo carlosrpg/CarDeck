@@ -249,9 +249,12 @@ private fun BoxScope.Tools(
     // One cell high: all in a line.
     val low = size.height < tool * 2 + 8.dp
     val high = minOf(tool, size.height)
+    // At the top, over the card's own title: in the middle it would cut through what the card shows.
     Box(
-        Modifier.align(if (low) Alignment.CenterStart else Alignment.Center)
-            .padding(start = if (low && id is AppCardId) tool + 16.dp else 10.dp, end = if (low) tool * 2 + 16.dp else 10.dp)
+        Modifier.align(if (low) Alignment.CenterStart else Alignment.TopStart).padding(
+            start = if (id is AppCardId) tool + 16.dp else 10.dp, top = if (low) 0.dp else 10.dp,
+            end = if (low) tool * 2 + 16.dp else tool + 10.dp,
+        )
             .background(colors.solid, DeckTheme.style.tile).padding(horizontal = 14.dp, vertical = 6.dp),
     ) { Words(name, size = 19, bold = true, maxLines = 1) }
     if (id is AppCardId) IconButton(
@@ -279,7 +282,12 @@ internal fun EditBar(state: DeckState, editor: Editor, send: (DeckEvent) -> Unit
         val left = editor.leftOut(state.config).map { it.title(state.config) }
         val without = if (left.isEmpty()) null else stringResource(R.string.edit_left_out, left.joinToString())
         val free = !editor.adding && state.form == null && state.leaving == null
+        // From the driver's end, where every page has its way out; the save is at the other.
         val parts = listOf<@Composable () -> Unit>(
+            {
+                // The topmost thing first, and with a question where something would be lost.
+                BigButton(stringResource(R.string.cancel), Modifier.fillMaxHeight()) { send(DeckEvent.Back) }
+            },
             {
                 BigButton(stringResource(R.string.edit_card), Modifier.fillMaxHeight(), icon = DeckIcon.PLUS, enabled = free) {
                     edit { it.copy(adding = true, hint = null) }
@@ -303,10 +311,6 @@ internal fun EditBar(state: DeckState, editor: Editor, send: (DeckEvent) -> Unit
                     text, Modifier.weight(1f).fillMaxHeight().padding(horizontal = 6.dp), 17, maxLines = 3, bold = true,
                     color = if (wrong) DeckTheme.colors.warning else DeckTheme.colors.muted,
                 )
-            },
-            {
-                // The topmost thing first, and with a question where something would be lost.
-                BigButton(stringResource(R.string.cancel), Modifier.fillMaxHeight()) { send(DeckEvent.Back) }
             },
             {
                 BigButton(stringResource(R.string.save), Modifier.fillMaxHeight(), main = true, enabled = free) {

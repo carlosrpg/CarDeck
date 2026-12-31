@@ -33,7 +33,11 @@ data class Forecast(val tempC: Int, val sky: Sky, val isDay: Boolean, val days: 
 enum class WeatherProblem { NO_PERMISSION, NO_LOCATION, OFFLINE }
 
 /** The last forecast stays while a new one cannot be had, for as long as it is worth something ([usable]). */
-data class WeatherState(val forecast: Forecast? = null, val problem: WeatherProblem? = null)
+data class WeatherState(
+    val forecast: Forecast? = null, val problem: WeatherProblem? = null,
+    /** When the last try ended, so that a second failure of the same kind can be told; 0: none yet. */
+    val triedAt: Long = 0,
+)
 
 /** An answer of Open-Meteo. A day with a missing value is left out. */
 internal fun parseForecast(json: String, at: Long, place: String?): Forecast {

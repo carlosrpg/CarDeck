@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="layout_edit_of">Editar %1$s</string>
+    <string name="messages_in_motion_how">Só pode ser ligado com o carro parado.</string>
+    <string name="alerts_clear_title">Limpar as notificações?</string>
+    <string name="alerts_clear_text">Elas saem de vez da lista do carro.</string>
+    <string name="trips_enter_prices">Informar os preços</string>
+    <string name="config_part">Parte dos ajustes não pôde ser lida e ficou de fora</string>
+    <string name="config_not_saved">Ajustes não salvos: valem só até reiniciar</string>
+</resources>

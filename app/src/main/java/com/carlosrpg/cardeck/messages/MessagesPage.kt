@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.car.CarGroup
+import com.carlosrpg.cardeck.car.CarRepository
 import com.carlosrpg.cardeck.car.isMoving
 import com.carlosrpg.cardeck.car.shown
 import com.carlosrpg.cardeck.cards.Avatar
@@ -49,6 +50,7 @@ import com.carlosrpg.cardeck.cards.toDriver
 import com.carlosrpg.cardeck.cards.whenText
 import com.carlosrpg.cardeck.cards.words
 import com.carlosrpg.cardeck.model.DriverSide
+import com.carlosrpg.cardeck.notifications.opening
 import com.carlosrpg.cardeck.theme.BigButton
 import com.carlosrpg.cardeck.theme.DeckIcon
 import com.carlosrpg.cardeck.theme.DeckTheme
@@ -70,20 +72,21 @@ internal fun MessagesPage(actions: CardActions, open: String?) {
     if (chat != null) return Conversation(actions, state, chat)
     // It is gone: or the first Back would do nothing that can be seen.
     if (open != null) LaunchedEffect(open) { actions.showMessages() }
-    SheetFrame(stringResource(R.string.card_messages), Modifier.fillMaxSize()) {
-        if (state.chats.isEmpty()) return@SheetFrame NoMessages(actions, state)
-        LazyColumn(Modifier.weight(1f), verticalArrangement = spacedBy(Space.gap)) {
+    SheetFrame(stringResource(R.string.card_messages), Modifier.fillMaxSize(), actions::goBack) {
+        if (state.chats.isEmpty()) Box(Modifier.weight(1f)) { NoMessages(actions, state) }
+        else LazyColumn(Modifier.weight(1f), verticalArrangement = spacedBy(Space.gap)) {
             items(state.newest, { it.id }) { Line(actions, state, it) }
         }
-        val parked = !isMoving(actions.car.shown(CarGroup.DRIVE))
-        ToggleRow(
-            stringResource(R.string.messages_in_motion), actions.messagesInMotion, filled = true,
-            // Only to show more takes a stop.
-            enabled = parked || actions.messagesInMotion,
-            onChange = actions::allowMessagesInMotion,
-        )
+        MessagesInMotion(actions.car, actions.messagesInMotion, actions::allowMessagesInMotion)
     }
 }
+
+/** Also in the settings. Only to show more takes a stop, and one that is proven. */
+@Composable
+internal fun MessagesInMotion(car: CarRepository, on: Boolean, onChange: (Boolean) -> Unit) = ToggleRow(
+    stringResource(R.string.messages_in_motion), on, filled = true,
+    enabled = on || !isMoving(car.shown(CarGroup.DRIVE)), onChange = onChange,
+)
 
 @Composable
 private fun Line(actions: CardActions, state: MessagesState, chat: Chat) = Row(
@@ -102,7 +105,10 @@ private fun Line(actions: CardActions, state: MessagesState, chat: Chat) = Row(
             Words(chat.preview(actions), color = DeckTheme.colors.muted, maxLines = 1)
         }
         Column(verticalArrangement = spacedBy(4.dp), horizontalAlignment = Alignment.End) {
-            Words(whenText(chat.last.time), size = 16, color = DeckTheme.colors.muted, maxLines = 1)
+            Words(
+                listOf(chat.app, whenText(chat.last.time)).filter { it.isNotEmpty() }.joinToString(" · "), Modifier.widthIn(max = 260.dp),
+                size = 16, color = DeckTheme.colors.muted, maxLines = 1,
+            )
             Unread(chat.unread)
         }
     }
@@ -112,9 +118,15 @@ private fun Line(actions: CardActions, state: MessagesState, chat: Chat) = Row(
 @Composable
 private fun Conversation(actions: CardActions, state: MessagesState, chat: Chat) {
     // What was being answered here is not what is answered in the next one.
-    DisposableEffect(chat.id) { onDispose { if (actions.messages.state.value.answer != null) actions.messages.quiet() } }
-    SheetFrame(chat.name, Modifier.fillMaxSize(), action = {
-        IconButton(DeckIcon.BACK, stringResource(R.string.messages_back)) { actions.showMessages() }
+    DisposableEffect(chat.id) {
+        actions.messages.opened(chat.id)
+        onDispose { actions.messages.left(chat.id) }
+    }
+    val alerts by actions.alerts.state.collectAsStateWithLifecycle()
+    val open = alerts.all.find { it.chat == chat.id }?.let { actions.opening(it) }
+    val title = listOf(chat.name, chat.app).filter { it.isNotEmpty() }.joinToString(" · ")
+    SheetFrame(title, Modifier.fillMaxSize(), { actions.showMessages() }, stringResource(R.string.messages_back), {
+        open?.let { BigButton(stringResource(R.string.talk_open_app), onClick = it) }
     }) {
         if (actions.showsMessages()) Bubbles(chat) else Hidden(chat)
         Answering(actions, state, chat)
@@ -177,7 +189,16 @@ private fun Answering(actions: CardActions, state: MessagesState, chat: Chat) = 
     val cancel = @Composable { modifier: Modifier ->
         BigButton(stringResource(R.string.cancel), modifier, size = 21, onClick = messages::quiet)
     }
-    when (val step = state.answer?.takeIf { it.chat == chat.id }?.step) {
+    val step = state.answer?.takeIf { it.chat == chat.id }?.step
+    val unsure = state.unsure[chat.id]
+    // Until it is closed: it must not be sent again without a look, and nothing else is offered meanwhile.
+    if (step == null && unsure != null) {
+        Status(DeckIcon.WARNING, stringResource(R.string.talk_unsure), DeckTheme.colors.warning)
+        Status(null, unsure)
+        BigButton(stringResource(R.string.close), Modifier.fillMaxWidth().height(84.dp), size = 21) { messages.close(chat.id) }
+        return@Column
+    }
+    when (step) {
         null -> {
             QuickReplies { messages.draft(chat.id, it) }
             val reading = state.reading == chat.id
