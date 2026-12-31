@@ -33,7 +33,13 @@ class PhoneMessenger(
     override suspend fun send(chat: String, text: String): Delivery =
         deliver(feed.whatsApp(chat), { WhatsApp.send(context, it, text) }) { feed.reply(chat, text) }
 
-    override fun lost(delivery: Delivery) = tell(if (delivery == Delivery.UNSURE) R.string.talk_unsure else R.string.talk_not_sent)
+    override fun lost(delivery: Delivery, gone: Boolean) = tell(
+        when {
+            delivery == Delivery.UNSURE -> R.string.talk_unsure
+            gone -> R.string.talk_not_sent
+            else -> R.string.talk_send_again
+        },
+    )
 
     override fun markRead(chat: String) = feed.markRead(chat)
 

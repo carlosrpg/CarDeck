@@ -20,8 +20,8 @@ interface Messenger {
     /** Called once for each tap on "send". */
     suspend fun send(chat: String, text: String): Delivery
 
-    /** An answer did not go out, or may have, and its conversation is gone: there is no other place left to say it. */
-    fun lost(delivery: Delivery)
+    /** An answer did not go out, or may have, and its conversation is [gone] or not on the screen: the driver would not see it there. */
+    fun lost(delivery: Delivery, gone: Boolean)
     fun markRead(chat: String)
 }
 
@@ -42,7 +42,7 @@ class Rehearsal(private val dictated: String) : Messenger {
         return Delivery.SENT
     }
 
-    override fun lost(delivery: Delivery) = Unit
+    override fun lost(delivery: Delivery, gone: Boolean) = Unit
     override fun markRead(chat: String) = Unit
 }
 
@@ -64,6 +64,9 @@ class Messages(
     /** By conversation, the time of the last message that was read or answered here: its notification may stay as it is. */
     private val readUntil = HashMap<String, Long>()
 
+    /** The conversation whose page is open. */
+    private var open: String? = null
+
     private val isSending get() = _state.value.answer?.step is Step.Sending
 
     /** All the conversations there are now. */
@@ -73,12 +76,13 @@ class Messages(
         // What its app took back is not read on: its owner may have left the car.
         val at = _state.value.run { reading ?: answer?.takeIf { !it.isGoing(it.chat) }?.chat }
         if (at != null && at !in known!!) quiet()
-        if (_state.value.unsure.keys.any { it !in known!! }) messenger.lost(Delivery.UNSURE)
+        if (_state.value.unsure.keys.any { it !in known!! }) messenger.lost(Delivery.UNSURE, gone = true)
         _state.update {
             val now = chats.map { chat -> chat.read(readUntil[chat.id] ?: Long.MIN_VALUE) }
             // An app takes the notification back when it is answered: the driver still has to see that the answer went out.
             val answered = it.chats.filter { chat -> chat.id !in known!! && it.answer?.isGoing(chat.id) == true }
-            it.copy(ready = true, chats = now + answered, unsure = it.unsure.filterKeys { id -> id in known!! })
+            val answer = it.answer?.takeIf { answer -> answer.isGoing(answer.chat) || answer.chat in known!! }
+            it.copy(ready = true, chats = now + answered, answer = answer, unsure = it.unsure.filterKeys { id -> id in known!! })
         }
     }
 
@@ -133,16 +137,14 @@ class Messages(
         scope.launch {
             val delivery = messenger.send(chat, text)
             val isHere = known?.contains(chat) != false
+            if (delivery != Delivery.SENT && (!isHere || chat != open)) messenger.lost(delivery, gone = !isHere)
             when (delivery) {
                 Delivery.NOT_SENT -> {
                     if (isHere) return@launch step(chat, Step.Failed(text))
-                    messenger.lost(delivery)
                     _state.update { it.copy(answer = null) }
                 }
-                Delivery.UNSURE -> {
-                    if (!isHere) messenger.lost(delivery)
+                Delivery.UNSURE ->
                     _state.update { it.copy(answer = null, unsure = if (isHere) it.unsure + (chat to text) else it.unsure) }
-                }
                 Delivery.SENT -> {
                     if (until != null) read(chat, until)
                     val sent = Message("", text, System.currentTimeMillis(), mine = true)
@@ -166,10 +168,23 @@ class Messages(
         work?.join()
     }
 
-    /** Stops reading, listening and the answer, but not one that is on its way. */
+    fun opened(chat: String) {
+        open = chat
+    }
+
+    fun left(chat: String) {
+        // It was seen there.
+        if (_state.value.answer?.chat == chat) quiet()
+        if (open == chat) open = null
+    }
+
+    /** Stops reading, listening and the answer, but not one that is on its way, nor one that failed and was not seen on its page. */
     fun quiet() {
         work?.cancel()
-        _state.update { it.copy(reading = null, answer = it.answer?.takeIf { answer -> answer.step is Step.Sending }) }
+        _state.update {
+            val stays = it.answer?.run { step is Step.Sending || step is Step.Failed && chat != open } == true
+            it.copy(reading = null, answer = it.answer.takeIf { stays })
+        }
     }
 
     private fun find(chat: String) = _state.value.chats.find { it.id == chat }

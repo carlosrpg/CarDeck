@@ -18,6 +18,7 @@ class LiveMessagesTest {
         val sent = mutableListOf<String>()
         val marked = mutableListOf<String>()
         val lost = mutableListOf<Delivery>()
+        var gone: Boolean? = null
         var delivery = CompletableDeferred<Delivery>()
         var heard = CompletableDeferred<String?>()
         var spoken = CompletableDeferred<Boolean>()
@@ -29,8 +30,9 @@ class LiveMessagesTest {
             return delivery.await()
         }
 
-        override fun lost(delivery: Delivery) {
+        override fun lost(delivery: Delivery, gone: Boolean) {
             lost += delivery
+            this.gone = gone
         }
 
         override fun markRead(chat: String) {
@@ -94,6 +96,7 @@ class LiveMessagesTest {
 
     @Test
     fun `one that may have gone out stays on its page until it is closed`() {
+        messages.opened("a")
         messages.draft("a", "já vou")
         messages.send("a")
         fake.delivery.complete(Delivery.UNSURE)
@@ -107,7 +110,58 @@ class LiveMessagesTest {
     }
 
     @Test
+    fun `one that did not go out after its page was left is told once, and waits there for another tap`() {
+        messages.opened("a")
+        messages.draft("a", "já vou")
+        messages.send("a")
+        messages.left("a")
+        messages.opened("b")
+        fake.delivery.complete(Delivery.NOT_SENT)
+        assertThat(fake.lost).containsExactly(Delivery.NOT_SENT)
+        assertThat(fake.gone).isFalse()
+        // The deck hides, or something else is read aloud.
+        messages.left("b")
+        messages.quiet()
+        assertThat(state.answer).isEqualTo(Answer("a", Step.Failed("já vou")))
+        messages.opened("a")
+        messages.left("a")
+        assertThat(state.answer).isNull()
+        assertThat(fake.lost).hasSize(1)
+    }
+
+    @Test
+    fun `one that may have gone out after its page was left is told once, and stays there`() {
+        messages.opened("a")
+        messages.draft("a", "já vou")
+        messages.send("a")
+        messages.left("a")
+        fake.delivery.complete(Delivery.UNSURE)
+        assertThat(fake.lost).containsExactly(Delivery.UNSURE)
+        assertThat(state.unsure).containsExactly("a", "já vou")
+    }
+
+    @Test
+    fun `with its page open one that did not go out is only shown there`() {
+        messages.opened("a")
+        messages.draft("a", "já vou")
+        messages.send("a")
+        fake.delivery.complete(Delivery.NOT_SENT)
+        assertThat(state.answer).isEqualTo(Answer("a", Step.Failed("já vou")))
+        assertThat(fake.lost).isEmpty()
+    }
+
+    @Test
+    fun `one that failed goes with its conversation, also when nobody looked`() {
+        messages.draft("a", "já vou")
+        messages.send("a")
+        fake.delivery.complete(Delivery.NOT_SENT)
+        messages.show(listOf(chat("b", 3)))
+        assertThat(state.answer).isNull()
+    }
+
+    @Test
     fun `one that may have gone out is told when its page goes`() {
+        messages.opened("a")
         messages.draft("a", "já vou")
         messages.send("a")
         fake.delivery.complete(Delivery.UNSURE)

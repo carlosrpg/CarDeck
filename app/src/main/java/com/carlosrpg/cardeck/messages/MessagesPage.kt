@@ -116,7 +116,10 @@ private fun Line(actions: CardActions, state: MessagesState, chat: Chat) = Row(
 @Composable
 private fun Conversation(actions: CardActions, state: MessagesState, chat: Chat) {
     // What was being answered here is not what is answered in the next one.
-    DisposableEffect(chat.id) { onDispose { if (actions.messages.state.value.answer != null) actions.messages.quiet() } }
+    DisposableEffect(chat.id) {
+        actions.messages.opened(chat.id)
+        onDispose { actions.messages.left(chat.id) }
+    }
     val alerts by actions.alerts.state.collectAsStateWithLifecycle()
     val open = alerts.all.find { it.chat == chat.id }?.let { actions.opening(it) }
     SheetFrame(listOf(chat.name, chat.app).filter { it.isNotEmpty() }.joinToString(" · "), Modifier.fillMaxSize(), action = {

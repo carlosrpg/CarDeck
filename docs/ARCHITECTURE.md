@@ -435,7 +435,8 @@ the room it gets and not by its name for a size; the gallery of the diagnostics 
   notification. To WhatsApp Automotive directly, which says whether it went out, but only when the conversation's account is the only one
   open; in any doubt, and to any other app, through the answer button of its notification, which belongs to one account and only says that
   the app has it. When it cannot be known whether it went out, its words stay on the page of the conversation until the driver closes them
-  (`MessagesState.unsure`), and no "try again" is offered.
+  (`MessagesState.unsure`), and no "try again" is offered. One that did not go out waits there too. When another page is open by then, or
+  none, a line says it, and that line waits for the deck to be seen.
 - **The owner's other apps** (`OwnApp`): asked only when signed with the same key, over a link that does not end the deck when they die.
 - **Voice** (`Ear`, `Speaker`): listens through QuickSettings (it knows how to hear on this car), else through the system's recogniser.
   QuickSettings may send the sound to Google with the key set in it, the recogniser to its maker. Reads with the car's own voice, else

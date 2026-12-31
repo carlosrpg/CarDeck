@@ -59,6 +59,7 @@ import com.carlosrpg.cardeck.theme.Pager
 import com.carlosrpg.cardeck.theme.RailButton
 import com.carlosrpg.cardeck.theme.Stepper
 import com.carlosrpg.cardeck.theme.Words
+import com.carlosrpg.cardeck.update.UpdateDot
 import java.util.Locale
 import kotlinx.coroutines.delay
 
@@ -167,9 +168,12 @@ fun Rail(service: DeckService, state: DeckState) {
             Triple(Page.SETTINGS, DeckIcon.SETTINGS, R.string.rail_settings),
         ).forEach { (page, icon, name) ->
             val open = state.page == page || page == Page.APPS && state.page == Page.FAVOURITES
-            RailButton(icon, stringResource(name), button, open, fixed = true, onClick = leaving {
-                controller.send(DeckEvent.Toggle(if (open) state.page!! else page))
-            })
+            Box(button) {
+                RailButton(icon, stringResource(name), Modifier.fillMaxSize(), open, fixed = true, onClick = leaving {
+                    controller.send(DeckEvent.Toggle(if (open) state.page!! else page))
+                })
+                if (page == Page.SETTINGS && !open) UpdateDot(Modifier.align(Alignment.TopEnd).padding(8.dp))
+            }
         }
         quick.forEach {
             Box(button) {

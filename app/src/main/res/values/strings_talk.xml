@@ -8,13 +8,14 @@
     <string name="talk_heard_nothing">I did not hear anything</string>
     <string name="talk_ear_failed">I could not listen. Is the car online?</string>
     <string name="talk_no_ear">To speak, allow the microphone to QuickSettings or to CarDeck</string>
-    <string name="talk_needs_quicksettings">To speak, install QuickSettings and allow it the microphone</string>
+    <string name="talk_needs_quicksettings">Speaking needs QuickSettings with its microphone allowed</string>
     <string name="talk_start_quicksettings">QuickSettings is not running. Open it once and speak again.</string>
     <string name="talk_in_call">Not during a call</string>
     <string name="talk_no_voice">There is no voice to read aloud with</string>
     <string name="talk_busy">Another sound is in the way. Try again.</string>
     <string name="talk_unsure">It may have been sent. Look at the conversation before you send it again.</string>
     <string name="talk_not_sent">It was not sent: the conversation is no longer here</string>
+    <string name="talk_send_again">Your answer was not sent. Open the messages to try again.</string>
     <string name="talk_reply">Reply</string>
     <string name="talk_open_app">Open the app</string>
     <string name="talk_no_access">Messages need access to the notifications</string>

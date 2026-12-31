@@ -154,7 +154,7 @@ class DeckApp : Application() {
 
     /** Not while the deck is hidden. What became of an answer must be seen before it is sent again; any other line is soon too late. */
     private fun say(text: String) {
-        val keep = text == getString(R.string.talk_unsure) || text == getString(R.string.talk_not_sent)
+        val keep = listOf(R.string.talk_unsure, R.string.talk_not_sent, R.string.talk_send_again).any { text == getString(it) }
         scope.launch {
             withTimeoutOrNull(if (keep) Long.MAX_VALUE else LINE_MS) { DeckService.state.first { it.wanted && it.hidden == null } }
                 ?: return@launch

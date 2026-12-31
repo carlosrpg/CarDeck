@@ -4,10 +4,10 @@ import android.content.pm.PackageManager
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.carlosrpg.cardeck.R
@@ -18,6 +18,7 @@ import com.carlosrpg.cardeck.theme.Space
 import com.carlosrpg.cardeck.theme.Words
 
 /** What is on the cluster now, which can be other than the user's [choice], and the way there and back. [show] is a tap. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ClusterStatus(state: ClusterState, choice: ClusterView, show: (ClusterView) -> Unit) {
     val packages = LocalContext.current.packageManager
@@ -46,7 +47,8 @@ internal fun ClusterStatus(state: ClusterState, choice: ClusterView, show: (Clus
         // The car does not tell when it leaves the view by itself.
         if (state.phase == Phase.ON) Words(stringResource(R.string.cluster_way_out), color = DeckTheme.colors.muted)
         val yielded = problem == Problem.TAKEN || problem == Problem.COVERED
-        Row(horizontalArrangement = spacedBy(Space.gap), verticalAlignment = Alignment.CenterVertically) {
+        // Beside each other the names would not fit on a landscape screen.
+        FlowRow(horizontalArrangement = spacedBy(Space.gap), verticalArrangement = spacedBy(Space.gap)) {
             // While the car's panel is still due no other choice is taken.
             if (choice != ClusterView.CAR && state.phase != Phase.LEAVING && (state.view != choice || state.phase == Phase.ON)) {
                 val again = yielded || state.view == choice

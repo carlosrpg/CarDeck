@@ -50,6 +50,11 @@ enum class Permissions(@param:StringRes val title: Int, @param:StringRes val giv
         /** All that is not there yet. */
         fun lacking(context: Context) = entries.filter { it.lacks(context) }
 
+        /** All but the deck's own microphone where it is of no use: only QuickSettings can listen there. */
+        fun useful(context: Context) = entries.filter {
+            it != MICROPHONE || context.deck.ear.missing() != R.string.talk_needs_quicksettings
+        }
+
         /** What the deck cannot float without. Asked several times a second, so nothing else is looked at. */
         fun missing(context: Context) = listOf(OVERLAY, ACCESSIBILITY).filter { it.lacks(context) }
 
@@ -59,8 +64,7 @@ enum class Permissions(@param:StringRes val title: Int, @param:StringRes val giv
             TASKS -> !Tasks.readable(context)
             NOTIFICATIONS -> !hearsNotifications(context)
             LOCATION -> LOCATIONS.any { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-            MICROPHONE -> !context.deck.ear.canListen() &&
-                context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
+            MICROPHONE -> context.deck.ear.missing() == R.string.talk_no_ear
         }
 
         fun hearsNotifications(context: Context) = context.getSystemService(NotificationManager::class.java)

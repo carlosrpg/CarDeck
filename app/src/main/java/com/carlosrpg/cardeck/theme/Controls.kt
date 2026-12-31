@@ -14,6 +14,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -301,7 +302,7 @@ fun Tile(
 @Composable
 fun Segments(
     options: List<String>, selected: Int, modifier: Modifier = Modifier, enabled: Boolean = true, alike: List<String> = options,
-    onSelect: (Int) -> Unit,
+    mark: @Composable BoxScope.(Int) -> Unit = {}, onSelect: (Int) -> Unit,
 ) {
     val colors = DeckTheme.colors
     Row(modifier.faded(enabled).selectableGroup(), spacedBy(6.dp)) {
@@ -314,7 +315,10 @@ fun Segments(
                         .press(DeckTheme.style.button, fill, enabled, Role.RadioButton, on) { onSelect(i) }
                         .padding(horizontal = 6.dp),
                     Alignment.Center,
-                ) { FittedWords(option, Modifier, bold = true, align = TextAlign.Center, alike = alike) }
+                ) {
+                    FittedWords(option, Modifier, bold = true, align = TextAlign.Center, alike = alike)
+                    mark(i)
+                }
             }
         }
     }

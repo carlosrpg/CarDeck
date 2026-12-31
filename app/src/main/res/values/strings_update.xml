@@ -4,6 +4,7 @@
     <string name="update_offer">Version %1$s is ready</string>
     <string name="update_how">With the car stopped, tap to download it. Android then asks before it installs, and the deck comes back by itself.</string>
     <string name="update_install">Download and install</string>
+    <string name="update_ask_again">Ask again</string>
     <string name="update_loading">Downloading version %1$s: %2$d%%</string>
     <string name="update_asking">Android is asking whether to install. No question on the screen? Tap again.</string>
     <string name="update_moving">CarDeck could not confirm that the car is stopped. Put it in P and tap again.</string>

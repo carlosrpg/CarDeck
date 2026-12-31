@@ -34,7 +34,6 @@ interface Ear {
     /** What the driver has to do before anything here can turn speech into text; null: nothing. */
     @StringRes
     fun missing(): Int?
-    fun canListen() = missing() == null
 
     /** One sentence; [onWords] gets the words so far, where they are known. Cancelled, it stops. */
     suspend fun listen(onWords: (String) -> Unit = {}): Heard

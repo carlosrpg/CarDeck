@@ -67,6 +67,7 @@ import com.carlosrpg.cardeck.theme.isDark
 import com.carlosrpg.cardeck.theme.palette
 import com.carlosrpg.cardeck.trip.TripPriceLines
 import com.carlosrpg.cardeck.trip.TripPrices
+import com.carlosrpg.cardeck.update.UpdateDot
 import com.carlosrpg.cardeck.update.UpdatePanel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -113,7 +114,13 @@ internal fun SettingsPage(
             val names = SettingsTab.entries.map { stringResource(it.title) }
             Column(verticalArrangement = spacedBy(6.dp)) {
                 Segments(names.take(ROW), tab.ordinal, alike = names) { choose(SettingsTab.entries[it]) }
-                Segments(names.drop(ROW), tab.ordinal - ROW, alike = names) { choose(SettingsTab.entries[it + ROW]) }
+                Segments(
+                    names.drop(ROW), tab.ordinal - ROW, alike = names,
+                    mark = {
+                        val about = SettingsTab.ABOUT
+                        if (it + ROW == about.ordinal && tab != about) UpdateDot(Modifier.align(Alignment.TopEnd).padding(top = 6.dp))
+                    },
+                ) { choose(SettingsTab.entries[it + ROW]) }
             }
             body(Modifier.weight(1f).fillMaxWidth())
         } else {
@@ -136,8 +143,9 @@ private const val ROW = 4
 private fun Tabs(tab: SettingsTab, choose: (SettingsTab) -> Unit) =
     Column(Modifier.width(196.dp).fillMaxHeight(), spacedBy(8.dp)) {
         SettingsTab.entries.forEach {
-            BigButton(stringResource(it.title), Modifier.weight(1f, fill = false).heightIn(max = 72.dp).fillMaxSize(), main = it == tab) {
-                choose(it)
+            Box(Modifier.weight(1f, fill = false).heightIn(max = 72.dp)) {
+                BigButton(stringResource(it.title), Modifier.fillMaxSize(), main = it == tab) { choose(it) }
+                if (it == SettingsTab.ABOUT && it != tab) UpdateDot(Modifier.align(Alignment.TopEnd).padding(6.dp))
             }
         }
     }
@@ -224,8 +232,9 @@ internal fun AppGrid(
 @Composable
 internal fun PermissionList() {
     val lacking = rememberLacking()
+    val context = LocalContext.current
     How(stringResource(if (lacking.isEmpty()) R.string.settings_permissions_all else R.string.settings_permissions_how))
-    Permissions.entries.forEach { what ->
+    Permissions.useful(context).forEach { what ->
         val there = what !in lacking
         val colors = DeckTheme.colors
         Column(Modifier.fillMaxWidth().background(colors.button, DeckTheme.style.tile).padding(18.dp), spacedBy(12.dp)) {
