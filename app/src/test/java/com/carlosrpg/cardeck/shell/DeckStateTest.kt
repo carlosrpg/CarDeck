@@ -176,4 +176,31 @@ class DeckStateTest {
             if (apps.isEmpty()) assertThat(s.windows).isEmpty()
         }
     }
+
+    @Test
+    fun `a video app over the whole screen asks first in motion, and not opening it leaves the cards alone`() {
+        assertThat(start.mustAsk(youtube)).isFalse()
+        val moving = start.after(DeckEvent.Moving(true), DeckEvent.Toggle(Page.APPS))
+        assertThat(moving.mustAsk(files)).isFalse()
+        assertThat(moving.mustAsk(youtube)).isTrue()
+        // The picture cannot be covered there, so "only audio" is no answer.
+        assertThat(moving.after(DeckEvent.Video(VideoAnswer.AUDIO, silent = false)).mustAsk(youtube)).isTrue()
+        assertThat(moving.after(DeckEvent.Video(VideoAnswer.KEEP, silent = false)).mustAsk(youtube)).isFalse()
+
+        val asked = moving.after(DeckEvent.AskFullScreen(youtube))
+        assertThat(asked.warning).isTrue()
+        assertThat(asked.after(DeckEvent.Back)).isEqualTo(moving)
+        assertThat(asked.after(DeckEvent.Moving(false)).warning).isFalse()
+        val kept = asked.after(DeckEvent.Video(VideoAnswer.KEEP, silent = false))
+        assertThat(kept.warning).isFalse()
+        assertThat(kept.video).isEqualTo(VideoAnswer.KEEP)
+    }
+
+    @Test
+    fun `the rail's sheet closes when the rail is shown for good`() {
+        fun rail(shown: Boolean) = DeckEvent.Configure { it.copy(showRail = shown) }
+        val open = start.after(rail(false), DeckEvent.ToggleSheet(Sheet.Rail))
+        assertThat(open.after(DeckEvent.Configure { it.copy(answerHome = false) }).sheet).isEqualTo(Sheet.Rail)
+        assertThat(open.after(rail(true)).sheet).isNull()
+    }
 }

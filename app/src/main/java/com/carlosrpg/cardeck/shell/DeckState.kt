@@ -48,6 +48,8 @@ data class DeckState(
     val moving: Boolean = false,
     /** Until the car stops. Null: not asked yet. */
     val video: VideoAnswer? = null,
+    /** A video app that waits for the answer to open over the whole screen. */
+    val fullScreen: String? = null,
 ) {
     /** The active layout, in reading order. One window for each app: the first card that comes to it keeps it. */
     private val layout: List<Spot> by lazy {
@@ -74,7 +76,12 @@ data class DeckState(
     fun canShow(id: AppCardId, app: String) = app in installed && layout.takeWhile { it.card != id }.none { it.app == app }
 
     /** The question about video in motion is on the screen. */
-    val warning get() = moving && page == null && video == null && config.videoWarning && windows.keys.any(config::isVideoApp)
+    val warning
+        get() = fullScreen != null ||
+            moving && page == null && video == null && config.videoWarning && windows.keys.any(config::isVideoApp)
+
+    /** Before [app] opens over the whole screen, where its picture cannot be covered: "only audio" does not answer that. */
+    fun mustAsk(app: String) = moving && video != VideoAnswer.KEEP && config.videoWarning && config.isVideoApp(app)
 
     /** The picture of [app] is covered, and its sound goes on. */
     fun isQuiet(app: String) = moving && video == VideoAnswer.AUDIO && config.isVideoApp(app)
@@ -97,6 +104,9 @@ sealed interface DeckEvent {
 
     /** Any app, over the whole centre. */
     data class OpenApp(val app: String) : DeckEvent
+
+    /** Asks about video in motion before [app] opens over the whole screen. */
+    data class AskFullScreen(val app: String) : DeckEvent
 
     /** The app picked in a card's switcher. */
     data class Choose(val card: AppCardId, val app: String) : DeckEvent
@@ -124,12 +134,12 @@ data class Step(val state: DeckState, val back: Boolean = false)
 
 /** The whole behaviour of the shell. Pure. */
 fun DeckState.on(event: DeckEvent): Step {
-    val layout = copy(page = null, sheet = null, centre = null, zoom = null)
+    val layout = copy(page = null, sheet = null, centre = null, zoom = null, fullScreen = null)
     return when (event) {
         DeckEvent.Home -> layout
         DeckEvent.Back -> when {
             // The careful answer.
-            warning -> copy(video = VideoAnswer.AUDIO)
+            warning -> return on(DeckEvent.Video(VideoAnswer.AUDIO, silent = false))
             sheet != null -> copy(sheet = null)
             page != null -> copy(page = null)
             else -> return Step(this, back = true)
@@ -140,6 +150,7 @@ fun DeckState.on(event: DeckEvent): Step {
         is DeckEvent.ToggleSheet -> copy(sheet = event.sheet.takeIf { it != sheet })
         DeckEvent.CloseSheet -> copy(sheet = null)
         is DeckEvent.OpenApp -> layout.copy(centre = event.app, closed = closed - event.app)
+        is DeckEvent.AskFullScreen -> copy(fullScreen = event.app)
         is DeckEvent.Choose -> if (!canShow(event.card, event.app)) this else {
             copy(config = config.chooseApp(event.card.id, event.app), sheet = null, closed = closed - event.app)
         }
@@ -148,9 +159,15 @@ fun DeckState.on(event: DeckEvent): Step {
         is DeckEvent.Closed -> copy(closed = closed + event.apps, centre = centre.takeIf { it !in event.apps })
         is DeckEvent.Reopen -> copy(closed = closed - event.app)
         // The answer is for one drive: the next time the car moves it asks again.
-        is DeckEvent.Moving -> copy(moving = event.on, video = video.takeIf { event.on })
-        is DeckEvent.Video -> copy(video = event.answer, config = if (event.silent) config.copy(videoWarning = false) else config)
-        is DeckEvent.Configure -> copy(config = event.change(config))
+        is DeckEvent.Moving -> copy(moving = event.on, video = video.takeIf { event.on }, fullScreen = fullScreen.takeIf { event.on })
+        is DeckEvent.Video -> copy(
+            // For the whole screen "audio" means that the app does not open: nothing changes for the cards.
+            video = if (fullScreen != null && event.answer == VideoAnswer.AUDIO) video else event.answer, fullScreen = null,
+            config = if (event.silent) config.copy(videoWarning = false) else config,
+        )
+        is DeckEvent.Configure -> event.change(config).let { new ->
+            copy(config = new, sheet = sheet.takeUnless { it == Sheet.Rail && new.showRail })
+        }
         is DeckEvent.Installed -> copy(installed = event.apps)
         is DeckEvent.Turned -> copy(grid = event.grid, sheet = null)
     }.let(::Step)

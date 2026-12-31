@@ -130,6 +130,7 @@
     <string name="video_text">Watching the video while driving can cause an accident. It is only for the passengers.</string>
     <string name="video_check">Do not show again. I take the responsibility and the risk.</string>
     <string name="video_audio">Audio only</string>
+    <string name="video_not_open">Do not open</string>
     <string name="video_keep">Keep the video</string>
     <string name="gallery_icons">Icons</string>
     <string name="car_title">The car\'s values</string>
@@ -234,7 +235,7 @@
     <string name="quick_drive">Drive mode</string>
     <string name="quick_drive_now">Mode %1$s</string>
     <string name="quick_battery">Battery mode</string>
-    <string name="quick_battery_now">Battery %1$s</string>
+    <string name="quick_battery_now">Battery: %1$s</string>
     <string name="quick_regen">Regen</string>
     <string name="quick_regen_now">Regen %1$s</string>
     <string name="quick_recirculation">Recirc.</string>
@@ -248,7 +249,6 @@
     <string name="app_change">Change the app of %1$s</string>
     <string name="app_options">Options of %1$s</string>
     <string name="app_in_other_card">In another card</string>
-    <string name="app_not_installed">Not installed</string>
     <string name="app_opening">Opening %1$s…</string>
     <string name="app_slow">%1$s is taking too long to open.</string>
     <string name="app_gone">%1$s is not installed any more.</string>

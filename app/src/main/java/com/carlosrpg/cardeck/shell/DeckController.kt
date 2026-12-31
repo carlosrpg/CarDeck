@@ -7,8 +7,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -28,9 +26,14 @@ class DeckController(private val store: ConfigStore, private val scope: Coroutin
     /** [installed] reads the packages that can be opened. */
     fun start(installed: suspend () -> Set<String>) {
         scope.launch {
-            _state.value = DeckState(withContext(Dispatchers.IO) { store.load() }, installed())
+            val stored = withContext(Dispatchers.IO) { store.load() }
+            _state.value = DeckState(stored, installed())
             withContext(Dispatchers.IO) {
-                _state.filterNotNull().map { it.config }.distinctUntilChanged().drop(1).collect {
+                // Not "all but the first": the user may have changed it by now.
+                var saved = stored
+                _state.filterNotNull().map { it.config }.collect {
+                    if (it == saved) return@collect
+                    saved = it
                     if (!store.save(it)) Log.w("DeckController", "configuration not saved")
                 }
             }

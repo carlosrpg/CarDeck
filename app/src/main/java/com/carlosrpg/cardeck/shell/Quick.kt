@@ -69,12 +69,13 @@ fun QuickAction.button(service: DeckService, state: DeckState, car: CarState): Q
                 service.deck.apps.fileManager()?.let(service::openApp) ?: service.say(none)
             }
         }
-        // As the car's own launcher: with no phone connected it opens the page of the car's settings to connect one.
-        BuiltinAction.ANDROID_AUTO -> QuickButton(DeckIcon.ANDROID_AUTO, stringResource(R.string.quick_android_auto)) {
-            service.openFullScreen("com.google.android.projection.sink", connectPhone("AA"))
+        // As the car's own launcher: with no phone connected it opens the page of the car's settings to connect one. A projection is not
+        // in the list of apps, so its button names it.
+        BuiltinAction.ANDROID_AUTO -> stringResource(R.string.quick_android_auto).let {
+            QuickButton(DeckIcon.ANDROID_AUTO, it) { service.openFullScreen("com.google.android.projection.sink", connectPhone("AA"), it) }
         }
-        BuiltinAction.CARPLAY -> QuickButton(DeckIcon.CARPLAY, stringResource(R.string.quick_carplay)) {
-            service.openFullScreen("com.desaysv.vehicle.carplayapp", connectPhone("CP"))
+        BuiltinAction.CARPLAY -> stringResource(R.string.quick_carplay).let {
+            QuickButton(DeckIcon.CARPLAY, it) { service.openFullScreen("com.desaysv.vehicle.carplayapp", connectPhone("CP"), it) }
         }
         BuiltinAction.DRIVE_MODE ->
             choice(BuiltinAction.DRIVE_MODE, DeckIcon.DRIVE_MODE, car.driveMode?.label, R.string.quick_drive_now, R.string.quick_drive)
@@ -97,7 +98,7 @@ fun QuickAction.button(service: DeckService, state: DeckState, car: CarState): Q
     }
 }
 
-/** **Unverified** on the car. */
+/** Not yet seen on the car. */
 private fun connectPhone(which: String) = Intent("com.desaysv.setting.ACTION_LINK_DEVICE_SETTING_$which")
     .setClassName("com.desaysv.setting", "com.desaysv.setting.ui.activity.SettingActivity")
 

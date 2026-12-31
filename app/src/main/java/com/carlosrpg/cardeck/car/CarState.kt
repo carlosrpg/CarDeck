@@ -121,13 +121,13 @@ enum class Item(
     RECIRCULATION(HVAC, ClimateSwitch.RECIRCULATION.item, CarGroup.CLIMATE, R.string.car_recirculation, value = { it.recirculation }),
     SYNC(HVAC, ClimateSwitch.SYNC.item, CarGroup.CLIMATE, R.string.car_sync, value = { it.sync }),
 
-    /** `ID_AC_MAX_FRONT_DEFOREST`: reads 1 = on, written 1 = on, 2 = off, by the stock climate panel. **Unverified** on the car. */
+    /** `ID_AC_MAX_FRONT_DEFOREST`: reads 1 = on, written 1 = on, 2 = off, by the stock climate panel. Not yet seen on the car. */
     DEFROST(HVAC, 24, CarGroup.CLIMATE, R.string.car_defrost, value = { it.defrost }),
     OUTSIDE(HVAC, OutsideTempSpec.ITEM_ID, CarGroup.OUTSIDE, R.string.car_outside, "°C", value = { it.outsideTempC }),
 
     DRIVE_MODE(ENERGY, TelemetryIds.ITEM_DRIVE_MODE, CarGroup.MODES, R.string.car_drive_mode, value = { it.driveMode }),
 
-    /** `ID_HCU_POWER_MODE`: 3 is "EV+" for the stock settings. **Unverified** on the car. */
+    /** `ID_HCU_POWER_MODE`: 3 is "EV+" for the stock settings. Not yet seen on the car. */
     POWER_MODE(ENERGY, 9, CarGroup.MODES, R.string.car_ev_plus, value = { it.evPlus }),
     BATTERY_MODE(ENERGY, NewEnergyIds.ITEM_SOC_MANAGER_TYPE, CarGroup.MODES, R.string.car_battery_mode, value = { it.batteryMode }),
     HOLD_TARGET(ENERGY, NewEnergyIds.ITEM_SOC_TARGET, CarGroup.MODES, R.string.car_hold_target, "%", value = { it.holdTarget }),
@@ -149,7 +149,7 @@ enum class Item(
     /** `ID_TIRE_PRESSURE`: a byte per wheel, see [tyreKpa]. The owner has seen them right in QuickSettings. */
     TYRES(READONLY, 140, CarGroup.TYRES, R.string.car_tyres, "kPa", true, { it.tyreKpa }),
 
-    /** `ID_TIRE_PRESSURE_WARNING`: one bit per wheel, as the stock settings and launcher read it. **Unverified** on the car. */
+    /** `ID_TIRE_PRESSURE_WARNING`: one bit per wheel, as the stock settings and launcher read it. Not yet seen on the car. */
     TYRE_WARNING(READONLY, 95, CarGroup.TYRES, R.string.car_tyre_warning, value = { it.tyreAlerts }),
 
     ODOMETER(READONLY, ReadOnlyCounters.ITEM_GRAND_TOTAL_KM, CarGroup.TRIP, R.string.car_odometer, "km", true, { it.odometerKm }),

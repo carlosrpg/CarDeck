@@ -35,7 +35,7 @@ private enum class Way { INTENT, TASK }
 /**
  * Puts real apps in freeform windows over their cells, as docs/ARCHITECTURE.md says ("App windows"). An app with no task is started
  * with the launcher's own intent; one that has a task is moved by its id, since Android ignores new bounds in an intent for a window
- * that is already freeform. Neither makes a second task. Unverified on the car.
+ * that is already freeform. Neither makes a second task. Not yet seen on the car.
  */
 class WindowEngine(
     private val context: Context,
@@ -54,6 +54,11 @@ class WindowEngine(
     /** Packages being moved now, which may be anywhere for a moment, and where to. */
     val arranging: StateFlow<Map<String, PxRect>> = _arranging.asStateFlow()
 
+    /** Apps that were on the screen before those of the last [arrange], and may be under them: never a screen of theirs. */
+    var others = emptySet<String>()
+        private set
+    private var last = emptySet<String>()
+
     /**
      * Makes the screen show exactly these apps. [targets]: package name, or `package/class`, to pixels; they must not overlap. For a
      * zoomed card, or an app opened in the centre, ask for that one app over the centre; to return, ask for the layout again.
@@ -70,8 +75,12 @@ class WindowEngine(
         val plan = Arrangement(places, usable)
         // Those still in place: another package there is a screen of theirs.
         val asked = places.filterTo(mutableMapOf()) { (p, at) -> _placed.value[p]?.near(at) == true }
-        val others = look()?.apps.orEmpty().filter { w -> asked.values.none { it.holds(w.bounds) } }.mapNotNull { it.packageName }
-        val before = (others + _placed.value.keys + late - byPackage.keys).toSet()
+        val outside = look()?.apps.orEmpty().filter { w -> asked.values.none { it.holds(w.bounds) } }.mapNotNull { it.packageName }
+        // Asked again for the same apps: what was under them still is.
+        val kept = if (byPackage.keys == last) others else emptySet()
+        val before = kept + outside + _placed.value.keys + late - byPackage.keys
+        others = before
+        last = byPackage.keys.toSet()
         val ways = mutableMapOf<String, Way>()
         val steps = byPackage.keys.associateWith { mutableListOf<String>() }
         fun outcomeBounds() = byPackage.keys.mapNotNull { p -> plan.boundsOf(p)?.let { p to it } }.toMap()
@@ -159,6 +168,8 @@ class WindowEngine(
     /** Forgets the apps: the deck no longer floats. */
     fun release() {
         _placed.value = emptyMap()
+        others = emptySet()
+        last = emptySet()
     }
 
     /** The backdrop in front of every app. Null, or what went wrong. */

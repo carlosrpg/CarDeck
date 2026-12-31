@@ -92,4 +92,18 @@ class GeometryTest {
         assertThat(r.near(PxRect(100, 100, 500, 510))).isFalse()
         assertThat(r.near(PxRect(110, 110, 490, 490))).isFalse()
     }
+
+    @Test
+    fun `an app's header covers Android's title bar, or is above the window when there is none, always inside the cell`() {
+        for (caption in listOf(57, 100, 0)) {
+            val frame = DeckFrame(screens[0], bars[0], cover = true, DriverSide.LEFT, caption = caption)
+            val whole = frame.grid.whole
+            val header = frame.header(frame.window(whole))
+            assertThat(header.height).isAtLeast(76)
+            assertThat(header.height).isAtLeast(caption)
+            assertThat(header).isEqualTo(frame.cell(whole).copy(bottom = header.bottom))
+            assertThat(frame.window(whole).overlaps(header)).isEqualTo(caption > 0)
+            assertThat(frame.window(whole).bottom).isEqualTo(frame.cell(whole).bottom)
+        }
+    }
 }

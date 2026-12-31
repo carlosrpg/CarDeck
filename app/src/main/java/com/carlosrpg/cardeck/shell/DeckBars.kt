@@ -24,6 +24,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -76,7 +77,8 @@ fun Strip(service: DeckService, state: DeckState) = OnWallpaper {
         val shown = state.config.showRail
         val rail = @Composable {
             IconButton(
-                DeckIcon.RAIL, stringResource(if (shown) R.string.rail_hide else R.string.rail_show), size = 24, fill = Color.Transparent,
+                DeckIcon.RAIL, stringResource(if (shown) R.string.rail_hide else R.string.rail_show), Modifier.mirrored(state), size = 24,
+                fill = Color.Transparent,
             ) { service.controller.send(DeckEvent.Configure { it.copy(showRail = !shown) }) }
         }
         if (left) rail()
@@ -95,6 +97,9 @@ fun Strip(service: DeckService, state: DeckState) = OnWallpaper {
     }
 }
 
+/** The rail in the icon is on the driver's side too. */
+private fun Modifier.mirrored(state: DeckState) = scale(if (state.config.driverSide == DriverSide.LEFT) 1f else -1f, 1f)
+
 private fun statusOf(context: Context): Status {
     val now = LocalDateTime.now()
     val locale = Locale.getDefault()
@@ -105,7 +110,7 @@ private fun statusOf(context: Context): Status {
     return Status(DateTimeFormatter.ofPattern(hours, locale).format(now), date, phoneConnected(context), wifi)
 }
 
-/** The car is the headset of the phone, in profiles that Android 11 does not name. **Unverified** on the car. */
+/** The car is the headset of the phone, in profiles that Android 11 does not name. Not yet seen on the car. */
 @SuppressLint("MissingPermission")
 private fun phoneConnected(context: Context): Boolean {
     if (context.checkSelfPermission(Manifest.permission.BLUETOOTH) != PackageManager.PERMISSION_GRANTED) return false
@@ -163,13 +168,15 @@ fun Dock(service: DeckService, state: DeckState) = OnWallpaper {
         val step = if (wide) Modifier.weight(288f).padding(horizontal = 6.dp) else Modifier
         val rail = @Composable {
             IconButton(
-                DeckIcon.RAIL, stringResource(R.string.rail_open_now), Modifier.width(64.dp).height(72.dp), state.sheet == Sheet.Rail,
+                DeckIcon.RAIL, stringResource(R.string.rail_open_now), Modifier.mirrored(state).width(64.dp).height(72.dp),
+                state.sheet == Sheet.Rail,
             ) {
                 controller.send(DeckEvent.ToggleSheet(Sheet.Rail))
             }
         }
         if (opener && state.config.driverSide == DriverSide.LEFT) rail()
-        val name = state.centre?.let { appName(it) } ?: state.config.currentLayout.title()
+        val name = state.centre?.let { appName(it) } ?: state.zoom?.let(state.config::appCard)?.title()
+            ?: state.config.currentLayout.title()
         val chosen = if (state.centre == null) state.config.selected else -1
         val pager = if (wide) Modifier.weight(380f).padding(horizontal = 6.dp) else if (opener) Modifier.width(210.dp) else Modifier
         Pager(name, state.config.active.size, chosen, pager) { controller.send(DeckEvent.Turn(it)) }

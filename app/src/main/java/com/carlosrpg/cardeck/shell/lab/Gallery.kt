@@ -31,7 +31,7 @@ import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.model.BuiltinCard
 import com.carlosrpg.cardeck.model.Skin
 import com.carlosrpg.cardeck.model.ThemeMode
-import com.carlosrpg.cardeck.theme.AppChip
+import com.carlosrpg.cardeck.theme.AppHeader
 import com.carlosrpg.cardeck.theme.BigButton
 import com.carlosrpg.cardeck.theme.CheckRow
 import com.carlosrpg.cardeck.theme.DeckBar
@@ -284,8 +284,8 @@ private fun Lists() = SheetFrame(stringResource(R.string.gallery_lists), Modifie
     ToggleRow(stringResource(R.string.gallery_widgets), widgets, filled = true) { widgets = it }
     Row(horizontalArrangement = spacedBy(Space.gap)) {
         TextLine(text, stringResource(R.string.search), Modifier.weight(1f), DeckIcon.SEARCH) { text = it }
-        AppChip({ Glyph(DeckIcon.NAVIGATE) }, "Waze", stringResource(R.string.gallery_app_label), many = true) {}
     }
+    AppHeader({ Glyph(DeckIcon.NAVIGATE) }, "Waze", stringResource(R.string.gallery_app_label), Modifier.fillMaxWidth().height(48.dp)) {}
 }
 
 @Composable

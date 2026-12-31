@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,10 +36,16 @@ class Apps(private val context: Context, private val scope: CoroutineScope) {
     val installed: StateFlow<List<InstalledApp>> = _installed.asStateFlow()
     private var reading: Job? = null
 
+    /** Packages whose name and icon have to be read again. Main thread only. */
+    private val changed = HashSet<String>()
+
     /** From the main thread. [onChange] gets the packages after an app was installed or removed. */
     fun start(onChange: (Set<String>) -> Unit) {
         val changes = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) = refresh(onChange)
+            override fun onReceive(context: Context, intent: Intent) {
+                intent.data?.schemeSpecificPart?.let(changed::add)
+                refresh(onChange)
+            }
         }
         val filter = IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply {
             addAction(Intent.ACTION_PACKAGE_REMOVED)
@@ -55,13 +62,17 @@ class Apps(private val context: Context, private val scope: CoroutineScope) {
             // An update is a removal and an addition.
             delay(SETTLE_MS)
             onChange(packages())
+            val stale = changed.toSet()
+            val known = _installed.value.filter { it.packageName !in stale }.associateBy { it.packageName }
             _installed.value = withContext(Dispatchers.IO) {
                 val byName = compareBy(Collator.getInstance()) { app: InstalledApp -> app.name }
                 launchers().map { app ->
+                    ensureActive()
                     val pm = context.packageManager
-                    InstalledApp(app.packageName, app.loadLabel(pm).toString(), icon(app), isResizable(app))
+                    known[app.packageName] ?: InstalledApp(app.packageName, app.loadLabel(pm).toString(), icon(app), isResizable(app))
                 }.sortedWith(byName)
             }
+            changed -= stale
         }
     }
 

@@ -43,6 +43,7 @@ class ContrastTest {
                 walls.forEach { wall -> surface("$name card $i on ${wall.hex()}", colors, colors.card.compositeOver(wall)) }
             }
             surface("$name solid", palette.base, palette.base.solid)
+            surface("$name notice", palette.base, palette.base.card.compositeOver(palette.base.solid))
             walls.forEach { surface("$name dock", palette.dock, palette.dock.dock.compositeOver(it)) }
             check("$name open page's button", palette.base.background, palette.base.text)
             // The status strip is at the top of the wallpaper: the sky's first colour, no crossing bands.

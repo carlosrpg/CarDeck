@@ -169,7 +169,7 @@ class CarRepository(
         }
     }
 
-    /** The windscreen's. **Unverified** on the car: item and codes are those of the stock climate panel. */
+    /** The windscreen's. Not yet seen on the car: item and codes are those of the stock climate panel. */
     suspend fun setDefrost(on: Boolean) = tap(CarGroup.CLIMATE, gate = { openGate(it.defrost) }) {
         Order(Control.DEFROST, CarGroup.CLIMATE, HVAC, Item.DEFROST.id, if (on) 1 else 2) { it.copy(defrost = on) }
     }
@@ -177,7 +177,7 @@ class CarRepository(
     // Car mode
 
     /**
-     * **The car probably covers the deck after this one** (seen in its firmware, unverified on the car): its settings app answers any
+     * **The car probably covers the deck after this one** (not yet seen on the car): its settings app answers any
      * change of the mode with a full-screen picker, which closes after 5 s without a touch. So offer the modes side by side, not as a
      * button that cycles: the picker would be over it at the first tap.
      */

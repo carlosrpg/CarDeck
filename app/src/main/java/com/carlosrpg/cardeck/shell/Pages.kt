@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -37,7 +36,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.apps.search
 import com.carlosrpg.cardeck.model.AppCardId
@@ -95,8 +97,9 @@ internal fun AppsPage(service: DeckService, state: DeckState) {
                             } else {
                                 service.openApp(app.packageName)
                             }
-                        },
-                    spacedBy(8.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
+                        }
+                        .padding(top = 8.dp),
+                    spacedBy(8.dp), Alignment.CenterHorizontally,
                 ) {
                     Box {
                         AppIcon(app.packageName, 88)
@@ -121,25 +124,16 @@ internal fun OpenAppsPage(service: DeckService, state: DeckState) {
     val config = state.config
     val portrait = state.grid == Grid.PORTRAIT
     // Android tells nobody that a task has come or gone.
+    val lifecycle = LocalLifecycleOwner.current
     val open by produceState<List<String>?>(null, state.closed) {
-        while (true) {
-            value = service.openApps()
-            delay(1_500)
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                value = service.openApps()
+                delay(1_500)
+            }
         }
     }
-    var closing by remember { mutableStateOf(emptySet<String>()) }
-    fun close(apps: Set<String>) {
-        closing = apps
-        service.close(apps)
-    }
-    // Whether Android ended them is only seen a moment later.
-    val still = stringResource(R.string.open_still)
-    LaunchedEffect(closing) {
-        if (closing.isEmpty()) return@LaunchedEffect
-        delay(3_500)
-        if (service.openApps().any { it in closing }) service.say(still)
-        closing = emptySet()
-    }
+    val closing by service.closing.collectAsStateWithLifecycle()
     SheetFrame(stringResource(R.string.open_layouts), Modifier.fillMaxSize()) {
         Row(horizontalArrangement = spacedBy(14.dp)) {
             config.active.forEachIndexed { i, id ->
@@ -157,7 +151,7 @@ internal fun OpenAppsPage(service: DeckService, state: DeckState) {
         val apps = open ?: return@SheetFrame
         Row(Modifier.fillMaxWidth(), spacedBy(Space.gap), Alignment.CenterVertically) {
             Heading(stringResource(R.string.open_apps), Modifier.weight(1f))
-            if (apps.isNotEmpty()) BigButton(stringResource(R.string.open_close_all)) { close(apps.toSet()) }
+            if (apps.isNotEmpty()) BigButton(stringResource(R.string.open_close_all)) { service.close(apps.toSet()) }
         }
         if (apps.isEmpty()) Words(stringResource(R.string.open_none), size = 20, color = DeckTheme.colors.muted)
         LazyVerticalGrid(
@@ -177,7 +171,7 @@ internal fun OpenAppsPage(service: DeckService, state: DeckState) {
                         DeckIcon.CLOSE, stringResource(R.string.open_close, name),
                         Modifier.align(Alignment.CenterEnd).padding(end = 8.dp).size(64.dp),
                         enabled = app !in closing, fill = Color.Transparent,
-                    ) { close(setOf(app)) }
+                    ) { service.close(setOf(app)) }
                 }
             }
         }

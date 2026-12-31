@@ -44,7 +44,8 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
         panes = state.spots.filter { it.app == null || it.app in state.closed }.associate { key(it) to it.cell },
         focus = Scene.SHEET.takeIf { state.page == Page.APPS },
         strip = { Strip(service, state) },
-        rail = { Rail(service, state) },
+        // Under a page the windows stay where they were when a setting moves the rail: they must not show behind it.
+        rail = { OnWallpaper { Rail(service, state) } },
         dock = { Dock(service, state) },
         pane = { id -> state.spots.find { key(it) == id }?.let { Pane(it) } },
         missing = { Missing(service, state, it) },
@@ -62,8 +63,9 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
     @Composable
     private fun Pane(spot: Spot) = when (val card = spot.card) {
         is BuiltinCard -> CardContent(card, CellSize(spot.cell.cols, spot.cell.rows), this)
-        else -> if (spot.app == null) Empty(service, card as AppCardId, config) else {
+        else -> if (spot.app == null) Empty(service, state, card as AppCardId) else Box {
             Gone(service, spot.app) { service.controller.send(DeckEvent.Reopen(spot.app)) }
+            Header(service, state, spot.app, card as AppCardId?)
         }
     }
 
@@ -94,16 +96,19 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
 
     @Composable
     private fun Warning() {
+        val whole = state.fullScreen
         var silent by remember { mutableStateOf(false) }
         fun answer(answer: VideoAnswer) {
             service.controller.send(DeckEvent.Video(answer, silent))
+            if (whole != null && answer == VideoAnswer.KEEP) service.openFullScreen(whole)
         }
         DialogFrame(
             stringResource(R.string.video_title), stringResource(R.string.video_text),
             extra = { CheckRow(stringResource(R.string.video_check), silent) { silent = it } },
             actions = {
                 val button = Modifier.weight(1f).fillMaxHeight()
-                BigButton(stringResource(R.string.video_audio), button, main = true) { answer(VideoAnswer.AUDIO) }
+                val careful = stringResource(if (whole == null) R.string.video_audio else R.string.video_not_open)
+                BigButton(careful, button, main = true) { answer(VideoAnswer.AUDIO) }
                 BigButton(stringResource(R.string.video_keep), button) { answer(VideoAnswer.KEEP) }
             },
         )
@@ -112,5 +117,10 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
 
 /** An app chosen by the user: over the centre, or over the whole screen when it cannot be in a window or is a phone's projection. */
 fun DeckService.openApp(app: String) {
-    if (app in PROJECTIONS || deck.apps.find(app)?.resizable == false) openFullScreen(app) else controller.send(DeckEvent.OpenApp(app))
+    if (app in PROJECTIONS || deck.apps.find(app)?.resizable == false) openWhole(app) else controller.send(DeckEvent.OpenApp(app))
+}
+
+/** An app chosen by the user, over the whole screen. Video asks first: the deck cannot warn while it is hidden. */
+fun DeckService.openWhole(app: String) {
+    if (controller.state.value?.mustAsk(app) == true) controller.send(DeckEvent.AskFullScreen(app)) else openFullScreen(app)
 }
