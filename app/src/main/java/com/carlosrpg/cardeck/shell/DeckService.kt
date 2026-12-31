@@ -508,6 +508,8 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
 
     /** Closes the deck until it is opened again, and gives the screen back to the car's launcher. */
     fun leave() {
+        // Without the deck nobody would give the cluster back.
+        deck.cluster.leave()
         past = Past()
         stopFloating()
         controller.send(DeckEvent.Home)

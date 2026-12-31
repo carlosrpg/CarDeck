@@ -46,7 +46,7 @@ either missing the deck does not float: `BackdropActivity` shows what is missing
 |---|---|
 | `appops set --user 10 com.carlosrpg.cardeck SYSTEM_ALERT_WINDOW allow` | The panes, and starting apps from the background |
 | `pm grant --user 10 com.carlosrpg.cardeck android.permission.WRITE_SECURE_SETTINGS` | The app switches its own accessibility service on, and again after a force-stop; the other services stay in the list |
-| `pm grant --user 10 com.carlosrpg.cardeck android.permission.DUMP` and `... PACKAGE_USAGE_STATS` | Recommended: moving an app that is already open ("App windows"). Without them the deck floats, but such an app may be refused its card |
+| `pm grant --user 10 com.carlosrpg.cardeck android.permission.DUMP` and `... PACKAGE_USAGE_STATS` | Recommended: moving an app that is already open ("App windows"). Without them the deck floats, but such an app may be refused its card. `DUMP` is also for seeing what is on the cluster: without it nothing is put there |
 | `cmd notification allow_listener com.carlosrpg.cardeck/.notifications.DeckNotificationListener 10` | The media of the apps and the next turn. Without it: only the car's own media, and no route |
 | `pm grant --user 10 com.carlosrpg.cardeck android.permission.ACCESS_COARSE_LOCATION`, the same with `ACCESS_FINE_LOCATION` and `ACCESS_BACKGROUND_LOCATION` | The weather, and the GPS speed as one more reason to refuse. Without them: neither |
 
@@ -119,6 +119,31 @@ While the deck is open and its accessibility service is not there, the service o
 When another app was in front, Android may drop the service instead of starting it again; the accessibility service comes back all the
 same, and the app then starts the deck's service itself. What was kept counts only until the car starts again (Android's count of starts):
 after that, the setting above decides. Coming back sends nothing to the car.
+
+### The cluster
+
+The instrument cluster is a second Android display (2, else another of 1920x720; never any other) that the car draws inside its own panel, in
+an oval, and only in its navigation view. `ClusterControl` asks the car for that view and gives it back (`ClusterNavigation` of carbus),
+opens the map's own cluster window there and lays the widgets over it (`ClusterOverlay`). The decisions are the pure `ClusterState.on`.
+The requests and their order are those of QuickSettings; CarDeck's own use of them is not yet seen on the car.
+
+- **Only a tap asks for the view.** Asked again while it is up the cluster leaves it, and the car does not tell which view is on: so it is
+  asked for once, and to be sure one chooses the car's own panel first. That choice is always sent, also when the deck has nothing there.
+- **Every failure of what is there gives the car's panel back**: the display, the map's or the widgets' window is gone, the map did not open in
+  15 s, the windows cannot be read for 15 s, another app came, the car or Android refused. So does leaving CarDeck. That request is repeated
+  every 2 s until it goes out, and until then no other choice is taken. A second choice that cannot be shown (not installed, not open) leaves
+  the first one there, and widgets that Android refuses leave the map.
+- A request has 2 s. One that hangs cannot be stopped: nothing else is asked until it ends, then the car's panel is.
+- **After a kill** what was there is kept in a small file. If it is still there the widgets are drawn again and the car is asked nothing;
+  otherwise, after a new start of the car, or after the third kill without a tap between, the panel is given back.
+- **Only builds with a cluster window** (the patched Waze and Google Maps), and only while the app is open on the centre screen, or that
+  window closes itself. Google Maps' is never closed by the deck: opened again during a route it would not show the route.
+- **Two apps must not drive it.** Before the request and every 2 s the deck looks at the windows of that display (`dumpsys window`, which
+  needs the DUMP permission; without it the deck refuses). QuickSettings' widgets, the patched Android Auto or any other installed app
+  there: refused, or given back. Giving back switches the cluster for both, so an app that comes while the deck shows something loses the
+  view too. It cannot see QuickSettings' settings "Navigation on the cluster" and "Waze on both screens", which open the
+  same map windows; the page asks to leave them off.
+- "Widgets only" has a black ground, because Google Maps may have opened its window there by itself.
 
 ### App windows
 
@@ -288,7 +313,8 @@ Wiring is by hand in `DeckApp` (no DI library). Feeds are started only while som
   windows").
 - **Cluster** button: page to choose what the instrument cluster shows: the car's own view, Waze, Google Maps, widgets only; and
   widgets over the map on/off. The widgets have six places, three at each side (`CLUSTER_WIDGETS`), one widget in each; the middle is the
-  map's own. A tap on a place in the picture chooses it. **Nothing reaches the cluster yet**: the page says that it only keeps the choice.
+  map's own. A tap on a place in the picture chooses it. A tap on a source switches the cluster
+  ("The cluster"); after a start of the app the choice is only shown, with a button for it.
 - **What people wrote** (messages, and notifications with `message`) is hidden while the car moves, by the same rule as for video: the
   driver sees who and how many, and can listen. The user can allow it on the messages' page, at a stop (`messagesInMotion`, off at first).
   In QuickSettings hiding is a plain setting, whether the car moves or not.

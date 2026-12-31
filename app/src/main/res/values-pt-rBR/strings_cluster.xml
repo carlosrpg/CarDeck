@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cluster_opening">Abrindo no cluster: %1$s…</string>
+    <string name="cluster_on">No cluster agora: %1$s.</string>
+    <string name="cluster_leaving">Devolvendo o cluster ao carro…</string>
+    <string name="cluster_is_car">O CarDeck não está mostrando nada no cluster.</string>
+    <string name="cluster_show">Mostrar no cluster: %1$s</string>
+    <string name="cluster_give_back">Voltar ao painel do carro</string>
+    <string name="cluster_quick_settings">O QuickSettings também pode usar o cluster. Nos ajustes dele, deixe “Navegação no painel” e “Waze nas duas telas” desligados, ou um atrapalha o outro.</string>
+    <string name="cluster_no_app">É preciso a versão do app de mapa feita para o cluster do carro, e ela não está instalada.</string>
+    <string name="cluster_no_display">A tela do cluster não foi encontrada.</string>
+    <string name="cluster_cannot_see">O CarDeck não conseguiu ver o que está no cluster, então deixou o painel do carro. Ele precisa da permissão DUMP, em Ajustes, Permissões.</string>
+    <string name="cluster_taken">%1$s está usando o cluster. Tire o app e os widgets dele de lá primeiro.</string>
+    <string name="cluster_no_answer">O carro não respondeu ao pedido do cluster.</string>
+    <string name="cluster_not_open">Abra o app de mapa nesta tela primeiro.</string>
+    <string name="cluster_map_taken">Outro app pôs o Waze no cluster. Escolha o painel do carro e depois o Waze de novo.</string>
+    <string name="cluster_did_not_open">O mapa não abriu no cluster.</string>
+    <string name="cluster_closed">O mapa fechou no cluster.</string>
+    <string name="cluster_lost_display">A tela do cluster sumiu.</string>
+    <string name="cluster_refused">O Android recusou a janela no cluster.</string>
+    <string name="cluster_interrupted">O CarDeck foi interrompido, então o cluster voltou ao painel do carro.</string>
+    <string name="cluster_no_widgets">O Android recusou os widgets sobre o mapa.</string>
+    <string name="cluster_way_out">Não apareceu? Escolha o painel do carro e depois este de novo.</string>
+</resources>

@@ -19,6 +19,10 @@ import com.carlosrpg.cardeck.apps.Apps
 import com.carlosrpg.cardeck.car.CarRepository
 import com.carlosrpg.cardeck.car.GpsSpeed
 import com.carlosrpg.cardeck.car.MockCar
+import com.carlosrpg.cardeck.cluster.CarCluster
+import com.carlosrpg.cardeck.cluster.ClusterControl
+import com.carlosrpg.cardeck.cluster.ClusterFeeds
+import com.carlosrpg.cardeck.cluster.SimulatedCluster
 import com.carlosrpg.cardeck.media.MediaRepository
 import com.carlosrpg.cardeck.messages.Messages
 import com.carlosrpg.cardeck.model.ConfigStore
@@ -52,6 +56,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -69,6 +74,7 @@ class DeckApp : Application() {
     lateinit var media: MediaRepository private set
     val nav by lazy { NavFeed(this, scope) }
     val weather by lazy { WeatherRepository(this, scope, mock?.let { { simulatedForecast() } }) }
+    lateinit var cluster: ClusterControl private set
 
     private val recorder by lazy {
         TripRecorder(TripStore(filesDir), scope, { at -> car.look { readTrip(it, at) } }, {
@@ -104,6 +110,10 @@ class DeckApp : Application() {
         signals = CarSignals(bus, events)
         car = CarRepository(bus, scope, signals::gear, ::hideClimatePanel, gps = gps::kmh)
         controller = DeckController(ConfigStore(File(filesDir, "deck.json")), scope).apply { start(apps::packages) }
+        cluster = ClusterControl(
+            this, scope, if (mock != null) SimulatedCluster else vendor { CarCluster(this) },
+            ClusterFeeds(controller.state.map { it?.config }.stateIn(scope, SharingStarted.Eagerly, null), car, media.state, weather.state),
+        ).apply { start() }
         apps.start { controller.send(DeckEvent.Installed(it)) }
         scope.launch { DeckAccessibilityService.running.collect { if (it != null) DeckService.startAgain(this@DeckApp) } }
         scope.launch {

@@ -407,7 +407,6 @@
     <string name="trip_b_energy">Trip B, energia</string>
     <string name="trip_b_fuel">Trip B, combustível</string>
     <string name="cluster_title">O que mostrar no cluster</string>
-    <string name="cluster_not_ready">Esta versão só guarda a sua escolha: o cluster ainda não muda.</string>
     <string name="cluster_car">Painel do carro</string>
     <string name="cluster_waze">Waze</string>
     <string name="cluster_google_maps">Google Maps</string>
