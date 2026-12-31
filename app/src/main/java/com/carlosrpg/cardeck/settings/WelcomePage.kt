@@ -37,7 +37,12 @@ import com.carlosrpg.cardeck.theme.Words
 
 internal enum class WelcomeStep(val title: Int, val text: Int) {
     LOOK(R.string.welcome_title, R.string.welcome_look), LAYOUT(R.string.welcome_layout_title, R.string.welcome_layout),
-    PERMISSIONS(R.string.settings_permissions, R.string.welcome_permissions), VIDEO(R.string.video_title, R.string.video_text),
+    PERMISSIONS(R.string.settings_permissions, R.string.welcome_permissions), VIDEO(R.string.video_title, R.string.video_text);
+
+    companion object {
+        /** By the page's [detail]; null: the first. */
+        fun of(detail: String?) = entries.find { it.name == detail } ?: LOOK
+    }
 }
 
 /**
@@ -48,8 +53,7 @@ internal enum class WelcomeStep(val title: Int, val text: Int) {
 internal fun WelcomePage(state: DeckState, send: (DeckEvent) -> Unit) {
     val config = state.config
     val set = SetConfig { change -> send(DeckEvent.Configure { it.change() }) }
-    val step = WelcomeStep.entries.find { it.name == state.detail } ?: WelcomeStep.LOOK
-    fun go(by: Int) = send(DeckEvent.Open(Page.WELCOME, WelcomeStep.entries[step.ordinal + by].name))
+    val step = WelcomeStep.of(state.detail)
     fun finish() {
         set { copy(welcomed = true) }
         send(DeckEvent.Home)
@@ -94,10 +98,10 @@ internal fun WelcomePage(state: DeckState, send: (DeckEvent) -> Unit) {
             val parts = listOf<@Composable () -> Unit>(
                 {
                     BigButton(stringResource(if (last) R.string.welcome_start else R.string.welcome_next), button, main = true) {
-                        if (last) finish() else go(1)
+                        if (last) finish() else send(DeckEvent.Open(Page.WELCOME, WelcomeStep.entries[step.ordinal + 1].name))
                     }
                 },
-                { BigButton(stringResource(R.string.rail_back), button, enabled = step.ordinal > 0) { go(-1) } },
+                { BigButton(stringResource(R.string.rail_back), button, enabled = step.ordinal > 0) { send(DeckEvent.Back) } },
                 { Spacer(Modifier.weight(1f)) },
                 {
                     WelcomeStep.entries.forEach {

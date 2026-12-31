@@ -98,30 +98,25 @@ internal fun Context.editEvent(config: DeckConfig, slot: Int, blank: Boolean = f
 internal fun EditorPage(state: DeckState, editor: Editor, actions: CardActions, covered: Dp, send: (DeckEvent) -> Unit) =
     Box(Modifier.fillMaxSize()) {
         val edit: ((Editor) -> Editor) -> Unit = { send(DeckEvent.Edit(it)) }
-        key(editor.grid) { Stage(state, editor, actions, edit) }
-        when (val panel = editor.panel) {
-            Panel.Add -> CardPicker(state, editor, actions, edit)
-            is Panel.AppForm -> {
-                val card = panel.id?.let(::AppCardId)
-                val spare = card != null && state.config.isSpare(card) && !editor.uses(card)
-                AppCardForm(state.config, panel.id, spare, actions.apps, covered, { edit { it.copy(panel = null) } }, send)
-            }
-            null -> Unit
-        }
-        if (state.leaving != null) DialogFrame(
+        key(editor.grid) { Stage(state, editor, actions, edit, send) }
+        if (editor.adding) CardPicker(state, editor, actions, edit, send)
+        AppCardForm(state, actions.apps, covered, send)
+        if (state.leaving != null && state.form?.isChanged != true) DialogFrame(
             stringResource(R.string.edit_leave_title), stringResource(R.string.edit_leave_text), icon = DeckIcon.EDIT,
             actions = {
                 val button = Modifier.weight(1f).fillMaxHeight()
                 BigButton(stringResource(R.string.save), button, main = true) { send(DeckEvent.EndEdit(save = true)) }
                 BigButton(stringResource(R.string.edit_discard), button) { send(DeckEvent.EndEdit(save = false)) }
-                BigButton(stringResource(R.string.edit_go_on), button) { send(DeckEvent.StayInEditor) }
+                BigButton(stringResource(R.string.edit_go_on), button) { send(DeckEvent.Stay) }
             },
         )
     }
 
 /** The cells and the cards. The other orientation is drawn smaller, in its own proportions. */
 @Composable
-private fun Stage(state: DeckState, editor: Editor, actions: CardActions, edit: ((Editor) -> Editor) -> Unit) = BoxWithConstraints(
+private fun Stage(
+    state: DeckState, editor: Editor, actions: CardActions, edit: ((Editor) -> Editor) -> Unit, send: (DeckEvent) -> Unit,
+) = BoxWithConstraints(
     Modifier.fillMaxSize(), Alignment.Center,
 ) {
     val grid = editor.grid
@@ -201,7 +196,7 @@ private fun Stage(state: DeckState, editor: Editor, actions: CardActions, edit: 
                         .graphicsLayer { if (finger != null) alpha = .85f },
                 ) {
                     CardPicture(id, CellSize(cell.cols, cell.rows), size(place) / scale, state.config, actions, scale)
-                    Tools(id, state.config, tool, size(place), edit)
+                    Tools(id, state.config, tool, size(place), edit, send)
                 }
             }
         }
@@ -235,7 +230,9 @@ private const val SLIDE_MS = 160
 
 /** Over a card: its name, the way out, its apps, and the corner that changes its size, which the stage itself listens to. */
 @Composable
-private fun BoxScope.Tools(id: CardId, config: DeckConfig, tool: Dp, size: DpSize, edit: ((Editor) -> Editor) -> Unit) {
+private fun BoxScope.Tools(
+    id: CardId, config: DeckConfig, tool: Dp, size: DpSize, edit: ((Editor) -> Editor) -> Unit, send: (DeckEvent) -> Unit,
+) {
     val colors = DeckTheme.colors
     val shape = DeckTheme.style.card
     val name = id.title(config)
@@ -260,7 +257,7 @@ private fun BoxScope.Tools(id: CardId, config: DeckConfig, tool: Dp, size: DpSiz
     if (id is AppCardId) IconButton(
         DeckIcon.APPS, stringResource(R.string.edit_apps_of, name),
         Modifier.align(if (low) Alignment.CenterStart else Alignment.TopStart).size(tool, high), fill = colors.solid,
-    ) { edit { it.copy(panel = Panel.AppForm(id.id)) } }
+    ) { send(DeckEvent.OpenForm(id.id, name)) }
     IconButton(
         DeckIcon.CLOSE, stringResource(R.string.edit_remove, name),
         Modifier.align(if (low) Alignment.CenterEnd else Alignment.TopEnd).padding(end = if (low) tool + 6.dp else 0.dp).size(tool, high),
@@ -281,11 +278,11 @@ internal fun EditBar(state: DeckState, editor: Editor, send: (DeckEvent) -> Unit
         val edit: ((Editor) -> Editor) -> Unit = { send(DeckEvent.Edit(it)) }
         val left = editor.leftOut(state.config).map { it.title(state.config) }
         val without = if (left.isEmpty()) null else stringResource(R.string.edit_left_out, left.joinToString())
-        val free = editor.panel == null && state.leaving == null
+        val free = !editor.adding && state.form == null && state.leaving == null
         val parts = listOf<@Composable () -> Unit>(
             {
                 BigButton(stringResource(R.string.edit_card), Modifier.fillMaxHeight(), icon = DeckIcon.PLUS, enabled = free) {
-                    edit { it.copy(panel = Panel.Add, hint = null) }
+                    edit { it.copy(adding = true, hint = null) }
                 }
             },
             {
@@ -308,13 +305,11 @@ internal fun EditBar(state: DeckState, editor: Editor, send: (DeckEvent) -> Unit
                 )
             },
             {
-                BigButton(stringResource(R.string.cancel), Modifier.fillMaxHeight()) {
-                    if (editor.isChanged) send(DeckEvent.Back.takeIf { state.leaving == null } ?: DeckEvent.StayInEditor)
-                    else send(DeckEvent.EndEdit(save = false))
-                }
+                // The topmost thing first, and with a question where something would be lost.
+                BigButton(stringResource(R.string.cancel), Modifier.fillMaxHeight()) { send(DeckEvent.Back) }
             },
             {
-                BigButton(stringResource(R.string.save), Modifier.fillMaxHeight(), main = true) {
+                BigButton(stringResource(R.string.save), Modifier.fillMaxHeight(), main = true, enabled = free) {
                     send(DeckEvent.EndEdit(save = true))
                     without?.let(say)
                 }
@@ -336,7 +331,7 @@ private fun hint(state: DeckState, editor: Editor): Pair<String, Boolean> {
     return when (val hint = editor.hint) {
         null -> stringResource(R.string.edit_how) to false
         is Hint.Added -> stringResource(R.string.edit_added, hint.card.title(state.config)) to false
-        is Hint.LeftOut -> stringResource(R.string.edit_left_out, hint.cards.map { it.title(state.config) }.joinToString()) to true
+        is Hint.LeftOut -> stringResource(R.string.edit_left_out_here, hint.cards.map { it.title(state.config) }.joinToString()) to true
         is Hint.Refused -> stringResource(
             when (hint.why) {
                 Refusal.SWAP_DOES_NOT_FIT -> R.string.edit_no_swap

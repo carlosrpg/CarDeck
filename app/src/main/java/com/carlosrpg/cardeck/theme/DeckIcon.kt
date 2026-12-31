@@ -122,6 +122,7 @@ enum class DeckIcon(private val path: String, private val filled: Boolean = fals
     TURN("M4 3h8v13H4zM15 11h6v8H8v-3"),
     SWAP("M7 4L3 8l4 4M3 8h13M17 12l4 4-4 4M21 16H8"),
     EDIT("M4 20h4L19 9l-4-4L4 16zM13 7l4 4"),
+    RENAME("M4 7V5h10v2M9 5v14M7 19h4M16 5c2 0 3 .6 3 2v10c0 1.4-1 2-3 2M22 5c-2 0-3 .6-3 2M22 19c-2 0-3-.6-3-2"),
     COPY("M9 9h11v11H9zM5 15H4V4h11v1"),
     DELETE("M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"),
     STAR("M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"),

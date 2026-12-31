@@ -467,7 +467,7 @@
     <string name="layout_copy">%1$s, copy</string>
     <string name="layout_edit">Edit</string>
     <string name="layout_new">New layout</string>
-    <string name="layout_ready">Ready-made</string>
+    <string name="layout_ready">From CarDeck</string>
     <string name="layout_of_mine">Mine</string>
     <string name="layout_in_place">%1$s, in place %2$d</string>
     <string name="layout_duplicate">Duplicate %1$s</string>
@@ -486,7 +486,7 @@
     <string name="layouts_restore_title">Restore the ready-made layouts?</string>
     <string name="layouts_restore_text">The bottom bar and the Navigation and Video cards go back to how they were at first. Your own layouts stay in the list.</string>
     <string name="rail_places">Your five buttons</string>
-    <string name="rail_places_how">Tap a button, then what it should be.</string>
+    <string name="rail_places_how">Home, Back, Apps, Open and Settings are fixed. Tap one of your five, then what it should be.</string>
     <string name="rail_actions">Actions</string>
     <string name="rail_apps_too">Apps</string>
     <string name="rail_favourites_how">Choose them and their order</string>
@@ -501,9 +501,9 @@
     <string name="welcome_start">Start</string>
     <string name="edit_card">Card</string>
     <string name="edit_undo">Undo</string>
-    <string name="edit_landscape">See it with the screen lying</string>
-    <string name="edit_portrait">See it with the screen upright</string>
-    <string name="edit_how">Drag a card to move it, its corner to resize it.</string>
+    <string name="edit_landscape">Landscape view</string>
+    <string name="edit_portrait">Portrait view</string>
+    <string name="edit_how">Drag a card to move it; drop it on another to swap them. The corner resizes it.</string>
     <string name="edit_empty">No cards yet. Tap + Card.</string>
     <string name="edit_apps_of">Apps of %1$s</string>
     <string name="edit_remove">Remove %1$s</string>
@@ -514,7 +514,7 @@
     <string name="edit_blocked">It does not fit here.</string>
     <string name="edit_no_swap">The two cards do not fit in each other\'s place.</string>
     <string name="edit_no_space">There is no space for this card. Make another one smaller first.</string>
-    <string name="edit_no_cards">A layout needs at least one card, with the screen upright and lying.</string>
+    <string name="edit_no_cards">A layout needs at least one card in portrait and one in landscape.</string>
     <string name="edit_added">%1$s is in the layout.</string>
     <string name="edit_left_out">No space the other way for: %1$s</string>
     <string name="edit_moving">Layouts are edited with the car stopped</string>
@@ -536,6 +536,11 @@
     <string name="form_create">Create</string>
     <string name="gallery_editor">Editor</string>
     <string name="gallery_welcome">First steps</string>
+    <string name="edit_left_out_here">Did not fit here: %1$s</string>
+    <string name="layout_name">Name</string>
+    <string name="form_app_missing">%1$s, not installed</string>
+    <string name="form_delete_text">The card is deleted for good. Its apps stay installed.</string>
+    <string name="form_drop_title">Discard what you changed?</string>
     <plurals name="new_count">
         <item quantity="one">%1$d new</item>
         <item quantity="other">%1$d new</item>

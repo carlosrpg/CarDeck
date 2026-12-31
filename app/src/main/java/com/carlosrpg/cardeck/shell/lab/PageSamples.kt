@@ -31,7 +31,6 @@ import com.carlosrpg.cardeck.editor.EditBar
 import com.carlosrpg.cardeck.editor.Editor
 import com.carlosrpg.cardeck.editor.EditorPage
 import com.carlosrpg.cardeck.editor.Hint
-import com.carlosrpg.cardeck.editor.Panel
 import com.carlosrpg.cardeck.messages.Answer
 import com.carlosrpg.cardeck.messages.MessagesPage
 import com.carlosrpg.cardeck.messages.MessagesState
@@ -43,6 +42,7 @@ import com.carlosrpg.cardeck.model.DragKind
 import com.carlosrpg.cardeck.model.DriverSide
 import com.carlosrpg.cardeck.model.Drop
 import com.carlosrpg.cardeck.model.Grid
+import com.carlosrpg.cardeck.model.Preset
 import com.carlosrpg.cardeck.model.Refusal
 import com.carlosrpg.cardeck.notifications.Alerts
 import com.carlosrpg.cardeck.notifications.AlertsPage
@@ -51,6 +51,7 @@ import com.carlosrpg.cardeck.settings.SettingsPage
 import com.carlosrpg.cardeck.settings.SettingsTab
 import com.carlosrpg.cardeck.settings.WelcomePage
 import com.carlosrpg.cardeck.settings.WelcomeStep
+import com.carlosrpg.cardeck.shell.Ask
 import com.carlosrpg.cardeck.shell.DeckEvent
 import com.carlosrpg.cardeck.shell.DeckState
 import com.carlosrpg.cardeck.shell.Page
@@ -121,7 +122,11 @@ internal fun PageSamples(grid: Grid) {
         val which = PAGES.getOrNull(page)
         val driver = DeckState(DeckConfig(driverSide = side), installed.value.map { it.packageName }.toSet(), grid)
         when (page) {
-            5 -> items(SettingsTab.entries) { DeckSample(driver.copy(page = Page.SETTINGS, detail = it.name), moving) }
+            5 -> {
+                val settings = driver.copy(page = Page.SETTINGS, moving = moving)
+                items(SettingsTab.entries) { DeckSample(settings.copy(detail = it.name), moving) }
+                items(questions(settings)) { DeckSample(it, moving) }
+            }
             6 -> items(WelcomeStep.entries) { DeckSample(driver.copy(page = Page.WELCOME, detail = it.name), moving) }
             7 -> items(editors(driver)) { DeckSample(it, moving) }
         }
@@ -176,7 +181,7 @@ private fun DeckSample(start: DeckState, moving: Boolean) {
         Box(if (portrait) Modifier.size(769.dp, 1022.dp) else Modifier.size(1069.dp, 722.dp)) {
             when {
                 editor != null -> EditorPage(state, editor, actions, 0.dp, send)
-                state.page == Page.SETTINGS -> SettingsPage(state, installed, 0.dp, send, {}, {})
+                state.page == Page.SETTINGS -> SettingsPage(state, installed, 0.dp, send, {}, {}, {})
                 state.page == Page.WELCOME -> WelcomePage(state, send)
                 // Closed, or gone to a page that is not part of this.
                 else -> BigButton(stringResource(R.string.try_again)) { state = start }
@@ -196,11 +201,24 @@ private fun editors(state: DeckState): List<DeckState> {
     }
     val without = plain.remove(plain.draft.cards.keys.last())
     val all = listOf(plain, without) + Drop.entries.mapNotNull { drop -> drags.find { it.draft.drop == drop } } + listOf(
-        plain.turn(config, state.grid.other), plain.copy(hint = Hint.Refused(Refusal.NO_FREE_SPACE)), without.copy(panel = Panel.Add),
-        plain.copy(panel = Panel.Add), plain.copy(panel = Panel.AppForm(null)), plain.copy(panel = Panel.AppForm(AppCardId.NAV.id)),
-        Editor.of(config, 0, state.grid, "Meu", blank = true).copy(panel = null),
+        plain.turn(config, state.grid.other), plain.copy(hint = Hint.Refused(Refusal.NO_FREE_SPACE)), without.copy(adding = true),
+        plain.copy(adding = true),
+        Editor.of(config, 0, state.grid, "Meu", blank = true).copy(adding = false),
     )
-    return all.map { state.copy(editor = it) } + state.copy(editor = without, leaving = DeckEvent.Home)
+    return all.map { state.copy(editor = it) } + state.copy(editor = without, leaving = DeckEvent.Home) +
+        listOf(state.on(DeckEvent.OpenForm(null, "")), state.on(DeckEvent.OpenForm(AppCardId.NAV.id, "Mapas")))
+            .map { it.state.copy(editor = plain) }
+}
+
+/** What comes over the settings. */
+private fun questions(state: DeckState): List<DeckState> {
+    val config = state.config.duplicate(Preset.DUO.id, "Meu Duo").saveAppCard(null, "Conversas", listOf("com.example.chat")).value
+    val mine = config.layouts.first()
+    val card = AppCardId(config.appCards.last().id)
+    val form = state.copy(config = config).on(DeckEvent.OpenForm(card.id, "Conversas")).state
+    return listOf(Ask.Rename(mine), Ask.Delete(mine), Ask.Restore).map { state.copy(config = config, ask = it) } +
+        form + form.copy(ask = Ask.DeleteCard(card)) +
+        form.on(DeckEvent.Fill("Conversas e chamadas", emptyList())).state.copy(leaving = DeckEvent.Back)
 }
 
 private val STEPS = listOf(Step.Listening, Step.Draft(DICTATED), Step.Sending(DICTATED), Step.Sent, Step.Failed(DICTATED))

@@ -95,9 +95,10 @@ class PaneHost<T>(private val owner: T, private val onFailure: (Throwable) -> Un
         panes[id] = pane
     }
 
-    /** Above every other of its layer, where only a window added last can be. Its content starts again if it has to move there. */
+    /** Above all that it touches, where only a window added after them can be. Its content starts again if it has to move there. */
     fun showOnTop(id: String, bounds: PxRect, unit: Float, focusable: Boolean, content: @Composable () -> Unit) {
-        if (panes.keys.lastOrNull() != id) remove(id)
+        val later = panes.entries.dropWhile { it.key != id }.drop(1)
+        if (later.any { !it.value.bar && it.value.bounds.overlaps(bounds) }) remove(id)
         show(id, bounds, unit, focusable = focusable, content = content)
     }
 

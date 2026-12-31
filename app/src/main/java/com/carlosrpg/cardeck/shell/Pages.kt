@@ -143,18 +143,21 @@ internal fun AppTile(
             .then(if (selected == true) Modifier.border(3.dp, colors.accent, shape) else Modifier).padding(8.dp),
         spacedBy(8.dp), Alignment.CenterHorizontally,
     ) {
-        Box {
-            if (app.icon == null) Glyph(DeckIcon.APPS, size = 88) else Image(app.icon, null, Modifier.size(88.dp))
-            badge?.let {
-                Box(
-                    Modifier.align(Alignment.TopEnd).offset(6.dp, (-4).dp).height(30.dp).widthIn(min = 30.dp)
-                        .background(colors.accent, shape).padding(horizontal = 5.dp),
-                    Alignment.Center,
-                ) { CompositionLocalProvider(LocalContentColor provides colors.onAccent, content = it) }
-            }
-        }
+        Badged(badge, 6.dp) { if (app.icon == null) Glyph(DeckIcon.APPS, size = 88) else Image(app.icon, null, Modifier.size(88.dp)) }
         Words(app.name, size = 17, bold = true, align = TextAlign.Center, maxLines = 2)
     }
+}
+
+/** [badge] on the corner of [picture], [out] of it. */
+@Composable
+internal fun Badged(badge: (@Composable () -> Unit)?, out: Dp, picture: @Composable () -> Unit) = Box {
+    picture()
+    if (badge == null) return@Box
+    Box(
+        Modifier.align(Alignment.TopEnd).offset(out, (-4).dp).height(30.dp).widthIn(min = 30.dp)
+            .background(DeckTheme.colors.accent, DeckTheme.style.tile).padding(horizontal = 5.dp),
+        Alignment.Center,
+    ) { CompositionLocalProvider(LocalContentColor provides DeckTheme.colors.onAccent, content = badge) }
 }
 
 /** How much of the foot of the centre the keyboard covers. */

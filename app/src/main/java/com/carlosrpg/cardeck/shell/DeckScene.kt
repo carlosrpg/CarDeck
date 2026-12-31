@@ -194,7 +194,8 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
             Page.APPS, Page.FAVOURITES -> AppsPage(service, state)
             Page.OPEN_APPS -> OpenAppsPage(service, state)
             Page.SETTINGS -> SettingsPage(
-                state, service.deck.apps.installed, service.covered(), send,
+                // What is typed in a form changes without a new scene.
+                live().takeIf { it.page == Page.SETTINGS } ?: state, service.deck.apps.installed, service.covered(), send, service::say,
                 openLab = {
                     service.startActivity(Intent(service, LabActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 },

@@ -8,6 +8,8 @@ import com.carlosrpg.cardeck.model.CardId
 import com.carlosrpg.cardeck.model.CellRect
 import com.carlosrpg.cardeck.model.DeckConfig
 import com.carlosrpg.cardeck.model.Grid
+import com.carlosrpg.cardeck.model.Layout
+import com.carlosrpg.cardeck.settings.WelcomeStep
 
 /** [FAVOURITES]: the page of the apps, where a tap puts one among the favourites or takes it out. */
 enum class Page { APPS, FAVOURITES, OPEN_APPS, SETTINGS, NOTIFICATIONS, MESSAGES, TRIPS, CLUSTER, WELCOME }
@@ -23,6 +25,21 @@ sealed interface Sheet {
     /** The rail, while it is hidden. */
     data object Rail : Sheet
     data object Voice : Sheet
+}
+
+/** A question over the settings or the form of an app card, until it is answered. */
+sealed interface Ask {
+    data class Rename(val layout: Layout) : Ask
+    data class Delete(val layout: Layout) : Ask
+    data class DeleteCard(val card: AppCardId) : Ask
+    data object Restore : Ask
+}
+
+/** The app card [id] as it is being changed, or a new one (null), over the settings or the editor. [first]: as it was opened. */
+data class AppForm(
+    val id: String?, val name: String, val apps: List<String>, private val first: Pair<String, List<String>> = name to apps,
+) {
+    val isChanged get() = name to apps != first
 }
 
 /** What the driver said to the warning about video. */
@@ -56,8 +73,10 @@ data class DeckState(
     val fullScreen: String? = null,
     /** The layout that is being changed, over the [page] it was asked for on. */
     val editor: Editor? = null,
-    /** What the user asked for while the [editor] has changes, until they say what becomes of them. */
+    val form: AppForm? = null,
+    /** What the user asked for while the [form], or else the [editor], has changes, until they say what becomes of them. */
     val leaving: DeckEvent? = null,
+    val ask: Ask? = null,
 ) {
     /** The active layout, in reading order. One window for each app: the first card that comes to it keeps it. */
     private val layout: List<Spot> by lazy {
@@ -91,9 +110,10 @@ data class DeckState(
     /** Before [app] opens over the whole screen, where its picture cannot be covered: "only audio" does not answer that. */
     fun mustAsk(app: String) = moving && video != VideoAnswer.KEEP && config.videoWarning && config.isVideoApp(app)
 
-    /** Only what the editor shows is different from [drawn]: it follows by itself, and no window has to be drawn again. */
-    fun differsInEditor(drawn: DeckState) =
-        editor != null && drawn.editor != null && copy(editor = drawn.editor, leaving = drawn.leaving) == drawn
+    /** Only the editor or the form is different from [drawn]: what shows them follows by itself, and no window has to be drawn again. */
+    fun differsInDraft(drawn: DeckState) = (editor == null) == (drawn.editor == null) &&
+        (editor != null || form != null && drawn.form != null) &&
+        copy(editor = drawn.editor, form = drawn.form, leaving = drawn.leaving) == drawn
 
     /** The picture of [app] is covered, and its sound goes on. */
     fun isQuiet(app: String) = moving && video == VideoAnswer.AUDIO && config.isVideoApp(app)
@@ -154,7 +174,18 @@ sealed interface DeckEvent {
     data class EndEdit(val save: Boolean) : DeckEvent
 
     /** Goes on editing. */
-    data object StayInEditor : DeckEvent
+    data object Stay : DeckEvent
+
+    /** Opens the form on the app card [id], or on a new one (null). [name]: as the card is called now. */
+    data class OpenForm(val id: String?, val name: String) : DeckEvent
+    data class Fill(val name: String, val apps: List<String>) : DeckEvent
+
+    /** Lets what was filled in go, and then does what waits in [DeckState.leaving]. */
+    data object DropForm : DeckEvent
+    data class DeleteAppCard(val card: AppCardId) : DeckEvent
+
+    /** Null: answered. */
+    data class Question(val ask: Ask?) : DeckEvent
 
     /** Changes the app card [id], or creates one (null) and puts it in the layout being edited. */
     data class SaveAppCard(val id: String?, val name: String, val apps: List<String>) : DeckEvent
@@ -165,12 +196,13 @@ data class Step(val state: DeckState, val back: Boolean = false)
 
 /** The whole behaviour of the shell. Pure. */
 fun DeckState.on(event: DeckEvent): Step {
-    if (editor != null && event is DeckEvent.Leaves) {
-        if (editor.isChanged) return Step(copy(leaving = event, sheet = null))
-        return copy(editor = null, page = null, detail = null).on(event)
+    if (event is DeckEvent.Leaves) {
+        if (form?.isChanged == true || editor?.isChanged == true) return Step(copy(leaving = event, sheet = null, ask = null))
+        if (editor != null) return copy(editor = null, form = null, page = null, detail = null).on(event)
     }
     val layout = copy(
-        page = null, detail = null, sheet = null, centre = null, zoom = null, fullScreen = null, editor = null, leaving = null,
+        page = null, detail = null, sheet = null, centre = null, zoom = null, fullScreen = null, editor = null, form = null,
+        leaving = null, ask = null,
     )
     return when (event) {
         DeckEvent.Home -> layout
@@ -179,8 +211,16 @@ fun DeckState.on(event: DeckEvent): Step {
             warning -> return on(DeckEvent.Video(VideoAnswer.AUDIO, silent = false))
             sheet != null -> copy(sheet = null)
             leaving != null -> copy(leaving = null)
-            editor?.panel != null -> copy(editor = editor.copy(panel = null))
+            ask != null -> copy(ask = null)
+            form != null -> if (form.isChanged) copy(leaving = event) else copy(form = null)
+            editor?.adding == true -> copy(editor = editor.copy(adding = false))
             editor != null -> if (editor.isChanged) copy(leaving = event) else copy(editor = null)
+            // To the step before; before the first there is only the deck.
+            page == Page.WELCOME -> WelcomeStep.of(detail).ordinal.let { step ->
+                if (step > 0) copy(detail = WelcomeStep.entries[step - 1].name) else copy(page = null, detail = null)
+            }
+            // Opened from a tab of the settings.
+            page == Page.FAVOURITES && detail != null -> copy(page = Page.SETTINGS)
             // The tabs of the settings are beside each other, not one in another.
             detail != null && page != Page.SETTINGS -> copy(detail = null)
             page != null -> copy(page = null, detail = null)
@@ -188,8 +228,8 @@ fun DeckState.on(event: DeckEvent): Step {
         }
         is DeckEvent.Turn -> layout.copy(config = config.turn(event.by))
         is DeckEvent.ShowLayout -> layout.copy(config = config.copy(selected = event.slot.coerceIn(config.active.indices)))
-        is DeckEvent.Toggle -> copy(page = event.page.takeIf { it != page }, detail = null, sheet = null)
-        is DeckEvent.Open -> copy(page = event.page, detail = event.detail, sheet = null)
+        is DeckEvent.Toggle -> copy(page = event.page.takeIf { it != page }, detail = null, sheet = null, form = null, ask = null)
+        is DeckEvent.Open -> copy(page = event.page, detail = event.detail, sheet = null, form = null, ask = null)
         is DeckEvent.ToggleSheet -> copy(sheet = event.sheet.takeIf { it != sheet })
         DeckEvent.CloseSheet -> copy(sheet = null)
         is DeckEvent.OpenApp -> layout.copy(centre = event.app, closed = closed - event.app)
@@ -213,31 +253,44 @@ fun DeckState.on(event: DeckEvent): Step {
         }
         is DeckEvent.Installed -> copy(installed = event.apps)
         is DeckEvent.Turned -> copy(grid = event.grid, sheet = null, editor = editor?.turn(config, event.grid))
-        is DeckEvent.EditLayout -> {
+        // The settings say why.
+        is DeckEvent.EditLayout -> if (moving) this else {
             val slot = event.slot.coerceIn(config.active.indices)
             copy(
-                editor = Editor.of(config, slot, grid, event.newName, event.blank), leaving = null, sheet = null, centre = null,
-                zoom = null,
+                editor = Editor.of(config, slot, grid, event.newName, event.blank), form = null, leaving = null, sheet = null, ask = null,
             )
         }
         is DeckEvent.Edit -> copy(editor = editor?.let(event.change))
-        DeckEvent.StayInEditor -> copy(leaving = null)
+        DeckEvent.Stay -> copy(leaving = null)
         is DeckEvent.EndEdit -> {
             val open = editor ?: return Step(this)
             val saved = if (event.save) open.save(config) else null
             if (saved?.refusal != null) {
-                return Step(copy(leaving = null, editor = open.copy(panel = null, hint = Hint.Refused(saved.refusal))))
+                return Step(copy(leaving = null, form = null, editor = open.copy(adding = false, hint = Hint.Refused(saved.refusal))))
             }
             // Back only closes the editor: the page it was opened on is under it.
             val next = leaving.takeIf { it != DeckEvent.Back }
-            val after = if (saved != null) layout.copy(config = saved.value) else copy(editor = null, leaving = null)
+            val after = if (saved != null) layout.copy(config = saved.value) else copy(editor = null, form = null, leaving = null)
             return if (next == null) Step(after) else after.copy(page = null, detail = null).on(next)
         }
         is DeckEvent.SaveAppCard -> {
             val saved = config.saveAppCard(event.id, event.name, event.apps)
             if (saved.refusal != null) return Step(this)
             val made = AppCardId(saved.value.appCards.last().id).takeIf { event.id == null }
-            copy(config = saved.value, editor = editor?.let { e -> (made?.let(e::add) ?: e).copy(panel = null) })
+            copy(
+                config = saved.value, editor = editor?.let { e -> (made?.let(e::add) ?: e).copy(adding = false) }, form = null, leaving = null,
+            )
         }
+        is DeckEvent.OpenForm ->
+            copy(form = AppForm(event.id, event.name, event.id?.let { config.appCard(AppCardId(it)) }?.apps.orEmpty()), leaving = null)
+        is DeckEvent.Fill -> copy(form = form?.copy(name = event.name, apps = event.apps))
+        DeckEvent.DropForm -> {
+            val next = leaving.takeIf { it != DeckEvent.Back }
+            val after = copy(form = null, leaving = null)
+            return if (next == null) Step(after) else after.on(next)
+        }
+        is DeckEvent.DeleteAppCard ->
+            if (editor?.uses(event.card) == true) this else copy(config = config.deleteAppCard(event.card), form = null, ask = null)
+        is DeckEvent.Question -> copy(ask = event.ask)
     }.let(::Step)
 }

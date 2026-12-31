@@ -9,15 +9,6 @@ import com.carlosrpg.cardeck.model.LayoutDraft
 import com.carlosrpg.cardeck.model.Refusal
 import com.carlosrpg.cardeck.model.isValid
 
-/** Over the layout being edited. */
-sealed interface Panel {
-    /** The cards to choose from. */
-    data object Add : Panel
-
-    /** The app card [id]; null: a new one. */
-    data class AppForm(val id: String?) : Panel
-}
-
 /** What the bar says about the last thing done. */
 sealed interface Hint {
     data class Refused(val why: Refusal) : Hint
@@ -30,10 +21,11 @@ sealed interface Hint {
 /**
  * The layout that is being changed, in both orientations; [grid] is the one on the screen. Nothing of it is in the configuration until
  * [save]. [slot]: the place of the dock it is for. [past]: what [undo] goes back to, the last one at the end.
+ * [adding]: the cards to choose from are over it.
  */
 data class Editor(
     val slot: Int, val newName: String, val grid: Grid, val drafts: Map<Grid, LayoutDraft>, val past: List<Past> = emptyList(),
-    val panel: Panel? = null, val hint: Hint? = null,
+    val adding: Boolean = false, val hint: Hint? = null,
 ) {
     data class Past(val grid: Grid, val drafts: Map<Grid, LayoutDraft>)
 
@@ -59,8 +51,8 @@ data class Editor(
 
     fun add(id: CardId): Editor {
         val added = draft.cancelDrag().add(id)
-        if (added.refusal != null) return copy(panel = null, hint = Hint.Refused(added.refusal))
-        return changed(added.value).copy(panel = null, hint = Hint.Added(id))
+        if (added.refusal != null) return copy(adding = false, hint = Hint.Refused(added.refusal))
+        return changed(added.value).copy(adding = false, hint = Hint.Added(id))
     }
 
     fun remove(id: CardId) = changed(draft.cancelDrag().remove(id)).copy(hint = null)
@@ -109,7 +101,7 @@ data class Editor(
             val drafts = if (blank) mapOf(grid to config.newLayout(grid)) else {
                 Grid.entries.associateWith { config.edit(config.active[slot], it) ?: config.newLayout(it) }
             }
-            return Editor(slot, newName, grid, drafts, panel = Panel.Add.takeIf { blank })
+            return Editor(slot, newName, grid, drafts, adding = blank)
         }
     }
 }

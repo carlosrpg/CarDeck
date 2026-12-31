@@ -22,6 +22,7 @@ import com.carlosrpg.cardeck.model.DeckConfig
 import com.carlosrpg.cardeck.model.OpenApp
 import com.carlosrpg.cardeck.model.QuickAction
 import com.carlosrpg.cardeck.shell.AppTile
+import com.carlosrpg.cardeck.shell.Badged
 import com.carlosrpg.cardeck.shell.DeckEvent
 import com.carlosrpg.cardeck.shell.Page
 import com.carlosrpg.cardeck.shell.icon
@@ -49,7 +50,8 @@ internal fun RailTab(
         ListRow(
             stringResource(R.string.card_favourites), detail = stringResource(R.string.rail_favourites_how),
             leading = { Glyph(DeckIcon.STAR) }, trailing = { Glyph(DeckIcon.CHEVRON_RIGHT) },
-        ) { send(DeckEvent.Toggle(Page.FAVOURITES)) }
+        ) { send(DeckEvent.Open(Page.FAVOURITES, SettingsTab.RAIL.name)) }
+        DriversSide(config, set)
         Title(R.string.rail_places)
         How(stringResource(R.string.rail_places_how))
         Row(horizontalArrangement = spacedBy(8.dp)) {
@@ -72,7 +74,11 @@ internal fun RailTab(
                     Tile(
                         stringResource(action.label), Modifier.weight(1f).height(108.dp), config.quick[place] == action,
                         onClick = { put(action) },
-                    ) { Glyph(action.icon, size = 34) }
+                    ) {
+                        val at = config.quick.indexOf(action)
+                        val badge = @Composable { Words("${at + 1}", bold = true) }
+                        Badged(badge.takeIf { at >= 0 }, 24.dp) { Glyph(action.icon, size = 34) }
+                    }
                 }
                 repeat(4 - row.size) { Box(Modifier.weight(1f)) }
             }

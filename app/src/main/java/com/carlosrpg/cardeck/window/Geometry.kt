@@ -73,6 +73,12 @@ class DeckFrame(
     /** What no pane, their headers included, and no app covers, except [eye]: the gaps, for panes of their own with the wallpaper. */
     fun fillers(apps: Collection<PxRect>, panes: Collection<PxRect>): List<PxRect> = usable.without(apps + panes + eye)
 
+    /**
+     * Whether a pane over an app's window may stay while a sheet is open. No window is moved then, but the frame may have changed: what is
+     * no longer inside the centre, and so under the sheet, would lie over the rail or a bar.
+     */
+    fun staysUnderSheet(over: PxRect) = centre.holds(over)
+
     private fun u(units: Int) = (units * unit).toInt()
 
     companion object {

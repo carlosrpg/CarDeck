@@ -137,8 +137,11 @@ data class DeckConfig(
      */
     fun saveAppCard(id: String?, name: String, apps: List<String>): Edit<DeckConfig> {
         if (apps.isEmpty()) return Edit(this, Refusal.NO_APPS)
-        val card = AppCard(id ?: newId("c", appCards.map { it.id }), name.trim().ifEmpty { null }, apps.distinct())
-        val known = appCards.any { it.id == card.id }
+        val old = appCards.find { it.id == id }
+        val card = AppCard(
+            id ?: newId("c", appCards.map { it.id }), name.trim().ifEmpty { null }, apps.distinct(), old?.chosen.takeIf { it in apps },
+        )
+        val known = old != null
         return Edit(copy(appCards = if (known) appCards.map { if (it.id == card.id) card else it } else appCards + card))
     }
 

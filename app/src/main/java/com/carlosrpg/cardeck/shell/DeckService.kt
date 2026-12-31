@@ -221,8 +221,8 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         deck.signals.start(lifecycleScope)
         lifecycleScope.launch { controller.state.collect {
                 if (!following || changing || it === drawn) return@collect
-                // A finger in the editor changes it many times in a second.
-                if (drawn?.let { old -> it?.differsInEditor(old) } != true) open()
+                // A finger in the editor, or a name being typed, changes it many times in a second.
+                if (drawn?.let { old -> it?.differsInDraft(old) } != true) open()
             } }
         lifecycleScope.launch {
             // Only while the deck can be seen. What is not known yet right after it comes back must not flash a warning.
@@ -691,9 +691,12 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             // A new name, to be above what has just come.
             val others = base.over(app, bounds, report)
             closed + if (closed.isEmpty()) others else others.map { Over("${it.id} gone", it.bounds, it.touchable, it.content) }
-        }
+        }.filter { beneath == null || frame.staysUnderSheet(it.bounds) }
         // A header is partly above its window. As a gap that place would get a pane of its own, which could lie over the header.
-        val gaps = frame.fillers(holes, bodies.values + over.filter { it.touchable }.map { it.bounds })
+        // The sheet covers the whole centre, and with fewer panes that come and go it does not have to be made again.
+        val gaps = if (beneath != null) frame.fillers(emptyList(), bodies.values + frame.centre) else {
+            frame.fillers(holes, bodies.values + over.filter { it.touchable }.map { it.bounds })
+        }
         // With the wallpaper: Android draws a shadow around an app's window, a grey edge on the light skins.
         gaps.forEachIndexed { i, r -> if (scene != null) panes.show("gap $i", r, unit, content = dressed(r) { OnWallpaper {} }) }
         if (scene == null) return
@@ -702,10 +705,11 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         }
         if (scene == null) return
         val names = bodies.keys + gaps.indices.map { "gap $it" } + over.map { it.id }
-        panes.retain(if (now.sheet == null) names else names + Scene.SHEET)
+        // Before the gaps under it go.
         now.sheet?.let {
             panes.showOnTop(Scene.SHEET, frame.centre, unit, focusable = now.focus == Scene.SHEET, content = dressed(frame.centre, it))
         }
+        panes.retain(if (now.sheet == null) names else names + Scene.SHEET)
     }
 
     /** In the user's theme, and knowing its place on the screen. */

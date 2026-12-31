@@ -17,7 +17,7 @@ Nothing here is the system HOME app: the car does not allow replacing it. The de
 | Backdrop | `BackdropActivity`: full screen, draws the wallpaper | **Never receives a touch while the deck floats:** a tap on a full-screen task brings it in front of every freeform window. Otherwise it is an ordinary page: why the deck is hidden, what is missing, and the ways out |
 | App windows | Real apps (Waze, YouTube...) in freeform windows, placed exactly over their cell | **Two app windows of a layout never overlap.** Only an app opened in the centre area covers the others, on purpose |
 | Panes | Our overlays: status strip, left rail, bottom dock, one per built-in card, one frame per app card, full pages | **Every pixel that is not an app window belongs to a touchable pane**, gaps included |
-| Sheets | App switcher strip, editor, warning dialog | Above the panes, **between the strip and the dock**: in cover mode those two are on a higher layer, so a sheet never extends under them. A sheet or a page is `Scene.sheet`: one pane over the whole centre, kept above every other, and no app is moved while it is open. It may hold a text field: with the keyboard up the dock is not drawn, but its window stays, because a sheet whose neighbours change is made again and loses the focus. For the same reason the panes and cells under it stay as they were when it opened (`DeckService.beneath`); what the user changes there shows when it closes. Only a turned screen draws them again |
+| Sheets | App switcher strip, editor, warning dialog | Above the panes, **between the strip and the dock**: in cover mode those two are on a higher layer, so a sheet never extends under them. A sheet or a page is `Scene.sheet`: one pane over the whole centre, kept above every other, and no app is moved while it is open. It may hold a text field: with the keyboard up the dock is not drawn, but its window stays, because a sheet whose neighbours change is made again and loses the focus. For the same reason the panes and cells under it stay as they were when it opened (`DeckService.beneath`); what the user changes there shows when it closes. A header or a cover that a new driver's side or a hidden rail leaves outside the centre is not drawn meanwhile. Only a turned screen draws them again |
 
 An overlay swallows touches even where it is transparent, so an app's area is a real hole: no window of ours there except
 the app's header and untouchable decoration (rounded corners).
@@ -251,7 +251,8 @@ Wiring is by hand in `DeckApp` (no DI library). Feeds are started only while som
   of it is in the configuration, or in the file, until it is saved. So the camera, reverse gear and a hidden deck only pause it, and a kill
   loses only the draft. A finger that the system takes away puts the card back; so does turning the screen.
 - It opens from the settings (any of the three places, or a new layout for one) or with a finger held for 0.8 s on a card or on the header
-  of an app's card; held while the car moves it only says why not. The rest of that touch presses nothing.
+  of an app's card. Never while the car moves: both only say why. An editor that is open when the car starts to move stays. The rest of
+  the touch that held a card presses nothing.
 - It is one opaque sheet with the real cards, dimmed and without touch; an app is an icon, and its window stays where it is until the
   layout is saved. The bar of the editor takes the dock's place, with the main buttons at the driver's end.
 - Move by dragging, resize by the corner, change places by dropping on another card. The colour of the landing place says what letting go
@@ -260,13 +261,15 @@ Wiring is by hand in `DeckApp` (no DI library). Feeds are started only while som
   the one being drawn until it is touched.
 - A layout with no card in an orientation cannot be saved. Whatever shows something else (Início, the arrows, a page, an app) asks first
   when there are changes: save, discard or go on; and then does what was asked. The warning about video waits: no video is seen under it.
-- An app card is created and changed here and in the settings, and is saved at once: it is the same card in every layout.
+- An app card is created and changed here and in the settings in one form (`DeckState.form`), and is saved at once: it is the same card in
+  every layout. The form asks before it drops changes or deletes the card.
 
 ## Behaviour
 
 - **First run**: look, layout and driver's side, permissions, the notice about video. Each choice is made at once. Skipping or finishing
   sets `welcomed`; Início only puts it off until the next start. The settings open it again.
-- **Settings**: tabs in `DeckState.detail`, side by side, so Back closes the page. In portrait the tabs are over the page, in landscape at
+- **Settings**: tabs in `DeckState.detail`, side by side, so Back closes the page, after a form or a question (`DeckState.ask`) over it. In the first run it goes
+  one step back. In portrait the tabs are over the page, in landscape at
   the driver's side.
 - **Voltar**: closes the topmost of: warning or sheet, editor (asks when there are changes), page (first from a conversation or a trip to its list). With none open it sends Android's
   Back to the app in use (accessibility service); an app in the centre area that has nothing to go back to closes and the layout returns.

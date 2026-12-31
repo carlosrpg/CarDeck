@@ -25,10 +25,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -41,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.carlosrpg.cardeck.BuildConfig
 import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.apps.InstalledApp
+import com.carlosrpg.cardeck.editor.AppCardForm
 import com.carlosrpg.cardeck.model.DeckConfig
 import com.carlosrpg.cardeck.model.DriverSide
 import com.carlosrpg.cardeck.model.Grid
@@ -81,21 +80,20 @@ internal fun interface SetConfig {
 /** Everything that can be set. [covered]: by the keyboard. The gallery runs it too, on a state of its own. */
 @Composable
 internal fun SettingsPage(
-    state: DeckState, installed: StateFlow<List<InstalledApp>>, covered: Dp, send: (DeckEvent) -> Unit, openLab: () -> Unit,
-    leave: () -> Unit,
+    state: DeckState, installed: StateFlow<List<InstalledApp>>, covered: Dp, send: (DeckEvent) -> Unit, say: (String) -> Unit,
+    openLab: () -> Unit, leave: () -> Unit,
 ) = Box(Modifier.fillMaxSize()) {
     val config = state.config
     val set = SetConfig { change -> send(DeckEvent.Configure { it.change() }) }
     val tab = SettingsTab.entries.find { it.name == state.detail } ?: SettingsTab.LAYOUTS
     val choose = { to: SettingsTab -> send(DeckEvent.Open(Page.SETTINGS, to.name)) }
-    var ask by remember { mutableStateOf<Ask?>(null) }
     SheetFrame(stringResource(R.string.rail_settings), Modifier.fillMaxSize()) {
         val body = @Composable { modifier: Modifier ->
             Box(modifier) {
                 // Each from its own beginning.
                 key(tab) {
                     when (tab) {
-                        SettingsTab.LAYOUTS -> LayoutsTab(state, send, set) { ask = it }
+                        SettingsTab.LAYOUTS -> LayoutsTab(state, send, set, say)
                         SettingsTab.THEME -> Scrolled { Looks(config, set) }
                         SettingsTab.RAIL -> RailTab(config, installed, covered, send, set)
                         SettingsTab.VIDEO -> VideoTab(config, installed, covered, set)
@@ -122,7 +120,8 @@ internal fun SettingsPage(
             }
         }
     }
-    ask?.let { AskOver(it, state, installed, covered, send, set) { ask = null } }
+    AppCardForm(state, installed, covered, send)
+    state.ask?.let { AskOver(it, set) { send(DeckEvent.Question(null)) } }
 }
 
 /** Of the seven tabs, how many are in the first of two rows. */
@@ -181,7 +180,6 @@ private fun CarTab(config: DeckConfig, set: SetConfig) {
     ToggleRow(stringResource(R.string.settings_start), config.startWithCar, filled = true) { set { copy(startWithCar = it) } }
     ToggleRow(stringResource(R.string.settings_home), config.answerHome, filled = true) { set { copy(answerHome = it) } }
     ToggleRow(stringResource(R.string.settings_cover), config.coverBars, filled = true) { set { copy(coverBars = it) } }
-    DriversSide(config, set)
 }
 
 @Composable

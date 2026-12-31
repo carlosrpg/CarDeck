@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,23 +24,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.carlosrpg.cardeck.R
-import com.carlosrpg.cardeck.apps.InstalledApp
-import com.carlosrpg.cardeck.editor.AppCardForm
+import com.carlosrpg.cardeck.editor.Sure
 import com.carlosrpg.cardeck.editor.editEvent
-import com.carlosrpg.cardeck.model.AppCardId
 import com.carlosrpg.cardeck.model.Grid
 import com.carlosrpg.cardeck.model.Layout
 import com.carlosrpg.cardeck.model.freeName
+import com.carlosrpg.cardeck.shell.Ask
 import com.carlosrpg.cardeck.shell.DeckEvent
 import com.carlosrpg.cardeck.shell.DeckState
 import com.carlosrpg.cardeck.shell.LayoutPicture
 import com.carlosrpg.cardeck.shell.title
 import com.carlosrpg.cardeck.theme.BigButton
 import com.carlosrpg.cardeck.theme.DeckIcon
-import com.carlosrpg.cardeck.theme.DialogFrame
 import com.carlosrpg.cardeck.theme.Glyph
 import com.carlosrpg.cardeck.theme.IconButton
 import com.carlosrpg.cardeck.theme.ListRow
@@ -49,23 +45,15 @@ import com.carlosrpg.cardeck.theme.SheetFrame
 import com.carlosrpg.cardeck.theme.Space
 import com.carlosrpg.cardeck.theme.TextLine
 import com.carlosrpg.cardeck.theme.Tile
-import kotlinx.coroutines.flow.StateFlow
-
-/** Over the settings, until it is answered. */
-internal sealed interface Ask {
-    data class Rename(val layout: Layout) : Ask
-    data class Delete(val layout: Layout) : Ask
-    data object Restore : Ask
-
-    /** The app card [id]; null: a new one. */
-    data class AppForm(val id: String?) : Ask
-}
 
 /** The three layouts of the dock; below, all there are, one of which a tap puts in the chosen place. */
 @Composable
-internal fun LayoutsTab(state: DeckState, send: (DeckEvent) -> Unit, set: SetConfig, ask: (Ask) -> Unit) = Scrolled {
+internal fun LayoutsTab(state: DeckState, send: (DeckEvent) -> Unit, set: SetConfig, say: (String) -> Unit) = Scrolled {
     val config = state.config
     val context = LocalContext.current
+    val ask = { what: Ask -> send(DeckEvent.Question(what)) }
+    val moving = stringResource(R.string.edit_moving)
+    val edit = { place: Int, blank: Boolean -> if (state.moving) say(moving) else send(context.editEvent(config, place, blank)) }
     var slot by rememberSaveable { mutableIntStateOf(config.selected) }
     How(stringResource(R.string.layouts_how))
     Row(horizontalArrangement = spacedBy(Space.gap)) {
@@ -79,7 +67,7 @@ internal fun LayoutsTab(state: DeckState, send: (DeckEvent) -> Unit, set: SetCon
                     )
                 }
                 BigButton(stringResource(R.string.layout_edit), Modifier.fillMaxWidth(), icon = DeckIcon.EDIT) {
-                    send(context.editEvent(config, i))
+                    edit(i, false)
                 }
             }
         }
@@ -109,54 +97,50 @@ internal fun LayoutsTab(state: DeckState, send: (DeckEvent) -> Unit, set: SetCon
                 set { duplicate(layout.id, freeName(copyName, layouts.map { it.name })) }
             }
             if (mine) {
-                IconButton(DeckIcon.EDIT, stringResource(R.string.layout_rename_of, name), button) { ask(Ask.Rename(layout)) }
+                IconButton(DeckIcon.RENAME, stringResource(R.string.layout_rename_of, name), button) { ask(Ask.Rename(layout)) }
                 IconButton(DeckIcon.DELETE, stringResource(R.string.layout_delete_of, name), button) { ask(Ask.Delete(layout)) }
             }
         }
     }
     BigButton(stringResource(R.string.layout_new), Modifier.fillMaxWidth().height(72.dp), main = true, icon = DeckIcon.PLUS) {
-        send(context.editEvent(config, slot, blank = true))
+        edit(slot, true)
     }
     Title(R.string.layouts_app_cards)
     How(stringResource(R.string.layouts_app_cards_how))
     config.appCards.forEach { card ->
-        ListRow(card.title(), detail = stringResource(R.string.layouts_app_count, card.apps.size), trailing = {
+        val name = card.title()
+        ListRow(name, detail = stringResource(R.string.layouts_app_count, card.apps.size), trailing = {
             Glyph(DeckIcon.CHEVRON_RIGHT)
-        }) { ask(Ask.AppForm(card.id)) }
+        }) { send(DeckEvent.OpenForm(card.id, name)) }
     }
-    BigButton(stringResource(R.string.pick_new_app), Modifier.fillMaxWidth(), icon = DeckIcon.PLUS) { ask(Ask.AppForm(null)) }
+    BigButton(stringResource(R.string.pick_new_app), Modifier.fillMaxWidth(), icon = DeckIcon.PLUS) {
+        send(DeckEvent.OpenForm(null, ""))
+    }
     BigButton(stringResource(R.string.layouts_restore), Modifier.fillMaxWidth()) { ask(Ask.Restore) }
 }
 
 @Composable
-internal fun AskOver(
-    ask: Ask, state: DeckState, installed: StateFlow<List<InstalledApp>>, covered: Dp, send: (DeckEvent) -> Unit, set: SetConfig,
-    close: () -> Unit,
-) {
+internal fun AskOver(ask: Ask, set: SetConfig, close: () -> Unit) {
     when (ask) {
         is Ask.Rename -> Rename(ask.layout, close) { name -> set { rename(ask.layout.id, name) } }
         is Ask.Delete -> Sure(
             stringResource(R.string.layout_delete_title, ask.layout.title()), stringResource(R.string.layout_delete_text), R.string.delete,
-            close,
-        ) { set { delete(ask.layout.id) } }
+            R.string.cancel, close,
+        ) {
+            set { delete(ask.layout.id) }
+            close()
+        }
         Ask.Restore -> Sure(
-            stringResource(R.string.layouts_restore_title), stringResource(R.string.layouts_restore_text), R.string.restore, close,
-        ) { set { restorePresets() } }
-        is Ask.AppForm -> AppCardForm(
-            state.config, ask.id, ask.id != null && state.config.isSpare(AppCardId(ask.id)), installed, covered, close, send,
-        )
+            stringResource(R.string.layouts_restore_title), stringResource(R.string.layouts_restore_text), R.string.restore,
+            R.string.cancel, close,
+        ) {
+            set { restorePresets() }
+            close()
+        }
+        // The form asks it.
+        is Ask.DeleteCard -> Unit
     }
 }
-
-@Composable
-private fun Sure(title: String, text: String, yes: Int, close: () -> Unit, act: () -> Unit) = DialogFrame(title, text, actions = {
-    val button = Modifier.weight(1f).fillMaxHeight()
-    BigButton(stringResource(yes), button, main = true) {
-        act()
-        close()
-    }
-    BigButton(stringResource(R.string.cancel), button, onClick = close)
-})
 
 /** At the top, where the keyboard does not reach. */
 @Composable
@@ -171,6 +155,6 @@ private fun Rename(layout: Layout, close: () -> Unit, save: (String) -> Unit) {
                 save(name)
                 close()
             }
-        }) { TextLine(name, stringResource(R.string.form_name), Modifier.fillMaxWidth(), DeckIcon.EDIT) { name = it } }
+        }) { TextLine(name, stringResource(R.string.layout_name), Modifier.fillMaxWidth(), DeckIcon.RENAME) { name = it } }
     }
 }
