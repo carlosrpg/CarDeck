@@ -24,6 +24,15 @@ private fun PxRect.inLine(o: PxRect) = left < o.right && o.left < right
 /** What both have; without a size when they do not touch. */
 fun PxRect.cut(o: PxRect) = PxRect(maxOf(left, o.left), maxOf(top, o.top), minOf(right, o.right), minOf(bottom, o.bottom))
 
+/**
+ * Whether one of the windows [under] lies above one of [over], which is about to move to the bounds given there. [order]: all there are,
+ * the lowest first, those of [under] in their new places already.
+ */
+fun hides(order: List<Pair<String, PxRect>>, under: Set<String>, over: Map<String, PxRect>) = order.withIndex().any { (i, one) ->
+    val at = over[one.first] ?: return@any false
+    order.drop(i + 1).any { (id, bounds) -> id in under && bounds.overlaps(at) }
+}
+
 /** One window for neighbouring [cards], each at its own pixels of the screen, and for the gaps between and around them. */
 data class Area(val bounds: PxRect, val cards: Map<String, PxRect>)
 

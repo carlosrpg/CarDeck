@@ -35,7 +35,7 @@ internal fun AreaCards(cards: Map<String, PxRect>, card: @Composable (String) ->
     }
     cards.forEach { (id, at) ->
         // Cut at its edge, as in a window of its own.
-        if (id in ready) key(id) { Box(Modifier.at(at, window).clipToBounds()) { card(id) } }
+        key(id) { if (id in ready) Box(Modifier.at(at, window).clipToBounds()) { card(id) } }
     }
 }
 

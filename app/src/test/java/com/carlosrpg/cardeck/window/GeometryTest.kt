@@ -136,6 +136,21 @@ class GeometryTest {
     }
 
     @Test
+    fun `a header is shown again only when a newer window would hide it in its new place`() {
+        val top = PxRect(0, 0, 100, 20)
+        val foot = PxRect(0, 100, 100, 120)
+        val areas = setOf("area 0", "area 1")
+        fun order(newest: PxRect) = listOf("area 0" to PxRect(0, 200, 100, 300), "header" to top, "area 1" to newest)
+        // The newer area is where the header was, and the header goes elsewhere.
+        assertThat(hides(order(top), areas, mapOf("header" to foot))).isFalse()
+        // The app has settled over a card of the newer area.
+        assertThat(hides(order(foot), areas, mapOf("header" to foot))).isTrue()
+        // The older one is below it anyway, and what is no area does not count.
+        assertThat(hides(order(foot), setOf("area 0"), mapOf("header" to PxRect(0, 190, 100, 210)))).isFalse()
+        assertThat(hides(order(foot), setOf("area 0"), mapOf("header" to foot))).isFalse()
+    }
+
+    @Test
     fun `what is kept under a page does not lie over a rail that is shown meanwhile`() {
         val wide = DeckFrame(screens[0], bars[0], cover = true, DriverSide.LEFT, showRail = false)
         val narrow = DeckFrame(screens[0], bars[0], cover = true, DriverSide.LEFT)

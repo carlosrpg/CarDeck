@@ -102,13 +102,9 @@ class PaneHost<T>(private val owner: T, private val onFailure: (Throwable) -> Un
         show(id, bounds, unit, focusable = focusable, content = content)
     }
 
-    /** Takes away [over], to be shown again on top, when one of the panes [under] was added after them and would hide a part of one. */
-    fun raise(over: Set<String>, under: Set<String>) {
-        val all = panes.entries.toList()
-        val hidden = all.withIndex().any { (i, one) ->
-            one.key in over && all.drop(i + 1).any { it.key in under && !it.value.bar && it.value.bounds.overlaps(one.value.bounds) }
-        }
-        if (hidden) over.forEach(::remove)
+    /** Before [over] are shown at these bounds: takes them away, to come back on top, when one of the panes [under] would hide a part. */
+    fun raise(over: Map<String, PxRect>, under: Set<String>) {
+        if (hides(panes.filterValues { !it.bar }.map { (id, pane) -> id to pane.bounds }, under, over)) over.keys.forEach(::remove)
     }
 
     fun remove(id: String) {

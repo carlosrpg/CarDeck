@@ -738,7 +738,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         tiles.gaps.forEachIndexed { i, r -> add("gap $i", r.cut(frame.centre)) { OnWallpaper {} } }
         if (scene == null) return
         val over = above.filter { beneath == null || frame.staysUnderSheet(it.bounds) }
-        panes.raise(over.map { it.id }.toSet(), bodies.keys)
+        panes.raise(over.associate { it.id to it.bounds }, bodies.keys)
         over.forEach {
             if (scene != null) panes.show(it.id, it.bounds, unit, touchable = it.touchable, content = dressed(it.bounds, it.content))
         }
