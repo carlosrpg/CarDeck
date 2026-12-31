@@ -117,6 +117,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
     /** The scene is the user's deck and follows its state; false: the diagnostics' own. */
     private var following = false
     private var arranging: Job? = null
+    private var fitting: Job? = null
 
     /** Where the apps were last asked to be; null: they have to be asked again. */
     private var asked: Map<String, PxRect>? = null
@@ -129,13 +130,13 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
     private var unasked = false
     private var keyboard = false
 
-    private val store by lazy { getSharedPreferences("past", MODE_PRIVATE) }
+    private val store by lazy { store(this) }
     private var past = Past()
         set(value) {
             if (value == field) return
             field = value
             store.edit().putBoolean("open", value.open).putBoolean("front", value.front)
-                .putString("returns", value.returns.joinToString(",")).apply()
+                .putString("returns", value.returns.joinToString(",")).putInt("start", starts(this)).apply()
         }
 
     private val _arranged = MutableStateFlow<List<AppReport>?>(null)
@@ -195,8 +196,10 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         engine = WindowEngine(this, BackdropActivity::class.java, DeckAccessibilityService::current, Tasks(this, lifecycleScope))
         panes = PaneHost(this) { stopFloating() }
         measure()
-        val returns = store.getString("returns", null).orEmpty().split(',').mapNotNull(String::toLongOrNull)
-        past = Past(store.getBoolean("open", false), store.getBoolean("front", false), returns)
+        if (wasOpen(this)) {
+            val returns = store.getString("returns", null).orEmpty().split(',').mapNotNull(String::toLongOrNull)
+            past = Past(true, store.getBoolean("front", false), returns)
+        }
         registerReceiver(home, IntentFilter(ACTION_HOME))
         deck.signals.start(lifecycleScope)
         lifecycleScope.launch { controller.state.collect { if (following && !changing && it !== drawn) open() } }
@@ -457,6 +460,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
 
     private fun stopFloating() {
         arranging?.cancel()
+        fitting?.cancel()
         asked = null
         _arranged.value = null
         leftovers.clear()
@@ -558,6 +562,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
 
     /** Stops the steps for the apps where they are. The apps may still come up, late. */
     private fun interrupt() {
+        fitting?.cancel()
         if (arranging?.isActive != true) return
         leftovers.cut(engine.arranging.value, SystemClock.elapsedRealtime())
         arranging?.cancel()
@@ -583,6 +588,12 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             leftovers.cut(slow, SystemClock.elapsedRealtime())
             _arranged.value = reports
             draw()
+            fitting = lifecycleScope.launch {
+                for (wait in FIT_MS) {
+                    delay(wait)
+                    if (scene?.sheet == null && !keyboard) engine.refitStarted()
+                }
+            }
         }
     }
 
@@ -672,6 +683,8 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         private const val CAPTION_DP = 42
         /** After Back, how long an app may take to close. */
         private const val BACK_MS = 5_000L
+        /** When an app that was started may have its real screen, one after the other. */
+        private val FIT_MS = listOf(3_000L, 7_000L)
         private const val FIRST_READ_MS = 1_500L
         private const val FULL_SCREEN_MS = 5_000L
         private const val COVERED_MS = 1_000L
@@ -695,6 +708,18 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
 
         /** A full-screen page of this app is in front. It is not in the window list the rule reads. */
         val ownPage = MutableStateFlow(false)
+
+        private fun store(context: Context) = context.getSharedPreferences("past", MODE_PRIVATE)
+        private fun starts(context: Context) = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
+
+        /** The deck was open, and since the car started: what happens at a start is [ACTION_BOOT]'s to say. */
+        private fun wasOpen(context: Context) =
+            store(context).run { getBoolean("open", false) && getInt("start", -1) == starts(context) }
+
+        /** Android does not start the service again after a kill when another app was in front. */
+        fun startAgain(context: Context) {
+            if (running.value == null && wasOpen(context)) start(context, ACTION_RETURN)
+        }
 
         fun start(context: Context, action: String) {
             context.startForegroundService(Intent(context, DeckService::class.java).setAction(action))

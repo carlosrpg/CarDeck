@@ -56,6 +56,10 @@ Safety rule, above every feature. All windows of ours are hidden at once, and st
 - a phone projection (CarPlay `com.desaysv.vehicle.carplayapp`, Android Auto `com.google.android.projection.sink`) is full screen;
 - a system screen or any app the deck did not place is full screen in front.
 
+The list of windows comes from a cache in the app's process that only accessibility events empty, and not every change of a window sends
+one, so an old list could keep the deck hidden or over another app. The deck empties the cache itself by setting the service's info
+again: with every look (half a second) for 3 s after an event, otherwise every 2 s. Windows without a size are left out.
+
 Once running, if the deck cannot tell, it hides: gear unknown, screen unknown (no window list for 3 s), or `rvc` connected and silent.
 The rule is the pure function `hideReason`; its inputs are read on every change and four times a second. A crash must leave the
 car's own interface usable: no window outlives the process.
@@ -104,7 +108,9 @@ the second one nothing. The pure `Past.comeBack` decides:
 - the fourth time within ten minutes: it stays closed until the user opens it, because the drawing itself may be what kills it.
 
 While the deck is open and its accessibility service is not there, the service of the deck asks for it again, up to the three times above.
-Coming back sends nothing to the car.
+When another app was in front, Android may drop the service instead of starting it again; the accessibility service comes back all the
+same, and the app then starts the deck's service itself. What was kept counts only until the car starts again (Android's count of starts):
+after that, the setting above decides. Coming back sends nothing to the car.
 
 ### App windows
 
@@ -120,6 +126,10 @@ step should be is chosen by the pure `Arrangement`. Not yet seen on the car; the
 3. Still in the wrong place: once more, the other way. Then, if it covers no other app's cell, it stays where it is and the frame goes
    around its real bounds. **If it would cover another cell, or fills the screen, it is not shown**: the backdrop goes in front, the
    others are raised again, and its card says so and offers to open it in the centre.
+
+When all are in place each app is moved once more, one line of pixels shorter and back: Android can leave an app that was moved without the
+inset of its title bar, and asking for the same bounds again changes nothing. An app that the deck had to start gets that again 3 and
+10 seconds later, because its real screen may come after its first one.
 
 An app whose only task is on another display, the instrument cluster, is neither opened nor moved: that would take it from there. Its
 card says so (known only with the two recommended permissions).
@@ -149,7 +159,7 @@ maximize, drag or close the window there: a touch that starts on the header neve
 is not yet seen on the car, and the diagnostics page asks. Its height is one value, `CAPTION_DP` in `DeckService`: the header ends
 where the bar ends, so that the app's own first line is not cut, and what it needs above that is taken from the window
 (`DeckFrame.window`). With 0 the window starts below the header. Android 11 draws its bar over the app and only tells the app how high it
-is: one that does not heed that (seen on the emulator with Waze after a change of layout, and with an old action bar) can still have its
+is: one that does not heed that (seen on the emulator with an old action bar) can still have its
 first line behind the header. Two small untouchable panes give the bottom of the window the corners of a card, in the
 wallpaper's look.
 

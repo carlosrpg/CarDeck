@@ -49,6 +49,7 @@ import com.carlosrpg.cardeck.window.HideReason
 import com.carlosrpg.cardeck.window.RvcSignal
 import com.carlosrpg.cardeck.window.WindowEngine
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
@@ -64,10 +65,15 @@ class BackdropActivity : ComponentActivity() {
         // With no app open Back comes here, and closing this page would take the deck with it.
         val stay = onBackPressedDispatcher.addCallback(this, enabled = false) {}
         lifecycleScope.launch {
-            DeckService.state.collect {
+            DeckService.state.collectLatest {
                 stay.isEnabled = it.wanted
                 val floats = it.wanted && it.hidden == null
                 window.setFlags(if (floats) WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE else 0, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+                // With many windows opening at once the graphics can keep back the last picture of this one until it draws another.
+                for (wait in REDRAW_MS) {
+                    delay(wait)
+                    window.decorView.invalidate()
+                }
             }
         }
         if (savedInstanceState == null) opened(intent) else DeckService.start(this, DeckService.ACTION_RETURN)
@@ -101,7 +107,18 @@ class BackdropActivity : ComponentActivity() {
         }
         Wallpaper()
         // The deck cannot float without the accessibility service, so a list from a second ago that still misses it is wrong.
-        if (state.wanted && state.hidden == null && Permissions.OVERLAY !in missing) return Opening()
+        val floats = state.wanted && state.hidden == null && Permissions.OVERLAY !in missing
+        // Only the service is missing, and the deck is switching it on.
+        val mending = missing == listOf(Permissions.ACCESSIBILITY) && DeckAccessibilityService.mayEnable(this)
+        var late by remember { mutableStateOf(false) }
+        LaunchedEffect(floats, mending) {
+            late = false
+            delay(if (mending) MEND_MS else QUIET_MS)
+            late = true
+        }
+        if (floats) return Opening()
+        // What is true only while the deck is starting is not worth a page, which would be seen between the cards for a moment.
+        if (!late) return
         val why = state.hidden?.takeIf { it != HideReason.OWN_PAGE }
         val title = when {
             missing.isNotEmpty() -> R.string.missing_title
@@ -136,6 +153,10 @@ class BackdropActivity : ComponentActivity() {
         }
     }
 }
+
+private val REDRAW_MS = listOf(2_000L, 8_000L)
+private const val QUIET_MS = 1_500L
+private const val MEND_MS = 12_000L
 
 /** What is in the place of each app until its window comes over it. */
 @Composable
