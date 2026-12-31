@@ -37,6 +37,8 @@ data class DeckConfig(
     val clusterPlaces: List<ClusterWidget?> = CLUSTER_WIDGETS,
     /** What people wrote is shown also while the car moves. */
     val messagesInMotion: Boolean = false,
+    /** The first run has been gone through, or skipped. */
+    val welcomed: Boolean = false,
 ) {
     val allLayouts get() = Preset.entries.map { it.layout } + layouts
     val currentLayout get() = layout(active[selected]) ?: Preset.DUO.layout
@@ -66,6 +68,14 @@ data class DeckConfig(
 
     fun edit(id: String, grid: Grid): LayoutDraft? = layout(id)?.let { LayoutDraft(id, grid, cards(it, grid)) }
     fun newLayout(grid: Grid) = LayoutDraft(null, grid, emptyMap())
+
+    /** The other orientation of a layout that is drawn in one only, as [save] would make it. */
+    fun arranged(draft: LayoutDraft): Edit<LayoutDraft> {
+        val grid = draft.grid.other
+        if (draft.cards.isEmpty()) return Edit(LayoutDraft(draft.sourceId, grid, emptyMap()))
+        val cards = draft.cards.forDriver(draft.grid).arrangedOn(grid)
+        return Edit(LayoutDraft(draft.sourceId, grid, cards.forDriver(grid)), leftOut = draft.cards.keys - cards.keys)
+    }
 
     /**
      * Keeps [draft], puts it in place [slot] and shows it. An edited preset or a new layout becomes a new layout called [newName]
@@ -109,7 +119,17 @@ data class DeckConfig(
         )
     }
 
+    /** The three places and the two app cards of the presets as they were at first. What the user has made stays, saved. */
+    fun restorePresets() = DeckConfig().let { first ->
+        copy(active = first.active, selected = first.selected, appCards = first.appCards + appCards.filter { it.id !in DEFAULT_CARDS })
+    }
+
     // App cards
+
+    /** Whether it can be deleted: the presets' own cannot, nor one that a layout has. */
+    fun isSpare(id: AppCardId) = id.id !in DEFAULT_CARDS && allLayouts.none { id in it.portrait || id in it.landscape }
+
+    fun deleteAppCard(id: AppCardId) = if (isSpare(id)) copy(appCards = appCards.filter { it.id != id.id }) else this
 
     /**
      * Changes the card [id] in every layout that has it, or creates one (last of [appCards]) when [id] is null. To create and place
@@ -117,8 +137,11 @@ data class DeckConfig(
      */
     fun saveAppCard(id: String?, name: String, apps: List<String>): Edit<DeckConfig> {
         if (apps.isEmpty()) return Edit(this, Refusal.NO_APPS)
-        val card = AppCard(id ?: newId("c", appCards.map { it.id }), name.trim().ifEmpty { null }, apps.distinct())
-        val known = appCards.any { it.id == card.id }
+        val old = appCards.find { it.id == id }
+        val card = AppCard(
+            id ?: newId("c", appCards.map { it.id }), name.trim().ifEmpty { null }, apps.distinct(), old?.chosen.takeIf { it in apps },
+        )
+        val known = old != null
         return Edit(copy(appCards = if (known) appCards.map { if (it.id == card.id) card else it } else appCards + card))
     }
 
@@ -139,6 +162,12 @@ data class DeckConfig(
         else clusterPlaces.withSwap(place, widget),
     )
 }
+
+private val DEFAULT_CARDS = AppCard.DEFAULTS.map { it.id }
+
+/** [name], with a number when it is [used] already. */
+fun freeName(name: String, used: Collection<String?>) =
+    (listOf(name).asSequence() + generateSequence(2) { it + 1 }.map { "$name $it" }).first { it !in used }
 
 private fun newId(prefix: String, used: List<String>) = generateSequence(1) { it + 1 }.map { "$prefix$it" }.first { it !in used }
 

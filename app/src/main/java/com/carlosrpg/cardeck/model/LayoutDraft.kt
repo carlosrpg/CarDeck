@@ -11,8 +11,16 @@ data class Edit<T>(val value: T, val refusal: Refusal? = null, val leftOut: Set<
 
 enum class DragKind { MOVE, RESIZE }
 
-/** A finger on a card. [from] is where the card was; [over] is the card it would change places with if let go now. */
-data class CardDrag(val id: CardId, val kind: DragKind, val x: Float, val y: Float, val from: CellRect, val over: CardId? = null)
+/** What letting go would do. [BLOCKED]: the card goes back to its last good place, or where it came from when it is over another. */
+enum class Drop { FREE, SWAP, BLOCKED }
+
+/**
+ * A finger on a card. [from] is where the card was, [at] the cells that the finger has it over, free or not; [over] is the card it would
+ * change places with if let go now.
+ */
+data class CardDrag(
+    val id: CardId, val kind: DragKind, val x: Float, val y: Float, val from: CellRect, val at: CellRect = from, val over: CardId? = null,
+)
 
 /**
  * One orientation of a layout being edited, in the coordinates the user sees. From [DeckConfig.edit] or [DeckConfig.newLayout];
@@ -27,6 +35,16 @@ data class LayoutDraft(
     val original: Cards = cards,
 ) {
     val isChanged get() = cards != original
+
+    /** Null: no finger is on a card. */
+    val drop: Drop? get() {
+        val g = drag ?: return null
+        val over = g.over ?: return if (cards[g.id] == g.at) Drop.FREE else Drop.BLOCKED
+        return if (g.id.fits(cards.getValue(over), grid) && over.fits(g.from, grid)) Drop.SWAP else Drop.BLOCKED
+    }
+
+    /** Where [add] would put it; null: there is no space. */
+    fun spotFor(id: CardId) = cards.freeSpot(id.sizes(grid), grid)
 
     fun down(id: CardId, kind: DragKind, x: Float, y: Float): LayoutDraft =
         cards[id]?.takeIf { x.isFinite() && y.isFinite() }?.let { copy(drag = CardDrag(id, kind, x, y, it)) } ?: this
@@ -48,9 +66,12 @@ data class LayoutDraft(
             )
         }
         val others = cards - g.id
-        if (g.id.fits(r, grid) && others.values.none(r::overlaps)) return copy(cards = cards + (g.id to r), drag = g.copy(over = null))
+        if (g.id.fits(r, grid) && others.values.none(r::overlaps)) {
+            return copy(cards = cards + (g.id to r), drag = g.copy(at = r, over = null))
+        }
         val cell = CellRect(floor(x).toInt() + 1, floor(y).toInt() + 1, 1, 1)
-        return copy(drag = g.copy(over = if (g.kind == DragKind.MOVE) others.entries.find { it.value.overlaps(cell) }?.key else null))
+        val over = if (g.kind == DragKind.MOVE) others.entries.find { it.value.overlaps(cell) }?.key else null
+        return copy(drag = g.copy(at = r, over = over))
     }
 
     /** Let go. Over another card the two change places, or the dragged one goes back when either does not fit. */
@@ -58,7 +79,7 @@ data class LayoutDraft(
         val g = drag ?: return Edit(this)
         val over = g.over ?: return Edit(copy(drag = null))
         val target = cards.getValue(over)
-        if (!g.id.fits(target, grid) || !over.fits(g.from, grid)) {
+        if (drop != Drop.SWAP) {
             return Edit(copy(cards = cards + (g.id to g.from), drag = null), Refusal.SWAP_DOES_NOT_FIT)
         }
         return Edit(copy(cards = cards + (g.id to target) + (over to g.from), drag = null))
@@ -69,7 +90,7 @@ data class LayoutDraft(
 
     fun add(id: CardId): Edit<LayoutDraft> {
         if (id in cards) return Edit(this)
-        val spot = cards.freeSpot(id.sizes(grid), grid) ?: return Edit(this, Refusal.NO_FREE_SPACE)
+        val spot = spotFor(id) ?: return Edit(this, Refusal.NO_FREE_SPACE)
         return Edit(copy(cards = cards + (id to spot), drag = null))
     }
 

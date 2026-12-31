@@ -69,6 +69,8 @@ class Messages(private val scope: CoroutineScope, first: MessagesState = Message
     val state: StateFlow<MessagesState> = _state.asStateFlow()
     private var work: Job? = null
 
+    private val isSending get() = _state.value.answer?.step is Step.Sending
+
     fun markRead(chat: String) = _state.update { it.read(chat) }
 
     /** Reads aloud what is new, or the last message; asked again it stops. */
@@ -84,6 +86,7 @@ class Messages(private val scope: CoroutineScope, first: MessagesState = Message
     }
 
     fun dictate(chat: String) {
+        if (isSending) return
         quiet()
         run {
             step(chat, Step.Listening)
@@ -93,6 +96,7 @@ class Messages(private val scope: CoroutineScope, first: MessagesState = Message
     }
 
     fun draft(chat: String, text: String) {
+        if (isSending) return
         quiet()
         step(chat, Step.Draft(text))
     }
@@ -104,21 +108,23 @@ class Messages(private val scope: CoroutineScope, first: MessagesState = Message
             is Step.Failed -> step.text
             else -> return
         }
-        run {
+        quiet()
+        // Not [work]: nothing that is done meanwhile may stop an answer on its way.
+        scope.launch {
             step(chat, Step.Sending(text))
             delay(SENDING_MS)
             _state.update { it.sent(chat, text, System.currentTimeMillis()) }
             step(chat, Step.Sent)
             delay(SENT_MS)
-            _state.update { it.copy(answer = null) }
+            // Another answer may have been started by now.
+            _state.update { if (it.answer == Answer(chat, Step.Sent)) it.copy(answer = null) else it }
         }
     }
 
-    /** Stops reading, listening and the answer. One that is on its way is let go. */
+    /** Stops reading, listening and the answer, but not one that is on its way. */
     fun quiet() {
-        if (_state.value.answer?.step is Step.Sending) return
         work?.cancel()
-        _state.update { it.copy(reading = null, answer = null) }
+        _state.update { it.copy(reading = null, answer = it.answer?.takeIf { answer -> answer.step is Step.Sending }) }
     }
 
     private fun step(chat: String, step: Step) = _state.update { it.copy(answer = Answer(chat, step)) }

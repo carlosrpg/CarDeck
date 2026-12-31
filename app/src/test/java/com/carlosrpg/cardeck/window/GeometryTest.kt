@@ -1,6 +1,7 @@
 package com.carlosrpg.cardeck.window
 
 import com.carlosrpg.cardeck.model.AppCardId
+import com.carlosrpg.cardeck.model.CellRect
 import com.carlosrpg.cardeck.model.DeckConfig
 import com.carlosrpg.cardeck.model.DriverSide
 import com.carlosrpg.cardeck.model.Preset
@@ -10,6 +11,20 @@ import com.google.common.truth.Truth.assertWithMessage
 import org.junit.jupiter.api.Test
 
 class GeometryTest {
+    @Test
+    fun `under a sheet only what is still in the centre stays over an app`() {
+        val screen = PxRect(0, 0, 1440, 1920)
+        fun frame(side: DriverSide, rail: Boolean = true, cover: Boolean = true) =
+            DeckFrame(screen, Bars(top = 80, bottom = 140), cover, side, rail)
+        val left = frame(DriverSide.LEFT)
+        val header = left.header(left.window(CellRect(1, 1, 6, 6)))
+        assertThat(left.staysUnderSheet(header)).isTrue()
+        assertThat(frame(DriverSide.RIGHT).staysUnderSheet(header)).isFalse()
+        val wide = frame(DriverSide.LEFT, rail = false)
+        assertThat(left.staysUnderSheet(wide.header(wide.window(CellRect(1, 1, 6, 6))))).isFalse()
+        assertThat(frame(DriverSide.LEFT, cover = false).staysUnderSheet(header)).isFalse()
+    }
+
     private val screens = listOf(PxRect(0, 0, 1440, 1920), PxRect(0, 0, 1080, 1920), PxRect(0, 0, 1920, 1080))
     private val bars = listOf(Bars(top = 57, bottom = 42), Bars(top = 150, bottom = 300), Bars(left = 133, top = 57), Bars())
 

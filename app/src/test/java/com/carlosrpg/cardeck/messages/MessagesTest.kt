@@ -1,6 +1,8 @@
 package com.carlosrpg.cardeck.messages
 
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.jupiter.api.Test
 
 class MessagesTest {
@@ -11,6 +13,21 @@ class MessagesTest {
             Chat("b", "Bruno", listOf(Message("Bruno", "oi", 9, unread = true))),
         ),
     )
+
+    @Test
+    fun `nothing stops an answer on its way`() {
+        val sending = Answer("a", Step.Sending("oi"))
+        val messages = Messages(CoroutineScope(Dispatchers.Unconfined), state.copy(answer = sending), "ditado")
+        messages.dictate("b")
+        messages.draft("b", "outro")
+        assertThat(messages.state.value.answer).isEqualTo(sending)
+        messages.read("b")
+        assertThat(messages.state.value.answer).isEqualTo(sending)
+        assertThat(messages.state.value.reading).isEqualTo("b")
+        messages.quiet()
+        assertThat(messages.state.value.answer).isEqualTo(sending)
+        assertThat(messages.state.value.reading).isNull()
+    }
 
     @Test
     fun `the conversations are ordered by their last message`() {

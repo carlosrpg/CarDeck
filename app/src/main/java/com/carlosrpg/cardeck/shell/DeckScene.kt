@@ -1,8 +1,14 @@
 package com.carlosrpg.cardeck.shell
 
+import android.content.Intent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,6 +24,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -26,6 +35,9 @@ import com.carlosrpg.cardeck.car.Verdict
 import com.carlosrpg.cardeck.cards.CardActions
 import com.carlosrpg.cardeck.cards.CardContent
 import com.carlosrpg.cardeck.cluster.ClusterPage
+import com.carlosrpg.cardeck.editor.EditBar
+import com.carlosrpg.cardeck.editor.EditorPage
+import com.carlosrpg.cardeck.editor.editEvent
 import com.carlosrpg.cardeck.media.MediaCommand
 import com.carlosrpg.cardeck.messages.MessagesPage
 import com.carlosrpg.cardeck.model.AppCardId
@@ -34,6 +46,9 @@ import com.carlosrpg.cardeck.model.CellSize
 import com.carlosrpg.cardeck.model.DriverSide
 import com.carlosrpg.cardeck.notifications.AlertsPage
 import com.carlosrpg.cardeck.settings.SettingsPage
+import com.carlosrpg.cardeck.settings.SettingsTab
+import com.carlosrpg.cardeck.settings.WelcomePage
+import com.carlosrpg.cardeck.shell.lab.LabActivity
 import com.carlosrpg.cardeck.theme.BigButton
 import com.carlosrpg.cardeck.theme.CheckRow
 import com.carlosrpg.cardeck.theme.DeckTheme
@@ -51,16 +66,16 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
         state.grid,
         apps = state.windows,
         panes = state.spots.filter { it.app == null || it.app in state.closed }.associate { key(it) to it.cell },
-        focus = Scene.SHEET.takeIf { state.page == Page.APPS || state.page == Page.FAVOURITES },
+        focus = Scene.SHEET.takeIf { state.editor != null || state.page in WITH_TEXT },
         strip = { Strip(service, state) },
         // Under a page the windows stay where they were when a setting moves the rail: they must not show behind it.
         rail = { OnWallpaper { Rail(service, state) } },
-        dock = { Dock(service, state) },
+        dock = { if (state.editor == null) Dock(service, state) else EditDock() },
         pane = { id -> state.spots.find { key(it) == id }?.let { Pane(it) } },
         missing = { Missing(service, state, it) },
-        over = { app, bounds, report -> overApp(service, state, app, bounds, report) },
+        over = { app, bounds, report -> overApp(service, state, app, bounds, report, holdToEdit) },
         gone = { Gone(service, it) { service.retry() } },
-        sheet = if (state.page != null || state.sheet != null || state.warning) { { Centre() } } else null,
+        sheet = if (state.editor != null || state.page != null || state.sheet != null || state.warning) { { Centre() } } else null,
         again = { DeckScene(service, state).scene() },
     )
 
@@ -83,7 +98,7 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
     override fun retryWeather() = service.deck.weather.retry()
     override val notificationAccess get() = service.deck.notificationAccess
     override fun showPermissions() {
-        service.controller.send(DeckEvent.Toggle(Page.SETTINGS))
+        service.controller.send(DeckEvent.Open(Page.SETTINGS, SettingsTab.PERMISSIONS.name))
     }
 
     override val alerts get() = service.deck.alerts
@@ -106,28 +121,97 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
 
     @Composable
     private fun Pane(spot: Spot) = when (val card = spot.card) {
-        is BuiltinCard -> CardContent(card, CellSize(spot.cell.cols, spot.cell.rows), this)
-        else -> if (spot.app == null) Empty(service, state, card as AppCardId) else Box {
+        is BuiltinCard -> Box(holdToEdit) { CardContent(card, CellSize(spot.cell.cols, spot.cell.rows), this@DeckScene) }
+        else -> if (spot.app == null) Box(holdToEdit) { Empty(service, state, card as AppCardId) } else Box {
             Gone(service, spot.app) { service.controller.send(DeckEvent.Reopen(spot.app)) }
-            Header(service, state, spot.app, card as AppCardId?)
+            Header(service, state, spot.app, card as AppCardId?, holdToEdit)
         }
     }
 
-    /** Everything that comes over the cards: a page, a sheet on it, and the warning above both. */
+    /** A finger that stays on a card opens the editor, unless the car moves. */
+    private val holdToEdit = Modifier.pointerInput(service) {
+        awaitEachGesture {
+            // Before the card's own controls, which then never see the end of the touch: nothing of theirs is pressed.
+            val down = awaitFirstDown(requireUnconsumed = false, PointerEventPass.Initial)
+            val ended = withTimeoutOrNull(HOLD_MS) {
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val finger = event.changes.singleOrNull()
+                    val still = finger != null && finger.pressed &&
+                        (finger.position - down.position).getDistance() < viewConfiguration.touchSlop
+                } while (still)
+            }
+            if (ended != null) return@awaitEachGesture
+            service.editByHold()
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                event.changes.forEach { it.consume() }
+            } while (event.changes.any { it.pressed })
+        }
+    }
+
+    /** What the editor shows changes without a new scene. */
+    @Composable
+    private fun live() = service.controller.state.collectAsStateWithLifecycle().value ?: state
+
+    @Composable
+    private fun EditDock() = OnWallpaper {
+        val live = live()
+        live.editor?.let { EditBar(live, it, service.controller::send, service::say) }
+    }
+
+    /** A page comes up in a moment; it goes at once. */
+    @Composable
+    private fun Rising(what: Any?, content: @Composable () -> Unit) {
+        val up = remember(what) { Animatable(0f) }
+        LaunchedEffect(what) { up.animateTo(1f, tween(RISE_MS)) }
+        Box(Modifier.fillMaxSize().graphicsLayer {
+            alpha = up.value
+            translationY = (1 - up.value) * 14.dp.toPx()
+        }) { content() }
+    }
+
+    /** Everything that comes over the cards: the editor or a page, a sheet on it, and the warning above both. */
     @Composable
     private fun Centre() = Box(Modifier.fillMaxSize()) {
+        val editing = state.editor != null
+        if (editing || state.page != null) Rising(if (editing) "editor" else state.page) { if (editing) Editing() else Page() }
+        if (state.warning) return@Box Warning()
+        val sheet = state.sheet ?: return@Box
+        SheetOver(sheet)
+    }
+
+    @Composable
+    private fun Editing() = OnWallpaper {
+        val live = live()
+        live.editor?.let { EditorPage(live, it, this@DeckScene, service.covered(), service.controller::send) }
+    }
+
+    @Composable
+    private fun Page() {
+        val send: (DeckEvent) -> Unit = { service.controller.send(it) }
         when (state.page) {
             Page.APPS, Page.FAVOURITES -> AppsPage(service, state)
             Page.OPEN_APPS -> OpenAppsPage(service, state)
-            Page.SETTINGS -> SettingsPage(config, service)
+            Page.SETTINGS -> SettingsPage(
+                // What is typed in a form changes without a new scene.
+                live().takeIf { it.page == Page.SETTINGS } ?: state, service.deck.apps.installed, service.covered(), send, service::say,
+                openLab = {
+                    service.startActivity(Intent(service, LabActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                },
+                leave = service::leave,
+            )
+            Page.WELCOME -> WelcomePage(state, send)
             Page.NOTIFICATIONS -> AlertsPage(this@DeckScene)
             Page.MESSAGES -> MessagesPage(this@DeckScene, state.detail)
             Page.TRIPS -> TripsPage(this@DeckScene, state.detail)
             Page.CLUSTER -> ClusterPage(config, this@DeckScene) { change -> service.controller.send(DeckEvent.Configure(change)) }
             null -> Unit
         }
-        if (state.warning) return@Box Warning()
-        val sheet = state.sheet ?: return@Box
+    }
+
+    @Composable
+    private fun BoxScope.SheetOver(sheet: Sheet) {
         val shade = if (sheet is Sheet.Switcher) Color.Transparent else Color(0x88000000)
         val outside = Modifier.pointerInput(Unit) { detectTapGestures { service.controller.send(DeckEvent.CloseSheet) } }
         Box(Modifier.fillMaxSize().background(shade).then(outside))
@@ -173,6 +257,20 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
             },
         )
     }
+}
+
+/** The pages with something to type in. */
+private val WITH_TEXT = setOf(Page.APPS, Page.FAVOURITES, Page.SETTINGS)
+private const val RISE_MS = 160
+
+/** Longer than Android's own, because the cards are full of buttons that a driver may press slowly. */
+private const val HOLD_MS = 800L
+
+/** From a finger that stays on a card: by mistake, on the move, more often than not. */
+private fun DeckService.editByHold() {
+    val state = controller.state.value ?: return
+    if (state.moving) return say(getString(R.string.edit_moving))
+    controller.send(editEvent(state.config, state.config.selected))
 }
 
 /** An app chosen by the user: over the centre, or over the whole screen when it cannot be in a window or is a phone's projection. */

@@ -1,5 +1,6 @@
 package com.carlosrpg.cardeck.notifications
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -62,7 +63,12 @@ internal fun AlertsPage(actions: CardActions) {
 @Composable
 private fun One(alert: Alert, actions: CardActions) {
     val shape = DeckTheme.style.tile
-    val press = Modifier.press(shape, DeckTheme.colors.button) { actions.openApp(alert.app) }
+    val apps by actions.apps.collectAsStateWithLifecycle()
+    // The system's own, for example, has nothing to open.
+    val opens = apps.any { it.packageName == alert.app }
+    val press = if (opens) Modifier.press(shape, DeckTheme.colors.button) { actions.openApp(alert.app) } else {
+        Modifier.background(DeckTheme.colors.button, shape)
+    }
     Row(press.fillMaxWidth().padding(start = 18.dp, top = 8.dp, end = 8.dp, bottom = 8.dp), spacedBy(Space.gap)) {
         Column(Modifier.weight(1f).padding(vertical = 6.dp), spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), spacedBy(Space.gap), Alignment.CenterVertically) {
@@ -73,7 +79,9 @@ private fun One(alert: Alert, actions: CardActions) {
             if (alert.actions.isNotEmpty()) {
                 val side = if (actions.driver == DriverSide.LEFT) Alignment.Start else Alignment.End
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), spacedBy(Space.gap, side)) {
-                    alert.actions.take(2).forEach { action -> BigButton(action.title) { actions.alerts.press(alert, action) } }
+                    alert.actions.take(2).forEach { action ->
+                        BigButton(action.title, Modifier.weight(1f, fill = false)) { actions.alerts.press(alert, action) }
+                    }
                 }
             }
         }

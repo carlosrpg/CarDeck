@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +61,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.temporal.WeekFields
+import java.util.Currency
 import java.util.Locale
 
 private val PERIODS = listOf(R.string.weather_today, R.string.trips_week, R.string.trips_month, R.string.trips_all)
@@ -69,6 +71,8 @@ private val PERIODS = listOf(R.string.weather_today, R.string.trips_week, R.stri
 internal fun TripsPage(actions: CardActions, open: String?) {
     val state by actions.trips.state.collectAsStateWithLifecycle()
     state.newest.find { it.id == open }?.let { return Detail(actions, it, it === state.current) }
+    // It is gone: or the first Back would do nothing that can be seen.
+    if (open != null) LaunchedEffect(open) { actions.showTrips() }
     var period by remember { mutableStateOf(Period.WEEK) }
     var clearing by remember { mutableStateOf(false) }
     val zone = ZoneId.systemDefault()
@@ -146,8 +150,14 @@ private fun decimal(name: Int, value: Double?, unit: String) =
 private fun Sum?.fact(name: Int, unit: String) =
     decimal(name, this?.value, unit).let { if (this?.whole == false) Fact(name, "≥ ${it.value}", unit) else it }
 
-/** Without the cents: at a glance they say nothing. */
-private fun money(value: Double) = NumberFormat.getCurrencyInstance().apply { maximumFractionDigits = 0 }.format(value)
+/**
+ * Without the cents: at a glance they say nothing.
+ * shortcut: always in reais, whatever the language; the price settings of the recorder should bring the currency.
+ */
+private fun money(value: Double) = NumberFormat.getCurrencyInstance().apply {
+    currency = Currency.getInstance("BRL")
+    maximumFractionDigits = 0
+}.format(value)
 
 @Composable
 private fun Totals(trips: List<Trip>) {

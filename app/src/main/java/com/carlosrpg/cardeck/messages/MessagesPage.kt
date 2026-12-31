@@ -21,6 +21,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +68,8 @@ internal fun MessagesPage(actions: CardActions, open: String?) {
     val state by actions.messages.state.collectAsStateWithLifecycle()
     val chat = state.chats.find { it.id == open }
     if (chat != null) return Conversation(actions, state, chat)
+    // It is gone: or the first Back would do nothing that can be seen.
+    if (open != null) LaunchedEffect(open) { actions.showMessages() }
     SheetFrame(stringResource(R.string.card_messages), Modifier.fillMaxSize()) {
         if (state.chats.isEmpty()) return@SheetFrame NoMessages(actions, state)
         LazyColumn(Modifier.weight(1f), verticalArrangement = spacedBy(Space.gap)) {
@@ -74,7 +77,9 @@ internal fun MessagesPage(actions: CardActions, open: String?) {
         }
         val parked = !isMoving(actions.car.shown(CarGroup.DRIVE))
         ToggleRow(
-            stringResource(R.string.messages_in_motion), actions.messagesInMotion, filled = true, enabled = parked,
+            stringResource(R.string.messages_in_motion), actions.messagesInMotion, filled = true,
+            // Only to show more takes a stop.
+            enabled = parked || actions.messagesInMotion,
             onChange = actions::allowMessagesInMotion,
         )
     }

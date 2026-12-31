@@ -1,6 +1,7 @@
 package com.carlosrpg.cardeck.shell
 
 import android.content.Intent
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
@@ -46,23 +47,62 @@ val QuickAction.group
         else -> null
     }
 
+/** Without the value of the car, for the choice of the rail's buttons. */
+@get:StringRes
+val BuiltinAction.label
+    get() = when (this) {
+        BuiltinAction.CLUSTER -> R.string.quick_cluster
+        BuiltinAction.FILES -> R.string.quick_files
+        BuiltinAction.ANDROID_AUTO -> R.string.quick_android_auto
+        BuiltinAction.CARPLAY -> R.string.quick_carplay
+        BuiltinAction.MESSAGES -> R.string.card_messages
+        BuiltinAction.DRIVE_MODE -> R.string.quick_drive
+        BuiltinAction.BATTERY_MODE -> R.string.quick_battery
+        BuiltinAction.REGEN -> R.string.quick_regen
+        BuiltinAction.AUTO_HOLD -> R.string.car_auto_hold
+        BuiltinAction.RECIRCULATION -> R.string.quick_recirculation
+        BuiltinAction.AC -> R.string.car_ac
+        BuiltinAction.VOICE -> R.string.quick_voice
+        BuiltinAction.NOTIFICATIONS -> R.string.card_notifications
+        BuiltinAction.TRIPS -> R.string.trips_title
+    }
+
+val BuiltinAction.icon
+    get() = when (this) {
+        BuiltinAction.CLUSTER -> DeckIcon.CLUSTER
+        BuiltinAction.FILES -> DeckIcon.FILES
+        BuiltinAction.ANDROID_AUTO -> DeckIcon.ANDROID_AUTO
+        BuiltinAction.CARPLAY -> DeckIcon.CARPLAY
+        BuiltinAction.MESSAGES -> DeckIcon.MESSAGE
+        BuiltinAction.DRIVE_MODE -> DeckIcon.DRIVE_MODE
+        BuiltinAction.BATTERY_MODE -> DeckIcon.BATTERY_MODE
+        BuiltinAction.REGEN -> DeckIcon.REGEN
+        BuiltinAction.AUTO_HOLD -> DeckIcon.AUTO_HOLD
+        BuiltinAction.RECIRCULATION -> DeckIcon.RECIRCULATION
+        BuiltinAction.AC -> DeckIcon.AC
+        BuiltinAction.VOICE -> DeckIcon.VOICE
+        BuiltinAction.NOTIFICATIONS -> DeckIcon.NOTIFICATIONS
+        BuiltinAction.TRIPS -> DeckIcon.TRIP
+    }
+
 /** [car] has the [group] of this action. */
 @Composable
 fun QuickAction.button(service: DeckService, state: DeckState, car: CarState): QuickButton {
     val send = service.controller::send
     val repo = service.deck.car
     @Composable
-    fun toggle(icon: DeckIcon, text: Int, value: Boolean?, set: suspend (Boolean) -> Verdict) =
-        QuickButton(icon, stringResource(text), on = value == true, stays = true) { service.tell { set(value != true) } }
+    fun BuiltinAction.toggle(value: Boolean?, set: suspend (Boolean) -> Verdict) =
+        QuickButton(icon, stringResource(label), on = value == true, stays = true) { service.tell { set(value != true) } }
 
     @Composable
-    fun choice(action: BuiltinAction, icon: DeckIcon, value: Int?, format: Int, name: Int) = QuickButton(
-        icon, value?.let { stringResource(format, stringResource(it).lowercase()) } ?: stringResource(name),
-        on = state.sheet == Sheet.Choice(action),
-    ) { send(DeckEvent.ToggleSheet(Sheet.Choice(action))) }
+    fun BuiltinAction.choice(value: Int?, format: Int) = QuickButton(
+        icon, value?.let { stringResource(format, stringResource(it).lowercase()) } ?: stringResource(label),
+        on = state.sheet == Sheet.Choice(this),
+    ) { send(DeckEvent.ToggleSheet(Sheet.Choice(this))) }
 
-    fun page(page: Page, icon: DeckIcon, text: String, unread: Int = 0) =
-        QuickButton(icon, text, state.page == page, unread = unread) { send(DeckEvent.Toggle(page)) }
+    @Composable
+    fun BuiltinAction.page(page: Page, unread: Int = 0) =
+        QuickButton(icon, stringResource(label), state.page == page, unread = unread) { send(DeckEvent.Toggle(page)) }
 
     return when (this) {
         BuiltinAction.FILES -> {
@@ -80,32 +120,27 @@ fun QuickAction.button(service: DeckService, state: DeckState, car: CarState): Q
         BuiltinAction.CARPLAY -> stringResource(R.string.quick_carplay).let {
             QuickButton(DeckIcon.CARPLAY, it) { service.openFullScreen("com.desaysv.vehicle.carplayapp", connectPhone("CP"), it) }
         }
-        BuiltinAction.DRIVE_MODE ->
-            choice(BuiltinAction.DRIVE_MODE, DeckIcon.DRIVE_MODE, car.driveMode?.label, R.string.quick_drive_now, R.string.quick_drive)
-        BuiltinAction.BATTERY_MODE -> choice(
-            BuiltinAction.BATTERY_MODE, DeckIcon.BATTERY_MODE, car.batteryMode?.label, R.string.quick_battery_now, R.string.quick_battery,
-        )
-        BuiltinAction.REGEN -> choice(BuiltinAction.REGEN, DeckIcon.REGEN, car.regen?.label, R.string.quick_regen_now, R.string.quick_regen)
-        BuiltinAction.AUTO_HOLD ->
-            toggle(DeckIcon.AUTO_HOLD, R.string.car_auto_hold, car.autoHold) { repo.setAssist(Assist.AUTO_HOLD, it) }
-        BuiltinAction.RECIRCULATION -> toggle(DeckIcon.RECIRCULATION, R.string.quick_recirculation, car.recirculation) {
+        BuiltinAction.DRIVE_MODE -> BuiltinAction.DRIVE_MODE.choice(car.driveMode?.label, R.string.quick_drive_now)
+        BuiltinAction.BATTERY_MODE -> BuiltinAction.BATTERY_MODE.choice(car.batteryMode?.label, R.string.quick_battery_now)
+        BuiltinAction.REGEN -> BuiltinAction.REGEN.choice(car.regen?.label, R.string.quick_regen_now)
+        BuiltinAction.AUTO_HOLD -> BuiltinAction.AUTO_HOLD.toggle(car.autoHold) { repo.setAssist(Assist.AUTO_HOLD, it) }
+        BuiltinAction.RECIRCULATION -> BuiltinAction.RECIRCULATION.toggle(car.recirculation) {
             repo.setClimate(ClimateSwitch.RECIRCULATION, it)
         }
-        BuiltinAction.AC -> toggle(DeckIcon.AC, R.string.car_ac, car.acOn) { repo.setClimate(ClimateSwitch.AC, it) }
+        BuiltinAction.AC -> BuiltinAction.AC.toggle(car.acOn) { repo.setClimate(ClimateSwitch.AC, it) }
         is OpenApp -> service.deck.apps.installed.collectAsStateWithLifecycle().value.find { it.packageName == packageName }.let { app ->
             QuickButton(DeckIcon.APPS, app?.name ?: packageName.substringAfterLast('.'), state.centre == packageName, app?.icon) {
                 service.openApp(packageName)
             }
         }
-        BuiltinAction.CLUSTER -> page(Page.CLUSTER, DeckIcon.CLUSTER, stringResource(R.string.quick_cluster))
-        BuiltinAction.MESSAGES -> page(
-            Page.MESSAGES, DeckIcon.MESSAGE, stringResource(R.string.card_messages),
-            service.deck.messages.state.collectAsStateWithLifecycle().value.unread,
-        )
-        BuiltinAction.NOTIFICATIONS -> page(
-            Page.NOTIFICATIONS, DeckIcon.NOTIFICATIONS, stringResource(R.string.card_notifications),
-            service.deck.alerts.state.collectAsStateWithLifecycle().value.unread,
-        )
+        BuiltinAction.CLUSTER -> BuiltinAction.CLUSTER.page(Page.CLUSTER)
+        BuiltinAction.TRIPS -> BuiltinAction.TRIPS.page(Page.TRIPS)
+        BuiltinAction.MESSAGES -> {
+            BuiltinAction.MESSAGES.page(Page.MESSAGES, service.deck.messages.state.collectAsStateWithLifecycle().value.unread)
+        }
+        BuiltinAction.NOTIFICATIONS -> {
+            BuiltinAction.NOTIFICATIONS.page(Page.NOTIFICATIONS, service.deck.alerts.state.collectAsStateWithLifecycle().value.unread)
+        }
         BuiltinAction.VOICE -> QuickButton(DeckIcon.VOICE, stringResource(R.string.quick_voice), state.sheet == Sheet.Voice) {
             send(DeckEvent.ToggleSheet(Sheet.Voice))
         }

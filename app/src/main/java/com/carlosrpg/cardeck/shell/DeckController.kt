@@ -32,7 +32,7 @@ class DeckController(private val store: ConfigStore, private val scope: Coroutin
             val stored = withContext(Dispatchers.IO) { store.load() }
             store.damage?.let { Log.w("DeckController", "configuration: $it, kept as .bad") }
             lostConfig = store.damage?.lost == true
-            _state.value = DeckState(stored, installed())
+            _state.value = DeckState(stored, installed(), page = Page.WELCOME.takeIf { !stored.welcomed })
             withContext(Dispatchers.IO) {
                 // Not "all but the first": the user may have changed it by now.
                 var saved = stored

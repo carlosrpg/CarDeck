@@ -103,6 +103,8 @@ class DeckConfigTest {
         assertThat(chosen.chooseApp("c1", "z")).isEqualTo(chosen)
         val changed = chosen.saveAppCard("c1", "", listOf("v")).value
         assertThat(changed.appCards).hasSize(3)
+        // A new name or another app beside it does not change what the card shows.
+        assertThat(chosen.saveAppCard("c1", "Outro", listOf("v", "b")).value.appCards.last().chosen).isEqualTo("b")
         assertThat(changed.appCards.last()).isEqualTo(AppCard("c1", null, listOf("v")))
     }
 

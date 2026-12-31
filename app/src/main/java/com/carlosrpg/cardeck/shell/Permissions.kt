@@ -15,25 +15,30 @@ import com.carlosrpg.cardeck.window.Tasks
 
 /**
  * What only a computer can give the deck: the car has no settings page for it, so the owner types [commands]. The first two it cannot
- * float without; each of the others is for what its title says, and all the rest works without it.
+ * float without; each of the others is for what [gives] says, and all the rest works without it.
  */
-enum class Permissions(@param:StringRes val title: Int, private vararg val asks: String) {
-    OVERLAY(R.string.need_overlay, "appops set --user USER com.carlosrpg.cardeck SYSTEM_ALERT_WINDOW allow"),
+enum class Permissions(@param:StringRes val title: Int, @param:StringRes val gives: Int, private vararg val asks: String) {
+    OVERLAY(R.string.need_overlay, R.string.gives_overlay, "appops set --user USER com.carlosrpg.cardeck SYSTEM_ALERT_WINDOW allow"),
 
     /** The app then adds its own service to the list, which keeps the other apps' services and mends it after a force-stop. */
-    ACCESSIBILITY(R.string.need_accessibility, grant("WRITE_SECURE_SETTINGS")),
+    ACCESSIBILITY(R.string.need_accessibility, R.string.gives_accessibility, grant("WRITE_SECURE_SETTINGS")),
 
     /** Without it the deck floats, but an app that is already open somewhere else cannot be moved to its card. */
-    TASKS(R.string.need_tasks, grant("DUMP"), grant("PACKAGE_USAGE_STATS")),
+    TASKS(R.string.need_tasks, R.string.gives_tasks, grant("DUMP"), grant("PACKAGE_USAGE_STATS")),
 
     /** The apps' media sessions, and the route of the map app. */
-    NOTIFICATIONS(R.string.need_notifications, "cmd notification allow_listener $LISTENER USER"),
+    NOTIFICATIONS(
+        R.string.need_notifications, R.string.gives_notifications, "cmd notification allow_listener $LISTENER USER",
+    ),
 
     /**
      * For the weather and the GPS speed. A forecast needs no more than an area, but the car may have no other source of a position than
      * its GPS, which Android gives only with the fine one; and the deck is no activity, so it needs the one for the background too.
      */
-    LOCATION(R.string.need_location, grant("ACCESS_COARSE_LOCATION"), grant("ACCESS_FINE_LOCATION"), grant("ACCESS_BACKGROUND_LOCATION"));
+    LOCATION(
+        R.string.need_location, R.string.gives_location, grant("ACCESS_COARSE_LOCATION"), grant("ACCESS_FINE_LOCATION"),
+        grant("ACCESS_BACKGROUND_LOCATION"),
+    );
 
     /** For the Android [user] that the car runs the apps as: without its number the shell would give some of them to another. */
     fun commands(user: Int = Process.myUid() / UIDS_PER_USER) = asks.map { "adb shell ${it.replace("USER", "$user")}" }

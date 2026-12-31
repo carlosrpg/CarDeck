@@ -3,10 +3,13 @@ package com.carlosrpg.cardeck.shell
 import app.jconfig.carbus.carinfo.Gear
 import com.carlosrpg.cardeck.car.CarState
 import com.carlosrpg.cardeck.car.isMoving
+import com.carlosrpg.cardeck.editor.Hint
 import com.carlosrpg.cardeck.model.AppCardId
 import com.carlosrpg.cardeck.model.DeckConfig
+import com.carlosrpg.cardeck.model.DragKind
 import com.carlosrpg.cardeck.model.Grid
 import com.carlosrpg.cardeck.model.Preset
+import com.carlosrpg.cardeck.model.Refusal
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.jupiter.api.Test
@@ -19,6 +22,164 @@ class DeckStateTest {
     private val start = DeckState(installed = setOf(waze, maps, youtube, files))
 
     private fun DeckState.after(vararg events: DeckEvent) = events.fold(this) { s, e -> s.on(e).state }
+
+    private val edited = start.after(DeckEvent.EditLayout(0, "Meu Duo"))
+    private val changed = edited.after(DeckEvent.Edit { it.remove(it.draft.cards.keys.last()) })
+
+    @Test
+    fun `saving an edited preset puts the user's own in its place and shows it`() {
+        val from = start.after(DeckEvent.ShowLayout(2), DeckEvent.EditLayout(0, "Meu Duo"))
+        val saved = from.after(DeckEvent.Edit { it.remove(it.draft.cards.keys.last()) }, DeckEvent.EndEdit(save = true))
+        assertThat(saved.editor).isNull()
+        assertThat(saved.page).isNull()
+        assertThat(saved.config.selected).isEqualTo(0)
+        assertThat(saved.config.currentLayout.name).isEqualTo("Meu Duo")
+        assertThat(saved.config.currentLayout.portrait).hasSize(Preset.DUO.layout.portrait.size - 1)
+        assertThat(saved.config.currentLayout.landscape).isEqualTo(Preset.DUO.layout.landscape)
+    }
+
+    @Test
+    fun `with changes everything that shows something else asks first, and then does it`() {
+        for (event in listOf(DeckEvent.Home, DeckEvent.Turn(1), DeckEvent.Toggle(Page.TRIPS), DeckEvent.OpenApp(files))) {
+            val asked = changed.after(event)
+            assertThat(asked.leaving).isEqualTo(event)
+            assertThat(asked.editor).isEqualTo(changed.editor)
+            assertThat(asked.after(DeckEvent.Stay)).isEqualTo(changed)
+            assertThat(asked.after(DeckEvent.EndEdit(save = false))).isEqualTo(start.after(event))
+            assertThat(edited.after(event)).isEqualTo(start.after(event))
+            val saved = asked.after(DeckEvent.EndEdit(save = true))
+            assertThat(saved.config.layouts).hasSize(1)
+            assertThat(saved.leaving).isNull()
+        }
+    }
+
+    @Test
+    fun `Back leaves the editor step by step, to the page it was opened on`() {
+        val settings = start.after(DeckEvent.Open(Page.SETTINGS, "RAIL"))
+        val open = settings.after(
+            DeckEvent.EditLayout(1, "Meu"), DeckEvent.Edit { it.remove(it.draft.cards.keys.last()).copy(adding = true) },
+        )
+        val bare = open.after(DeckEvent.Back)
+        assertThat(bare.editor!!.adding).isFalse()
+        val asked = bare.after(DeckEvent.Back)
+        assertThat(asked.leaving).isEqualTo(DeckEvent.Back)
+        assertThat(asked.after(DeckEvent.Back)).isEqualTo(bare)
+        assertThat(asked.after(DeckEvent.EndEdit(save = false))).isEqualTo(settings)
+        // The tabs are beside each other: Back closes the page.
+        assertThat(settings.after(DeckEvent.Back)).isEqualTo(start)
+    }
+
+    @Test
+    fun `an orientation without cards cannot be saved, and the draft stays`() {
+        val none = edited.after(DeckEvent.Edit { e -> e.draft.cards.keys.fold(e) { all, id -> all.remove(id) } })
+        val refused = none.after(DeckEvent.EndEdit(save = true))
+        assertThat(refused.config).isEqualTo(start.config)
+        assertThat(refused.editor!!.draft).isEqualTo(none.editor!!.draft)
+        assertThat(refused.editor.hint).isEqualTo(Hint.Refused(Refusal.EMPTY_LAYOUT))
+    }
+
+    @Test
+    fun `turning the screen in the middle of a drag puts the card back and shows the other orientation`() {
+        val held = edited.after(DeckEvent.Edit { it.down(it.draft.cards.keys.first(), DragKind.MOVE, 0f, 0f).move(3f, 3f) })
+        val turned = held.after(DeckEvent.Turned(Grid.LANDSCAPE))
+        assertThat(turned.editor!!.grid).isEqualTo(Grid.LANDSCAPE)
+        assertThat(turned.editor.isChanged).isFalse()
+    }
+
+    @Test
+    fun `an app card made in the editor goes into the layout`() {
+        val made = edited.after(DeckEvent.Edit { it.remove(AppCardId.NAV) }, DeckEvent.SaveAppCard(null, "Arquivos", listOf(files)))
+        val id = AppCardId(made.config.appCards.last().id)
+        assertThat(made.editor!!.draft.cards).containsKey(id)
+        assertThat(made.after(DeckEvent.SaveAppCard(null, "Nada", emptyList()))).isEqualTo(made)
+    }
+
+    @Test
+    fun `Back closes a question or a form over the settings, and only then the settings`() {
+        val settings = start.after(DeckEvent.Open(Page.SETTINGS, "LAYOUTS"))
+        val asked = settings.after(DeckEvent.Question(Ask.Restore))
+        assertThat(asked.after(DeckEvent.Back)).isEqualTo(settings)
+        assertThat(asked.after(DeckEvent.Back, DeckEvent.Back)).isEqualTo(start)
+        assertThat(asked.after(DeckEvent.Home)).isEqualTo(start)
+        assertThat(settings.after(DeckEvent.OpenForm(null, ""), DeckEvent.Back)).isEqualTo(settings)
+    }
+
+    @Test
+    fun `a form with changes asks before anything drops them`() {
+        val settings = start.after(DeckEvent.Open(Page.SETTINGS, "LAYOUTS"))
+        val filled = settings.after(DeckEvent.OpenForm(null, ""), DeckEvent.Fill("Meus", listOf(files)))
+        assertThat(filled.after(DeckEvent.Fill("", emptyList()), DeckEvent.Back)).isEqualTo(settings)
+        for (event in listOf(DeckEvent.Back, DeckEvent.Home, DeckEvent.Toggle(Page.TRIPS))) {
+            val asked = filled.after(event)
+            assertThat(asked.form).isEqualTo(filled.form)
+            assertThat(asked.after(DeckEvent.Stay)).isEqualTo(filled)
+            assertThat(asked.after(DeckEvent.Back)).isEqualTo(filled)
+            assertThat(asked.after(DeckEvent.DropForm)).isEqualTo(settings.after(event).takeIf { event != DeckEvent.Back } ?: settings)
+        }
+        val saved = filled.after(DeckEvent.SaveAppCard(null, "Meus", listOf(files)))
+        assertThat(saved.form).isNull()
+        assertThat(saved.page).isEqualTo(Page.SETTINGS)
+    }
+
+    @Test
+    fun `a form over the editor closes before it, and both ask for their own changes`() {
+        assertThat(edited.after(DeckEvent.OpenForm(null, ""), DeckEvent.Back)).isEqualTo(edited)
+        val filled = changed.after(DeckEvent.OpenForm(null, ""), DeckEvent.Fill("Meus", listOf(files)))
+        val home = filled.after(DeckEvent.Home, DeckEvent.DropForm)
+        assertThat(home).isEqualTo(changed.copy(leaving = DeckEvent.Home))
+        assertThat(home.after(DeckEvent.EndEdit(save = false))).isEqualTo(start)
+    }
+
+    @Test
+    fun `an app card is deleted only after the question, and not one that undo would bring back`() {
+        val made = start.after(DeckEvent.SaveAppCard(null, "Meus", listOf(files)))
+        val card = AppCardId(made.config.appCards.last().id)
+        val asked = made.after(DeckEvent.OpenForm(card.id, "Meus"), DeckEvent.Question(Ask.DeleteCard(card)))
+        assertThat(asked.after(DeckEvent.Back).form).isNotNull()
+        assertThat(asked.after(DeckEvent.DeleteAppCard(card))).isEqualTo(start)
+        val used = made.after(DeckEvent.EditLayout(0, "Meu"), DeckEvent.Edit { it.remove(AppCardId.NAV).add(card).remove(card) })
+        assertThat(used.after(DeckEvent.DeleteAppCard(card))).isEqualTo(used)
+    }
+
+    @Test
+    fun `Back goes through the first run one step at a time`() {
+        var s = start.after(DeckEvent.Open(Page.WELCOME, "VIDEO"))
+        for (step in listOf("PERMISSIONS", "LAYOUT", "LOOK")) {
+            s = s.after(DeckEvent.Back)
+            assertThat(s.detail).isEqualTo(step)
+        }
+        assertThat(s.after(DeckEvent.Back)).isEqualTo(start)
+        assertThat(start.after(DeckEvent.Open(Page.WELCOME, null), DeckEvent.Back)).isEqualTo(start)
+    }
+
+    @Test
+    fun `Back from the favourites goes to the tab they were opened on`() {
+        val tab = start.after(DeckEvent.Open(Page.SETTINGS, "RAIL"))
+        assertThat(tab.after(DeckEvent.Open(Page.FAVOURITES, "RAIL"), DeckEvent.Back)).isEqualTo(tab)
+        assertThat(start.after(DeckEvent.Toggle(Page.FAVOURITES), DeckEvent.Back)).isEqualTo(start)
+    }
+
+    @Test
+    fun `no layout is opened for editing while the car moves, and discarding brings back what was there`() {
+        val moving = start.after(DeckEvent.Moving(true))
+        assertThat(moving.after(DeckEvent.EditLayout(0, "Meu"))).isEqualTo(moving)
+        val centre = start.after(DeckEvent.OpenApp(files))
+        assertThat(centre.after(DeckEvent.EditLayout(0, "Meu"), DeckEvent.Back)).isEqualTo(centre)
+    }
+
+    @Test
+    fun `typing in a form draws nothing again`() {
+        val form = start.after(DeckEvent.Open(Page.SETTINGS, null), DeckEvent.OpenForm(null, ""))
+        assertThat(form.after(DeckEvent.Fill("M", emptyList())).differsInDraft(form)).isTrue()
+        assertThat(form.differsInDraft(form.copy(form = null))).isFalse()
+    }
+
+    @Test
+    fun `only a change of the editor draws nothing again`() {
+        assertThat(changed.differsInDraft(edited)).isTrue()
+        assertThat(edited.differsInDraft(start)).isFalse()
+        assertThat(changed.copy(moving = true).differsInDraft(edited)).isFalse()
+    }
 
     @Test
     fun `a layout shows one window for each app card`() {
