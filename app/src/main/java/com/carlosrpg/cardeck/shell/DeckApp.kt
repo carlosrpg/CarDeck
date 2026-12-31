@@ -15,6 +15,7 @@ import app.jconfig.carbus.mock.MockCarEventTransport
 import app.jconfig.carbus.mock.MockCarMedia
 import app.jconfig.carbus.vdbus.CarEventClient
 import com.carlosrpg.cardeck.BuildConfig
+import com.carlosrpg.cardeck.R
 import com.carlosrpg.cardeck.apps.Apps
 import com.carlosrpg.cardeck.car.CarGroup
 import com.carlosrpg.cardeck.car.CarRepository
@@ -151,20 +152,23 @@ class DeckApp : Application() {
         if (!samples) recorder.start()
     }
 
-    /** Not while the deck is hidden: that an answer may have gone out must be seen before it is sent again. */
+    /** Not while the deck is hidden. What became of an answer must be seen before it is sent again; any other line is soon too late. */
     private fun say(text: String) {
+        val keep = text == getString(R.string.talk_unsure) || text == getString(R.string.talk_not_sent)
         scope.launch {
-            DeckService.state.first { it.wanted && it.hidden == null }
-            DeckService.running.value?.say(text)
+            withTimeoutOrNull(if (keep) Long.MAX_VALUE else LINE_MS) { DeckService.state.first { it.wanted && it.hidden == null } }
+                ?: return@launch
+            DeckService.running.value?.say(text, keep)
         }
     }
 
-    /** Waits for the window of [app], which was just asked to open: in its place, or over the whole screen, which hides the deck. */
+    /** Waits for the window of [app], which was just asked to open: in its place, or in front of the whole screen, which hides the deck. */
     private suspend fun isPlaced(app: String): Boolean {
         val service = DeckService.running.value ?: return false
         return withTimeoutOrNull(PLACED_MS) {
-            combine(service.arranged, DeckService.state) { all, state ->
-                all?.any { it.app == app && it.bounds != null } == true || state.hidden in OVER_WHOLE_SCREEN
+            combine(service.arranged, DeckService.state, DeckAccessibilityService.screen) { all, state, screen ->
+                all?.any { it.app == app && it.bounds != null } == true ||
+                    state.hidden in OVER_WHOLE_SCREEN && screen?.apps?.firstOrNull()?.packageName == app
             }.first { it }
         } != null
     }
@@ -198,6 +202,7 @@ class DeckApp : Application() {
         const val BIND_GRACE_MS = 4_000L
         const val ACCESS_MS = 3_000L
         const val PLACED_MS = 8_000L
+        const val LINE_MS = 5_000L
         val OVER_WHOLE_SCREEN = setOf(HideReason.OTHER_APP, HideReason.PROJECTION)
     }
 }

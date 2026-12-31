@@ -413,6 +413,13 @@ class DeckStateTest {
     }
 
     @Test
+    fun `when the panes are taken away the voice sheet does not come back to listen, and another sheet does`() {
+        val s = start
+        assertThat(s.after(DeckEvent.ToggleSheet(Sheet.Voice)).after(DeckEvent.PanesGone).sheet).isNull()
+        assertThat(s.after(DeckEvent.ToggleSheet(Sheet.Rail)).after(DeckEvent.PanesGone).sheet).isEqualTo(Sheet.Rail)
+    }
+
+    @Test
     fun `the rail's sheet closes when the rail is shown for good`() {
         fun rail(shown: Boolean) = DeckEvent.Configure { it.copy(showRail = shown) }
         val open = start.after(rail(false), DeckEvent.ToggleSheet(Sheet.Rail))

@@ -159,6 +159,10 @@ class Updater(private val context: Context, private val scope: CoroutineScope, p
     } catch (e: IOException) {
         Log.w(TAG, "download: $e")
         UpdateProblem.NETWORK
+    } catch (e: RuntimeException) {
+        // Whatever Android throws at a file that is no app: the offer must come back, not stay at "loading".
+        Log.w(TAG, "download: $e")
+        UpdateProblem.DAMAGED
     }
 
     private fun download(update: Update, file: File) = connect("$SITE/CarDeck.apk?v=${update.version}") { connection ->

@@ -153,6 +153,9 @@ sealed interface DeckEvent {
     /** A tap outside the sheet, or its work is done. */
     data object CloseSheet : DeckEvent
 
+    /** Every pane was taken away, and will be made again: the voice sheet would then listen without a tap. */
+    data object PanesGone : DeckEvent
+
     /** Any app, over the whole centre. */
     data class OpenApp(val app: String) : Leaves
 
@@ -246,6 +249,7 @@ fun DeckState.on(event: DeckEvent): Step {
         is DeckEvent.Open -> copy(page = event.page, detail = event.detail, sheet = null, form = null, ask = null)
         is DeckEvent.ToggleSheet -> copy(sheet = event.sheet.takeIf { it != sheet })
         DeckEvent.CloseSheet -> copy(sheet = null)
+        DeckEvent.PanesGone -> copy(sheet = sheet.takeUnless { it == Sheet.Voice })
         is DeckEvent.OpenApp -> layout.copy(centre = event.app, closed = closed - event.app)
         is DeckEvent.AskFullScreen -> copy(fullScreen = event.app)
         is DeckEvent.Choose -> if (!canShow(event.card, event.app)) this else {

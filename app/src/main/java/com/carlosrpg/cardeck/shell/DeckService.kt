@@ -58,6 +58,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -179,6 +181,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
     /** One line for the driver, for a moment, in the status strip: a toast would be under the panes. */
     val message: StateFlow<String?> = _message.asStateFlow()
     private var talking: Job? = null
+    private val saying = Mutex()
 
     /** Said again after whatever is said over it. */
     private var standing: String? = null
@@ -270,7 +273,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             if (!store.getBoolean("lost", false)) return@launch
             _state.first { it.wanted && it.hidden == null }
             standing = getString(R.string.config_lost)
-            if (talking?.isActive != true) _message.value = standing
+            if (!saying.isLocked) _message.value = standing
             // Only the time that it can be seen.
             var left = LOST_CONFIG_MS
             while (left > 0) {
@@ -495,13 +498,17 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         return (engine.running() ?: (engine.placed.value.keys - state.closed).toList()).filter { it in state.installed }
     }
 
-    fun say(text: String) {
-        _message.value = text
+    /** The next line takes the place of the last one at once, unless that one has to be read ([keep]): then it waits. */
+    fun say(text: String, keep: Boolean = false) {
         talking?.cancel()
-        talking = lifecycleScope.launch {
-            delay(MESSAGE_MS)
-            _message.value = standing
+        val job = lifecycleScope.launch {
+            saying.withLock {
+                _message.value = text
+                delay(MESSAGE_MS)
+                _message.value = standing
+            }
         }
+        if (!keep) talking = job
     }
 
     /** Runs a control of the car, and tells the driver why it did not go through. */
@@ -546,6 +553,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         engine.release()
         _state.value = State()
         DeckAccessibilityService.wanted = false
+        controller.send(DeckEvent.PanesGone)
     }
 
     /** The safety rule: decides several times a second whether our windows may be on screen. */
@@ -558,6 +566,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             // Their windows went with the accessibility service; all come back when it does.
             interrupt()
             panes.removeAll()
+            controller.send(DeckEvent.PanesGone)
         }
         val screen = DeckAccessibilityService.current()
         val reason = if (missing) HideReason.SCREEN_UNKNOWN else hideReason(
