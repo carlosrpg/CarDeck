@@ -41,6 +41,8 @@ import com.carlosrpg.cardeck.cards.oneDecimal
 import com.carlosrpg.cardeck.cards.orNone
 import com.carlosrpg.cardeck.cards.spanText
 import com.carlosrpg.cardeck.cards.timeText
+import com.carlosrpg.cardeck.shell.Ask
+import com.carlosrpg.cardeck.shell.DeckEvent
 import com.carlosrpg.cardeck.theme.BigButton
 import com.carlosrpg.cardeck.theme.DeckIcon
 import com.carlosrpg.cardeck.theme.DeckTheme
@@ -69,18 +71,17 @@ private val PERIODS = listOf(R.string.weather_today, R.string.trips_week, R.stri
 
 /** The totals of a day, a week or a month over its trips, and what the car itself counts; or the one trip whose id is [open]. */
 @Composable
-internal fun TripsPage(actions: CardActions, open: String?) {
+internal fun TripsPage(actions: CardActions, open: String?, ask: Ask?, send: (DeckEvent) -> Unit) {
     val state by actions.trips.state.collectAsStateWithLifecycle()
-    state.newest.find { it.id == open }?.let { return Detail(actions, it, it === state.current) }
+    state.newest.find { it.id == open }?.let { return Detail(actions, it, it === state.current, ask, send) }
     // It is gone: or the first Back would do nothing that can be seen.
     if (open != null) LaunchedEffect(open) { actions.showTrips() }
     var period by remember { mutableStateOf(Period.WEEK) }
-    var clearing by remember { mutableStateOf(false) }
     val zone = ZoneId.systemDefault()
     val today = now().toLocalDate()
     Box(Modifier.fillMaxSize()) {
         SheetFrame(stringResource(R.string.trips_title), Modifier.fillMaxSize(), action = {
-            if (state.trips.isNotEmpty()) BigButton(stringResource(R.string.trips_clear)) { clearing = true }
+            if (state.trips.isNotEmpty()) BigButton(stringResource(R.string.trips_clear)) { send(DeckEvent.Question(Ask.ClearTrips)) }
         }) {
             LazyColumn(Modifier.fillMaxSize(), verticalArrangement = spacedBy(Space.gap)) {
                 if (state.newest.isEmpty()) {
@@ -104,14 +105,10 @@ internal fun TripsPage(actions: CardActions, open: String?) {
                 item { FromTheCar(actions) }
             }
         }
-        if (clearing) DialogFrame(stringResource(R.string.trips_clear_title), stringResource(R.string.trips_clear_text), actions = {
-            val button = Modifier.weight(1f).fillMaxHeight()
-            BigButton(stringResource(R.string.cancel), button, main = true) { clearing = false }
-            BigButton(stringResource(R.string.trips_clear), button) {
-                actions.trips.clear()
-                clearing = false
-            }
-        })
+        if (ask == Ask.ClearTrips) Sure(R.string.trips_clear_title, R.string.trips_clear_text, R.string.trips_clear, send) {
+            actions.trips.clear()
+            send(DeckEvent.Question(null))
+        }
     }
 }
 
@@ -158,12 +155,12 @@ private fun energy(used: Sum?): Fact {
 }
 
 /**
- * Without the cents: at a glance they say nothing.
+ * From R$ 10 on without the cents: at a glance they say nothing.
  * shortcut: always in reais, whatever the language; the price settings should bring the currency when somebody pays in another.
  */
-private fun money(value: Double) = NumberFormat.getCurrencyInstance().apply {
+internal fun money(value: Double) = NumberFormat.getCurrencyInstance().apply {
     currency = Currency.getInstance("BRL")
-    maximumFractionDigits = 0
+    maximumFractionDigits = if (value < 10) 2 else 0
 }.format(value)
 
 @Composable
@@ -229,25 +226,26 @@ private fun FromTheCar(actions: CardActions) = Column(verticalArrangement = spac
 }
 
 @Composable
-private fun Detail(actions: CardActions, trip: Trip, now: Boolean) = Box(Modifier.fillMaxSize()) {
-    var deleting by remember(trip.id) { mutableStateOf(false) }
-    DetailSheet(actions, trip, now) { deleting = true }
-    if (deleting) DialogFrame(stringResource(R.string.trips_delete_title), stringResource(R.string.trips_delete_text), actions = {
-        val button = Modifier.weight(1f).fillMaxHeight()
-        BigButton(stringResource(R.string.cancel), button, main = true) { deleting = false }
-        BigButton(stringResource(R.string.trips_delete), button) {
-            deleting = false
-            actions.trips.delete(trip.id)
-            actions.showTrips()
-        }
-    })
+private fun Detail(actions: CardActions, trip: Trip, now: Boolean, ask: Ask?, send: (DeckEvent) -> Unit) = Box(Modifier.fillMaxSize()) {
+    DetailSheet(actions, trip, now) { send(DeckEvent.Question(Ask.DeleteTrip(trip.id))) }
+    if (ask == Ask.DeleteTrip(trip.id)) Sure(R.string.trips_delete_title, R.string.trips_delete_text, R.string.trips_delete, send) {
+        actions.trips.delete(trip.id)
+        // The list; the question goes with the page of the trip.
+        actions.showTrips()
+    }
 }
+
+@Composable
+private fun Sure(title: Int, text: Int, yes: Int, send: (DeckEvent) -> Unit, onYes: () -> Unit) =
+    DialogFrame(stringResource(title), stringResource(text), actions = {
+        val button = Modifier.weight(1f).fillMaxHeight()
+        BigButton(stringResource(R.string.cancel), button, main = true) { send(DeckEvent.Question(null)) }
+        BigButton(stringResource(yes), button, onClick = onYes)
+    })
 
 @Composable
 private fun DetailSheet(actions: CardActions, trip: Trip, now: Boolean, onDelete: () -> Unit) = SheetFrame(
     trip.way(), Modifier.fillMaxSize(), action = {
-        // The one under way is not in the list yet.
-        if (!now) BigButton(stringResource(R.string.trips_delete), onClick = onDelete)
         IconButton(DeckIcon.BACK, stringResource(R.string.trips_back)) { actions.showTrips() }
     },
 ) {
@@ -267,5 +265,11 @@ private fun DetailSheet(actions: CardActions, trip: Trip, now: Boolean, onDelete
                 Fact(R.string.trip_cost, trip.cost?.let(::money).orNone()),
             ),
         )
+        // What was used is known, so only a price can have been missing.
+        if (!now && trip.cost == null && trip.litres != null && trip.kwh != null) {
+            Words(stringResource(R.string.trips_no_price), color = DeckTheme.colors.muted)
+        }
+        // Not beside the title, which can be two long names. The one under way is not in the list yet.
+        if (!now) BigButton(stringResource(R.string.trips_delete), Modifier.fillMaxWidth(), onClick = onDelete)
     }
 }

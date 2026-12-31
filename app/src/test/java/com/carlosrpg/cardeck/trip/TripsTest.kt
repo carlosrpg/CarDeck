@@ -46,6 +46,12 @@ class TripsTest {
     }
 
     @Test
+    fun `a small cost shows its cents`() {
+        assertThat(money(.85)).containsMatch("0[.,]85$")
+        assertThat(money(123.4)).endsWith("123")
+    }
+
+    @Test
     fun `clearing keeps the trip under way`() {
         val now = trip(LocalDate.of(2026, 3, 1))
         val trips = Trips(TripsState(true, now, listOf(trip(LocalDate.of(2026, 2, 1)))))

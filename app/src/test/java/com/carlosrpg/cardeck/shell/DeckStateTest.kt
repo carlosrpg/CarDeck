@@ -398,6 +398,21 @@ class DeckStateTest {
     }
 
     @Test
+    fun `Back closes a question about the trips before the trip or the page, and going elsewhere clears it`() {
+        val list = start.after(DeckEvent.Open(Page.TRIPS, null))
+        val trip = start.after(DeckEvent.Open(Page.TRIPS, "1"))
+        for ((page, ask) in listOf(list to Ask.ClearTrips, trip to Ask.DeleteTrip("1"))) {
+            val asked = page.after(DeckEvent.Question(ask))
+            assertThat(asked.ask).isEqualTo(ask)
+            assertThat(asked.after(DeckEvent.Back)).isEqualTo(page)
+            val others = listOf(DeckEvent.Open(Page.TRIPS, null), DeckEvent.Open(Page.TRIPS, "2"), DeckEvent.Toggle(Page.MESSAGES))
+            for (event in others + DeckEvent.Home) {
+                assertThat(asked.after(event)).isEqualTo(page.after(event))
+            }
+        }
+    }
+
+    @Test
     fun `the rail's sheet closes when the rail is shown for good`() {
         fun rail(shown: Boolean) = DeckEvent.Configure { it.copy(showRail = shown) }
         val open = start.after(rail(false), DeckEvent.ToggleSheet(Sheet.Rail))

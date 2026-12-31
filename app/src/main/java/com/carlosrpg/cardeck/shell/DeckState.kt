@@ -27,7 +27,7 @@ sealed interface Sheet {
     data object Voice : Sheet
 }
 
-/** A question over the settings or the form of an app card, until it is answered. */
+/** A question over the settings, the form of an app card or the trips, until it is answered. */
 sealed interface Ask {
     /** [name]: as typed so far. */
     data class Rename(val layout: Layout, val name: String = layout.name.orEmpty()) : Ask {
@@ -37,6 +37,10 @@ sealed interface Ask {
     data class Delete(val layout: Layout) : Ask
     data class DeleteCard(val card: AppCardId) : Ask
     data object Restore : Ask
+
+    /** [id]: of the trip. */
+    data class DeleteTrip(val id: String) : Ask
+    data object ClearTrips : Ask
 }
 
 /** The app card [id] as it is being changed, or a new one (null), over the settings or the editor. [first]: as it was opened. */

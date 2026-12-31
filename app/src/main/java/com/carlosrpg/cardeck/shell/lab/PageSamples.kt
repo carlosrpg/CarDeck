@@ -90,17 +90,23 @@ internal fun PageSamples(grid: Grid, start: Start) {
     @Composable
     fun Sample(which: Page, detail: String? = null, feeds: Feeds, start: DeckConfig = DeckConfig()) {
         var open by remember { mutableStateOf(detail) }
+        var ask by remember { mutableStateOf<Ask?>(null) }
         var config by remember { mutableStateOf(start) }
         val actions = remember(moving, side) {
             val car = CarRepository(MockCar().apply { if (moving) setSpeed(62) }, scope, { if (moving) Gear.D else Gear.P })
-            SampleActions(car, installed, feeds, scope, { side }, go = { to, id -> if (to == which) open = id })
+            SampleActions(car, installed, feeds, scope, { side }, go = { to, id ->
+                if (to == which) {
+                    open = id
+                    ask = null
+                }
+            })
         }
         Box(Modifier.horizontalScroll(rememberScrollState())) {
             Box(size) {
                 when (which) {
                     Page.NOTIFICATIONS -> AlertsPage(actions)
                     Page.MESSAGES -> MessagesPage(actions, open)
-                    Page.TRIPS -> TripsPage(actions, open)
+                    Page.TRIPS -> TripsPage(actions, open, ask) { if (it is DeckEvent.Question) ask = it.ask }
                     else -> ClusterPage(config, actions) { config = it(config) }
                 }
             }

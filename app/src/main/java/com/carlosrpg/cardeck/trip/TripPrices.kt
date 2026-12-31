@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -53,6 +54,8 @@ private fun PriceLine(price: Double?, label: String, modifier: Modifier, onChang
         mutableStateOf(price?.let { NumberFormat.getInstance().apply { isGroupingUsed = false }.format(it) }.orEmpty())
     }
     Column(modifier, spacedBy(4.dp)) {
+        // The line has it too, for a screen reader, and shows it only while it is empty.
+        Words(label, Modifier.clearAndSetSemantics { }, color = DeckTheme.colors.muted)
         TextLine(text, label, Modifier.fillMaxWidth()) {
             text = it
             if (!isWrong(it)) onChange(priceOf(it))

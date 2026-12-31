@@ -147,8 +147,8 @@ internal fun AskOver(ask: Ask, leaving: Boolean, set: SetConfig, send: (DeckEven
             set { restorePresets() }
             close()
         }
-        // The form asks it.
-        is Ask.DeleteCard -> Unit
+        // The form and the page of the trips ask theirs.
+        else -> Unit
     }
 }
 

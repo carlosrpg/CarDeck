@@ -204,7 +204,7 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
             Page.WELCOME -> WelcomePage(state, send)
             Page.NOTIFICATIONS -> AlertsPage(this@DeckScene)
             Page.MESSAGES -> MessagesPage(this@DeckScene, state.detail)
-            Page.TRIPS -> TripsPage(this@DeckScene, state.detail)
+            Page.TRIPS -> TripsPage(this@DeckScene, state.detail, state.ask, send)
             Page.CLUSTER -> ClusterPage(
                 config, this@DeckScene, service.deck.cluster.state.collectAsStateWithLifecycle().value, service.deck.cluster::show,
             ) { change -> service.controller.send(DeckEvent.Configure(change)) }

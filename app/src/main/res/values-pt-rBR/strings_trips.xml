@@ -4,10 +4,11 @@
     <string name="trips_delete_title">Apagar esta viagem?</string>
     <string name="trips_delete_text">Ela é apagada para sempre e sai dos totais. A Trip B do carro não muda.</string>
     <string name="trips_prices">Custo das viagens</string>
-    <string name="trips_prices_how">Com o que você paga, cada viagem nova mostra quanto custou.</string>
-    <string name="trips_price_litre">Preço do litro</string>
-    <string name="trips_price_kwh">Preço do kWh</string>
+    <string name="trips_prices_how">Com o que você paga, cada viagem nova mostra quanto custou. Preencha os dois: uma viagem que usa os dois só tem custo com os dois preços.</string>
+    <string name="trips_price_litre">Preço do litro (R$)</string>
+    <string name="trips_price_kwh">Preço do kWh (R$)</string>
     <string name="trips_price_wrong">Não é um preço. Não foi salvo.</string>
+    <string name="trips_no_price">Sem custo: faltava um preço quando a viagem terminou. Os preços ficam em Ajustes, No carro.</string>
     <!-- In place of "Electricity" when the battery ended fuller than it began. -->
     <string name="trips_recovered">Energia recuperada</string>
 </resources>
