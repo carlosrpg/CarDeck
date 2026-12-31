@@ -20,6 +20,7 @@ fun DeckConfig.toJson(): String = JSONObject()
     .put("active", JSONArray(active))
     .put("selected", selected)
     .put("quick", JSONArray(quick.map { it.key }))
+    .put("showRail", showRail)
     .put("skin", skin.key)
     .put("mode", mode.key)
     .put("driverSide", driverSide.key)
@@ -62,6 +63,7 @@ fun deckConfigFromJson(text: String): DeckConfig {
         quick = json.optJSONArray("quick")?.let { q ->
             fillSlots(q.items().map { (it as? String)?.let(QuickAction::of) }, default.quick.size, QuickAction.DEFAULTS)
         } ?: default.quick,
+        showRail = json.optBoolean("showRail", default.showRail),
         skin = json.enum("skin", default.skin),
         mode = json.enum("mode", default.mode),
         driverSide = json.enum("driverSide", default.driverSide),

@@ -1,0 +1,163 @@
+package com.carlosrpg.cardeck.shell
+
+import com.carlosrpg.cardeck.car.CarState
+import com.carlosrpg.cardeck.model.AppCardId
+import com.carlosrpg.cardeck.model.BuiltinAction
+import com.carlosrpg.cardeck.model.CardId
+import com.carlosrpg.cardeck.model.CellRect
+import com.carlosrpg.cardeck.model.DeckConfig
+import com.carlosrpg.cardeck.model.Grid
+import app.jconfig.carbus.carinfo.Gear
+
+enum class Page { APPS, OPEN_APPS, SETTINGS }
+
+/** Over the cards or a page, closed by a tap outside it. */
+sealed interface Sheet {
+    /** The apps of [card] to choose from; null: the options of the app opened in the centre. */
+    data class Switcher(val card: AppCardId?) : Sheet
+
+    /** The values of a mode of the car, side by side. */
+    data class Choice(val action: BuiltinAction) : Sheet
+
+    /** The rail, while it is hidden. */
+    data object Rail : Sheet
+}
+
+/** What the driver said to the warning about video. */
+enum class VideoAnswer { AUDIO, KEEP }
+
+/**
+ * A card in its place. [card] null: the app opened in the centre. [app]: what an app card shows; null: another card, or none of its apps
+ * is there.
+ */
+data class Spot(val card: CardId?, val cell: CellRect, val app: String?)
+
+/**
+ * What the deck shows, all of it: the windows and the panes are drawn from here. Changed only by [on]. [installed]: the packages that can
+ * be opened. [closed]: apps that the user closed, which a layout does not open again by itself.
+ */
+data class DeckState(
+    val config: DeckConfig = DeckConfig(),
+    val installed: Set<String> = emptySet(),
+    val grid: Grid = Grid.PORTRAIT,
+    val page: Page? = null,
+    val sheet: Sheet? = null,
+    val centre: String? = null,
+    val zoom: AppCardId? = null,
+    val closed: Set<String> = emptySet(),
+    val moving: Boolean = false,
+    /** Until the car stops. Null: not asked yet. */
+    val video: VideoAnswer? = null,
+) {
+    /** The active layout, in reading order. One window for each app: the first card that comes to it keeps it. */
+    private val layout: List<Spot> by lazy {
+        val taken = mutableSetOf<String>()
+        config.cards(config.currentLayout, grid).entries.sortedWith(compareBy({ it.value.row }, { it.value.col })).map { (id, cell) ->
+            val app = (id as? AppCardId)?.let(config::appCard)?.appToShow { it !in taken && it in installed }
+            app?.let(taken::add)
+            Spot(id, cell, app)
+        }
+    }
+
+    /** What is on the screen, under a page or a sheet too. */
+    val spots: List<Spot> by lazy {
+        when {
+            centre != null -> listOf(Spot(null, grid.whole, centre))
+            else -> layout.find { it.card == zoom }?.let { listOf(it.copy(cell = grid.whole)) } ?: layout
+        }
+    }
+
+    /** The app windows, by package. */
+    val windows: Map<String, CellRect> by lazy { spots.filter { it.app != null && it.app !in closed }.associate { it.app!! to it.cell } }
+
+    /** Whether the card [id] can show [app]: not when a card before it does. */
+    fun canShow(id: AppCardId, app: String) = app in installed && layout.takeWhile { it.card != id }.none { it.app == app }
+
+    /** The question about video in motion is on the screen. */
+    val warning get() = moving && page == null && video == null && config.videoWarning && windows.keys.any(config::isVideoApp)
+
+    /** The picture of [app] is covered, and its sound goes on. */
+    fun isQuiet(app: String) = moving && video == VideoAnswer.AUDIO && config.isVideoApp(app)
+}
+
+sealed interface DeckEvent {
+    data object Home : DeckEvent
+    data object Back : DeckEvent
+
+    /** By the dock's arrows. */
+    data class Turn(val by: Int) : DeckEvent
+    data class ShowLayout(val slot: Int) : DeckEvent
+
+    /** Opens it, or closes it when it is open. */
+    data class Toggle(val page: Page) : DeckEvent
+    data class ToggleSheet(val sheet: Sheet) : DeckEvent
+
+    /** A tap outside the sheet, or its work is done. */
+    data object CloseSheet : DeckEvent
+
+    /** Any app, over the whole centre. */
+    data class OpenApp(val app: String) : DeckEvent
+
+    /** The app picked in a card's switcher. */
+    data class Choose(val card: AppCardId, val app: String) : DeckEvent
+
+    /** The card over the whole centre, or back in its place. */
+    data class Zoom(val card: AppCardId) : DeckEvent
+
+    /** Back to the layout from an app in the centre or a zoomed card: asked for, or the app has gone. */
+    data object LeaveCentre : DeckEvent
+    data class Closed(val apps: Set<String>) : DeckEvent
+    data class Reopen(val app: String) : DeckEvent
+    data class Moving(val on: Boolean) : DeckEvent
+
+    /** [silent]: do not ask again, at the user's own risk. */
+    data class Video(val answer: VideoAnswer, val silent: Boolean) : DeckEvent
+
+    /** Any setting. */
+    data class Configure(val change: (DeckConfig) -> DeckConfig) : DeckEvent
+    data class Installed(val apps: Set<String>) : DeckEvent
+    data class Turned(val grid: Grid) : DeckEvent
+}
+
+/** [back]: nothing of the deck was open, so Back is for the app in use. */
+data class Step(val state: DeckState, val back: Boolean = false)
+
+/** The whole behaviour of the shell. Pure. */
+fun DeckState.on(event: DeckEvent): Step {
+    val layout = copy(page = null, sheet = null, centre = null, zoom = null)
+    return when (event) {
+        DeckEvent.Home -> layout
+        DeckEvent.Back -> when {
+            // The careful answer.
+            warning -> copy(video = VideoAnswer.AUDIO)
+            sheet != null -> copy(sheet = null)
+            page != null -> copy(page = null)
+            else -> return Step(this, back = true)
+        }
+        is DeckEvent.Turn -> layout.copy(config = config.turn(event.by))
+        is DeckEvent.ShowLayout -> layout.copy(config = config.copy(selected = event.slot.coerceIn(config.active.indices)))
+        is DeckEvent.Toggle -> copy(page = event.page.takeIf { it != page }, sheet = null)
+        is DeckEvent.ToggleSheet -> copy(sheet = event.sheet.takeIf { it != sheet })
+        DeckEvent.CloseSheet -> copy(sheet = null)
+        is DeckEvent.OpenApp -> layout.copy(centre = event.app, closed = closed - event.app)
+        is DeckEvent.Choose -> if (!canShow(event.card, event.app)) this else {
+            copy(config = config.chooseApp(event.card.id, event.app), sheet = null, closed = closed - event.app)
+        }
+        is DeckEvent.Zoom -> copy(zoom = event.card.takeIf { it != zoom }, sheet = null)
+        DeckEvent.LeaveCentre -> copy(centre = null, zoom = null, sheet = null)
+        is DeckEvent.Closed -> copy(closed = closed + event.apps, centre = centre.takeIf { it !in event.apps })
+        is DeckEvent.Reopen -> copy(closed = closed - event.app)
+        // The answer is for one drive: the next time the car moves it asks again.
+        is DeckEvent.Moving -> copy(moving = event.on, video = video.takeIf { event.on })
+        is DeckEvent.Video -> copy(video = event.answer, config = if (event.silent) config.copy(videoWarning = false) else config)
+        is DeckEvent.Configure -> copy(config = event.change(config))
+        is DeckEvent.Installed -> copy(installed = event.apps)
+        is DeckEvent.Turned -> copy(grid = event.grid, sheet = null)
+    }.let(::Step)
+}
+
+/**
+ * For the video rule, where unknown counts as moving: standing still has to be proven, by a zero on the car's display or by the gear in P.
+ * The display has no reading at a stop, so a car standing in D still counts as moving.
+ */
+fun isMoving(car: CarState) = (car.speedKmh ?: 0) > 0 || car.displaySpeedKmh == null && car.gear != Gear.P

@@ -114,7 +114,8 @@ A screen of another package that comes up inside an app's cell (a sign-in, a per
 hides the deck, which returns when it closes. When steps are cut short (another layout, the camera), the app may still come up late: the
 backdrop covers it (`Leftovers`, at most five times in a row), but never an app that the deck did not open. The same for an app that was
 given up for taking too long. The apps are asked again only when their places
-changed or the deck was hidden. A scene belongs to one grid: when the screen turns it is built again.
+changed or the deck was hidden. A scene belongs to one grid: when the screen turns it is built again,
+and the deck comes to the front to place the apps, which Android has moved with the screen (only if it was showing until then).
 
 A zoomed card, or an app opened in the centre, is the same call with that one app; returning asks for the layout again.
 
@@ -127,8 +128,11 @@ A zoomed card, or an app opened in the centre, is the same call with that one ap
 | Duplicate tasks after all of it | None: one for each app |
 | Title bar of a freeform window | About 57 px at the top of the app, with maximize and close buttons |
 
-**Open: the title bar.** If the car draws it too, "maximize" makes the app full screen and the deck hides (`OTHER_APP`), and the app
-card's chip must not lie over it. The diagnostics page asks.
+**Open: the title bar.** If the car draws it too, "maximize" makes the app full screen and the deck hides (`OTHER_APP`). The app card's
+chip leaves 42 dp free for it at the top. The diagnostics page asks.
+
+A pane over a whole app window (audio only, "is closed") leaves the window's last line of pixels open: Android stops listing a window
+that is covered completely, and the deck would take the app for gone.
 
 Never leave a duplicate task. An activity of ours that takes focus (permission prompt, settings intent) raises our task over the
 apps: run it in its own task and restore the layout's windows afterwards.
@@ -157,7 +161,9 @@ all) and tries every control against it.
 | `shell` | Deck service, controller (single source of UI state), bars, pages, sheets | everything |
 | `settings`, `editor` | The settings pages and the layout editor | `model`, `theme`, `shell` |
 
-One `DeckController` holds the UI state (`StateFlow<DeckState>`) and takes intents; its reducer is pure and unit tested.
+One `DeckController` holds the UI state (`StateFlow<DeckState>`) and takes intents; its reducer (`DeckState.on`) is pure and unit tested.
+The user's configuration is part of that state and has no other copy: the panes, the pages and the backdrop follow a change at once
+(`DeckEvent.Configure`), and it is saved by itself, off the main thread.
 Wiring is by hand in `DeckApp` (no DI library). Feeds are started only while something shows them.
 
 ## Model
@@ -174,11 +180,16 @@ Wiring is by hand in `DeckApp` (no DI library). Feeds are started only while som
 - **Driver side.** Cards with buttons sit on the driver's side, map and video on the other. Presets are written for a driver on
   the left; the setting "driver on the right" mirrors columns and moves the rail. Every layout, the user's too, is stored as for a
   driver on the left; `DeckConfig.cards` gives the cards as shown.
+- **The rail can be hidden** (`showRail`, on at first), for more space: the cards and the app windows take its width. A button at the
+  driver's end of the status strip hides and shows it, as does a switch in the settings. While it is hidden a button in the dock opens
+  it over the cards as a sheet for a moment, with all ten buttons. The eye stays where it is, and no hide rule depends on the rail.
 - Three active layouts, changed with the dock's arrows. Any number of saved layouts. The user can edit, create, duplicate,
   rename and delete their own; editing a preset saves a copy.
 - Rail: five fixed buttons (Início, Voltar, Apps, Abertos, Ajustes) and five the user picks. Defaults: Cluster, Arquivos,
   Android Auto, CarPlay, Mensagens. Others offered: drive/battery mode, regeneration, auto hold, recirculation, A/C, voice,
-  notifications, any installed app. There is no cameras button.
+  notifications, any installed app. There is no cameras button. Until Cluster, Messages, voice and notifications exist they are not
+  offered (`BuiltinAction.works`), and A/C and Recircular stand in for the first two in the defaults.
+- A button for a mode of the car (drive, battery, regeneration) opens its values side by side in a sheet: none cycles.
 - Stored as versioned JSON; an unreadable or invalid file falls back to defaults and keeps the bad file beside it (`.bad`).
   Only what is broken falls back: one bad layout does not cost the others.
 
@@ -189,11 +200,18 @@ Wiring is by hand in `DeckApp` (no DI library). Feeds are started only while som
 - **Início**: closes everything and shows the active layout. **Apps**: every installed app with search; one opens over the whole
   centre area with the bars still visible. **Abertos**: the three active layouts and the running apps.
 - **Dock**: layout arrows, temperature, fan (same control), volume. Hidden while a keyboard is up.
+- **Closing an app** (Abertos): the deck stops showing it and asks Android to end it (`killBackgroundProcesses`). An ordinary app can do
+  no more: one that plays or navigates in the background goes on, and the page says so. A closed app stays closed until it is asked for.
+- An app that cannot be resized, and a phone projection, opens over the whole screen: the deck hides, and is back on its layout after it.
+- **Android Auto / CarPlay**: the projection app; when it cannot be opened, the page of the car's settings that connects a phone
+  (**unverified**).
+- **Volume**: `AudioManager.adjustVolume`, as the wheel's buttons; the car shows its own bar.
 - **Tela cheia** in an app card's chip enlarges the card to the centre area, and back ("App windows").
 - **Cluster** button: page to choose what the instrument cluster shows: the car's own view, Waze, Google Maps, widgets only; and
   widgets over the map on/off.
 - **Video in motion**: an app marked as video, shown in a card or in the centre area while speed > 0, brings a warning: audio only
-  (a pane covers the video), or continue; "do not show again, at my own risk" starts unticked and can be undone in the settings. Unknown speed counts as moving.
+  (a pane covers the video), or continue; "do not show again, at my own risk" starts unticked and can be undone in the settings. Unknown speed counts as moving:
+  a stop is only proven by 0 on the car's display or by the gear in P, so standing in D counts as moving. The answer lasts until the car stops.
   The mark belongs to the app, not to the card (YouTube and Netflix at first; the user can mark others).
 - Theme: six skins; dark, light or automatic (the car's day/night).
 

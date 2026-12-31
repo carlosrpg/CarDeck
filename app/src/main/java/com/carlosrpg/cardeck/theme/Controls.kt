@@ -1,6 +1,7 @@
 package com.carlosrpg.cardeck.theme
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,6 +52,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -230,11 +232,14 @@ fun IconButton(
     ) { Glyph(icon, label = label, size = size) }
 }
 
-/** A button of the rail. The [fixed] ones look different, and so does the one whose page is open. Its [text] is never cut inside a word. */
+/**
+ * A button of the rail. The [fixed] ones look different, and so does the one whose page is open. Its [text] is never cut inside a word.
+ * [picture], an app's own icon, takes the place of [icon].
+ */
 @Composable
 fun RailButton(
     icon: DeckIcon, text: String, modifier: Modifier = Modifier, on: Boolean = false, fixed: Boolean = false, enabled: Boolean = true,
-    onClick: () -> Unit,
+    picture: ImageBitmap? = null, onClick: () -> Unit,
 ) {
     val colors = DeckTheme.colors
     val (fill, ink) = when {
@@ -253,7 +258,8 @@ fun RailButton(
             val low = maxHeight < 76.dp
             val width = constraints.maxWidth
             Column(verticalArrangement = spacedBy(if (low) 2.dp else 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Glyph(icon, size = if (low) 25 else 30)
+                val size = if (low) 25 else 30
+                if (picture == null) Glyph(icon, size = size) else Image(picture, null, Modifier.size(size.dp))
                 FittedWords(text, width)
             }
         }

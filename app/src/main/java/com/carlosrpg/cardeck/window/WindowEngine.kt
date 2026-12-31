@@ -122,6 +122,19 @@ class WindowEngine(
         }
     }
 
+    /** An app over everything, the car's bars too if it wants: one that cannot have a window, or a phone projection. Null, or the error. */
+    suspend fun openFullScreen(app: String): String? {
+        val component = resolve(app) ?: return "not installed"
+        val id = taskOf(component.packageName)
+        val whole = options(FULLSCREEN, null)
+        return if (id == null) start(launcher(component), whole) else guarded("task $id") {
+            context.getSystemService(ActivityManager::class.java).moveTaskToFront(id, 0, whole)
+        }
+    }
+
+    /** The packages that are open on the centre display, topmost first. Null: the task list cannot be read. */
+    suspend fun running(): List<String>? = tasks.read()?.filter { it.display == CENTRE && it.alive }?.map { it.packageName }?.distinct()
+
     /** For the diagnostics page: asks for a window that is already freeform to move, by its intent only, or by its task. */
     suspend fun tryMove(app: String, target: PxRect, byTask: Boolean): Moved = one.withLock {
         val component = resolve(app) ?: return Moved(null, "not installed")
@@ -177,11 +190,11 @@ class WindowEngine(
 
     private suspend fun taskOf(p: String) = tasks.read()?.firstOrNull { it.packageName == p && it.display == CENTRE }?.id
 
-    private fun launch(component: ComponentName, bounds: PxRect): String? = start(
-        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(component)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT),
-        options(FREEFORM, bounds),
-    )
+    private fun launch(component: ComponentName, bounds: PxRect): String? =
+        start(launcher(component).addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT), options(FREEFORM, bounds))
+
+    private fun launcher(component: ComponentName) =
+        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     /** The only call of an ordinary app that sets the bounds of another app's window. */
     private fun moveTask(id: Int, bounds: PxRect): String? = guarded("task $id") {

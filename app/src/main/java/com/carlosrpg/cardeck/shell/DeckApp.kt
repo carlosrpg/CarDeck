@@ -12,10 +12,10 @@ import app.jconfig.carbus.mock.MockBus
 import app.jconfig.carbus.mock.MockCarEventTransport
 import app.jconfig.carbus.vdbus.CarEventClient
 import com.carlosrpg.cardeck.BuildConfig
+import com.carlosrpg.cardeck.apps.Apps
 import com.carlosrpg.cardeck.car.CarRepository
 import com.carlosrpg.cardeck.car.MockCar
 import com.carlosrpg.cardeck.model.ConfigStore
-import com.carlosrpg.cardeck.model.DeckConfig
 import com.carlosrpg.cardeck.shell.lab.Lab
 import com.carlosrpg.cardeck.window.CarSignals
 import com.carlosrpg.cardeck.window.DeckAccessibilityService
@@ -23,10 +23,8 @@ import com.carlosrpg.cardeck.window.RvcSignal
 import com.desaysv.ivi.vdb.event.id.rvc.VDEventRvc
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -38,7 +36,8 @@ class DeckApp : Application() {
 
     /** The simulated car of the emulator build; null in the car. */
     val mock = if (BuildConfig.USE_MOCK) MockSignals() else null
-    lateinit var config: Deferred<DeckConfig> private set
+    lateinit var controller: DeckController private set
+    val apps by lazy { Apps(this, scope) }
     val lab by lazy { Lab(this) }
 
     override fun onCreate() {
@@ -55,7 +54,8 @@ class DeckApp : Application() {
         }
         signals = CarSignals(bus, events)
         car = CarRepository(bus, scope, signals::gear, ::hideClimatePanel)
-        config = scope.async(Dispatchers.IO) { ConfigStore(File(filesDir, "deck.json")).load() }
+        controller = DeckController(ConfigStore(File(filesDir, "deck.json")), scope).apply { start(apps::packages) }
+        apps.start { controller.send(DeckEvent.Installed(it)) }
         scope.launch {
             // Time for the system to bind the service itself: forcing it would cut off one that is just connecting.
             delay(BIND_GRACE_MS)

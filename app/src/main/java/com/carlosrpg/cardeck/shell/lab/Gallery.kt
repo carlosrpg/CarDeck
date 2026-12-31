@@ -120,7 +120,7 @@ private fun Cards() = Column(verticalArrangement = spacedBy(Space.gap)) {
         DeckCard(card, BuiltinCard.CLIMATE, stringResource(R.string.gallery_climate), stringResource(R.string.gallery_fan_level, 3)) {
             Gauge((temperature - 16) / 14f, "$temperature°", stringResource(R.string.gallery_climate), Modifier.weight(1f).fillMaxWidth())
             Row(horizontalArrangement = spacedBy(8.dp)) {
-                val name = stringResource(R.string.gallery_temperature)
+                val name = stringResource(R.string.label_temperature)
                 val button = Modifier.weight(1f)
                 IconButton(DeckIcon.MINUS, stringResource(R.string.less, name), button, enabled = temperature > 16) { temperature-- }
                 IconButton(DeckIcon.PLUS, stringResource(R.string.more, name), button, enabled = temperature < 30) { temperature++ }
@@ -204,14 +204,14 @@ private fun Bar() {
     DeckBar(Modifier.height(96.dp)) {
         Pager(stringResource(R.string.gallery_layout), 3, layout) { layout = (layout + it).mod(3) }
         Stepper(
-            "$temperature°", stringResource(R.string.gallery_temperature), canLess = temperature > 16, canMore = temperature < 30,
+            "$temperature°", stringResource(R.string.label_temperature), canLess = temperature > 16, canMore = temperature < 30,
             onLess = { temperature-- }, onMore = { temperature++ },
         )
         Stepper(
-            "$fan", stringResource(R.string.gallery_fan), icon = DeckIcon.FAN, canLess = fan > 1, canMore = fan < 10,
+            "$fan", stringResource(R.string.label_fan), icon = DeckIcon.FAN, canLess = fan > 1, canMore = fan < 10,
             onLess = { fan-- }, onMore = { fan++ },
         )
-        Stepper("", stringResource(R.string.gallery_volume), icon = DeckIcon.VOLUME, onLess = {}, onMore = {})
+        Stepper("", stringResource(R.string.label_volume), icon = DeckIcon.VOLUME, onLess = {}, onMore = {})
     }
 }
 
@@ -226,7 +226,7 @@ private fun Controls() {
         RailButton(DeckIcon.CLUSTER, "Cluster", rail, on = true) {}
         RailButton(DeckIcon.MESSAGE, stringResource(R.string.gallery_messages), rail) {}
         DeckCard(Modifier.weight(1f).fillMaxHeight(), BuiltinCard.CLIMATE, stringResource(R.string.gallery_fan_level, fan)) {
-            LevelBars(fan, 10, stringResource(R.string.gallery_fan)) { fan = it }
+            LevelBars(fan, 10, stringResource(R.string.label_fan)) { fan = it }
         }
         DeckCard(Modifier.weight(1f).fillMaxHeight(), BuiltinCard.MEDIA, stringResource(R.string.gallery_position)) {
             DeckSlider(share, stringResource(R.string.gallery_position)) { share = it }
@@ -257,7 +257,7 @@ private fun States() = SheetFrame(stringResource(R.string.gallery_states), Modif
         BigButton(stringResource(R.string.gallery_disabled), button, main = true, enabled = false) {}
     }
     Row(horizontalArrangement = spacedBy(Space.gap), verticalAlignment = Alignment.CenterVertically) {
-        val name = stringResource(R.string.gallery_temperature)
+        val name = stringResource(R.string.label_temperature)
         Stepper("16°", name, canLess = false, onLess = {}, onMore = {})
         Stepper("22°", name, enabled = false, onLess = {}, onMore = {})
         Stepper(null, name, onLess = {}, onMore = {})
@@ -283,7 +283,7 @@ private fun Lists() = SheetFrame(stringResource(R.string.gallery_lists), Modifie
     ) {}
     ToggleRow(stringResource(R.string.gallery_widgets), widgets, filled = true) { widgets = it }
     Row(horizontalArrangement = spacedBy(Space.gap)) {
-        TextLine(text, stringResource(R.string.gallery_find), Modifier.weight(1f), DeckIcon.SEARCH) { text = it }
+        TextLine(text, stringResource(R.string.search), Modifier.weight(1f), DeckIcon.SEARCH) { text = it }
         AppChip({ Glyph(DeckIcon.NAVIGATE) }, "Waze", stringResource(R.string.gallery_app_label), many = true) {}
     }
 }
@@ -307,12 +307,12 @@ private fun Tiles() {
 private fun Warning(onClose: () -> Unit) {
     var silent by remember { mutableStateOf(false) }
     DialogFrame(
-        stringResource(R.string.gallery_dialog_title), stringResource(R.string.gallery_dialog_text),
-        extra = { CheckRow(stringResource(R.string.gallery_dialog_check), silent) { silent = it } },
+        stringResource(R.string.video_title), stringResource(R.string.video_text),
+        extra = { CheckRow(stringResource(R.string.video_check), silent) { silent = it } },
         actions = {
             val button = Modifier.weight(1f).fillMaxHeight()
-            BigButton(stringResource(R.string.gallery_dialog_audio), button, main = true, onClick = onClose)
-            BigButton(stringResource(R.string.gallery_dialog_keep), button, onClick = onClose)
+            BigButton(stringResource(R.string.video_audio), button, main = true, onClick = onClose)
+            BigButton(stringResource(R.string.video_keep), button, onClick = onClose)
         },
     )
 }

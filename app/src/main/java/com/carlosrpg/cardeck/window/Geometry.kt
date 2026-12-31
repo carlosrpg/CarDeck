@@ -21,8 +21,9 @@ private const val SLACK = 4
 /**
  * Where everything goes, from the prototype's 900-unit wide drawing ([unit] is one of its pixels). [cover]: the strip and the dock lie
  * over the car's bars, and are at least as tall; otherwise all is inside the bars. Bars on the sides are never covered.
+ * [showRail] false: the rail has no width, and the centre has it.
  */
-class DeckFrame(val screen: PxRect, bars: Bars, val cover: Boolean, side: DriverSide) {
+class DeckFrame(val screen: PxRect, bars: Bars, val cover: Boolean, side: DriverSide, showRail: Boolean = true) {
     val unit = minOf(screen.width, screen.height) / 900f
     val grid = if (screen.height >= screen.width) Grid.PORTRAIT else Grid.LANDSCAPE
     val gap = u(12)
@@ -38,12 +39,14 @@ class DeckFrame(val screen: PxRect, bars: Bars, val cover: Boolean, side: Driver
     val centre: PxRect
 
     init {
-        val x = if (side == DriverSide.LEFT) usable.left else usable.right - u(118)
-        rail = PxRect(x, strip.bottom, x + u(118), dock.top)
+        val width = if (showRail) u(RAIL) else 0
+        val beside = if (showRail) 0 else u(14)
+        val x = if (side == DriverSide.LEFT) usable.left else usable.right - width
+        rail = PxRect(x, strip.bottom, x + width, dock.top)
         centre = if (side == DriverSide.LEFT) {
-            PxRect(rail.right, strip.bottom, usable.right - u(14), dock.top)
+            PxRect(rail.right + beside, strip.bottom, usable.right - u(14), dock.top)
         } else {
-            PxRect(usable.left + u(14), strip.bottom, rail.left, dock.top)
+            PxRect(usable.left + u(14), strip.bottom, rail.left - beside, dock.top)
         }
     }
 
@@ -59,4 +62,9 @@ class DeckFrame(val screen: PxRect, bars: Bars, val cover: Boolean, side: Driver
     fun fillers(apps: Collection<PxRect>, panes: Collection<PxRect>): List<PxRect> = usable.without(apps + panes + eye)
 
     private fun u(units: Int) = (units * unit).toInt()
+
+    companion object {
+        /** The rail's width, in units. */
+        const val RAIL = 118
+    }
 }

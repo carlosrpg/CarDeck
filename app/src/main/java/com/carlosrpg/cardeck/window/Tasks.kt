@@ -13,8 +13,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** One of the system's tasks. [display] 0 is the centre one; the instrument cluster is another. */
-data class AppTask(val id: Int, val packageName: String, val display: Int)
+/** One of the system's tasks. [display] 0 is the centre one; the instrument cluster is another. [alive]: its app is still in memory. */
+data class AppTask(val id: Int, val packageName: String, val display: Int, val alive: Boolean = false)
 
 /**
  * The tasks of every app, topmost first, from the system's own report: Android has no other way to give an app the id of another
@@ -52,12 +52,23 @@ fun tasksFrom(dump: String, userId: Int): List<AppTask> {
     val found = mutableListOf<AppTask>()
     var display: Int? = null
     var task: MatchResult? = null
+    /** In [found], the task these lines are of; -1: one that is left out. */
+    var last = -1
     for (line in dump.lineSequence()) {
         DISPLAY.find(line)?.let { display = it.groupValues[1].toIntOrNull() }
-        TASK.find(line)?.let { task = it }
+        TASK.find(line)?.let {
+            task = it
+            last = -1
+        }
+        if (last >= 0 && PROCESS in line) found[last] = found[last].copy(alive = true)
         val (id, user) = task?.destructured ?: continue
         val owner = OWNER.find(line)?.groupValues?.get(1) ?: continue
-        display?.let { if (user.toInt() == userId) found += AppTask(id.toInt(), owner, it) }
+        display?.let {
+            if (user.toInt() == userId) {
+                found += AppTask(id.toInt(), owner, it)
+                last = found.lastIndex
+            }
+        }
         // The lines after it are of the activities in the task, which may be other apps'.
         task = null
     }
@@ -66,4 +77,5 @@ fun tasksFrom(dump: String, userId: Int): List<AppTask> {
 
 private val DISPLAY = Regex("""^Display #(\d+)""")
 private val TASK = Regex("""^\s*\* Task\{\S+ #(\d+) .*\bU=(\d+)""")
+private const val PROCESS = " app=ProcessRecord{"
 private val OWNER = Regex("""^\s*mActivityComponent=([^/\s]+)/""")

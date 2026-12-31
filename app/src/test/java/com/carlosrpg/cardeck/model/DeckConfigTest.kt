@@ -146,8 +146,8 @@ class DeckConfigTest {
 
     @Test
     fun `an action already on the rail swaps places`() {
-        assertThat(config.chooseQuick(0, BuiltinAction.MESSAGES).quick).containsExactly(
-            BuiltinAction.MESSAGES, BuiltinAction.FILES, BuiltinAction.ANDROID_AUTO, BuiltinAction.CARPLAY, BuiltinAction.CLUSTER,
+        assertThat(config.chooseQuick(0, BuiltinAction.CARPLAY).quick).containsExactly(
+            BuiltinAction.CARPLAY, BuiltinAction.FILES, BuiltinAction.ANDROID_AUTO, BuiltinAction.AC, BuiltinAction.RECIRCULATION,
         ).inOrder()
         assertThat(config.chooseQuick(1, OpenApp("a")).quick[1]).isEqualTo(OpenApp("a"))
     }

@@ -27,6 +27,8 @@ enum class DeckIcon(private val path: String, private val filled: Boolean = fals
     VOICE("M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3"),
     NOTIFICATIONS("M6 10a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 15 6 10zM10 20a2.2 2.2 0 0 0 4 0"),
 
+    RAIL("M4 5h16v14H4zM9.5 5v14"),
+
     // Car modes and energy
     DRIVE_MODE("M3.5 17a8.5 8.5 0 0 1 17 0M12 17l3.6-5.6M2.5 20h19"),
     REGEN("M20 12a8 8 0 1 1-2.34-5.66M20 4v4.5h-4.5M12.5 8l-2 4h3l-2 4"),
@@ -106,6 +108,8 @@ enum class DeckIcon(private val path: String, private val filled: Boolean = fals
     SEARCH("M17 10.5a6.5 6.5 0 1 1-13 0a6.5 6.5 0 1 1 13 0M15.5 15.5L21 21"),
     ENLARGE("M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"),
     RESIZE("M20 10v10H10M20 20L10 10"),
+    REDUCE("M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7"),
+    STAR("M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"),
     CLOCK("M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0M12 7v5l3 2"),
     WIDGETS("M5 5h6v6H5zM13 5h6v6h-6zM5 13h6v6H5zM13 13h6v6h-6z"),
     BLUETOOTH("M7 7l10 10-5 4V3l5 4L7 17"),

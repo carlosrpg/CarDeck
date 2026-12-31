@@ -70,11 +70,15 @@ data class AppCard(
         /** Used by the presets, so a configuration always has them. */
         val DEFAULTS = listOf(
             AppCard(AppCardId.NAV.id, null, listOf("com.carlosrpg.waze", "com.waze", "com.google.android.apps.maps")),
-            AppCard(AppCardId.VIDEO.id, null, listOf("com.google.android.youtube", "com.netflix.mediaclient")),
+            AppCard(AppCardId.VIDEO.id, null, listOf(YOUTUBE, YOUTUBE_CAR, "com.netflix.mediaclient")),
         )
     }
 }
 
 internal const val APP_PREFIX = "app:"
+internal const val YOUTUBE = "com.google.android.youtube"
+
+/** The edition for cars with Google built in, and the one of the emulator. */
+internal const val YOUTUBE_CAR = "com.google.android.apps.automotive.youtube"
 
 private fun sizes(vararg s: Pair<Int, Int>) = s.map { CellSize(it.first, it.second) }
