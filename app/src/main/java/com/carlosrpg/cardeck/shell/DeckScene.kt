@@ -28,6 +28,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.carlosrpg.cardeck.R
@@ -222,7 +224,9 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
     @Composable
     private fun BoxScope.SheetOver(sheet: Sheet) {
         val shade = if (sheet is Sheet.Switcher) Color.Transparent else Color(0x88000000)
+        val close = stringResource(R.string.close)
         val outside = Modifier.pointerInput(Unit) { detectTapGestures { service.controller.send(DeckEvent.CloseSheet) } }
+            .semantics { onClick(close) { service.controller.send(DeckEvent.CloseSheet) } }
         Box(Modifier.fillMaxSize().background(shade).then(outside))
         when (sheet) {
             is Sheet.Switcher -> Switcher(service, state, sheet.card)

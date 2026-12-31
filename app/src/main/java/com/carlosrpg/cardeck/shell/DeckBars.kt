@@ -271,7 +271,7 @@ fun Dock(service: DeckService, state: DeckState) = OnWallpaper {
 
 /**
  * As the wheel's buttons: a stream's own volume is fixed on Android Automotive. The car moves what is playing, and shows its own bar.
- * Whether it is muted is what Android says, also when something else did it.
+ * The icon is what Android says of the music stream, also when something else muted it, while a tap mutes the stream that is active.
  */
 @Composable
 private fun Volume(context: Context, modifier: Modifier) {

@@ -17,8 +17,7 @@ r('<div class="stat"><b>','<div class="stat"><svg class="ic" viewBox="0 0 24 24"
 m=re.search(r'<nav class="dock edb".*?</nav>',s)
 ic=lambda d:f'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{d}"></path></svg>'
 r(m[0],'<nav class="dock edb"><button class="k wide">Cancelar</button><button class="k wide">'+ic('M12 5v14M5 12h14')+'Card</button><button class="k sq">'+ic('M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10')+'</button><button class="k sq">'+ic('M4 9h16v10H4zM8 5h8')+'</button><p>Arraste um card para mover; solte sobre outro para trocar. O canto muda o tamanho.</p><button class="k wide on">Salvar</button></nav>')
-# The switcher of the app has "close" too.
-r('<span>{{w.zoomText}}</span></button></div>','<span>{{w.zoomText}}</span></button><button class="s">'+ic('M6 6l12 12M18 6L6 18')+'<span>Fechar</span></button></div>')
+r("'Tela cheia'","'Ampliar'")
 open(p,'w',encoding='utf-8',newline='\n').write(s)
 c=S+'launcher.css'; t=open(c,encoding='utf-8').read()
 t+='''

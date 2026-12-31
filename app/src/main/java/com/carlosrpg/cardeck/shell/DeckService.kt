@@ -291,9 +291,12 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             }
         }
         lifecycleScope.launch {
+            // The cluster is made at its first use, which is not to be in onCreate.
+            controller.ready()
             deck.cluster.state.map { it.isLost }.distinctUntilChanged().collectLatest { lost ->
                 _clusterLost.value = lost && controller.state.value?.page != Page.CLUSTER
                 if (!_clusterLost.value) return@collectLatest
+                _state.first { it.wanted && it.hidden == null }
                 val by = deck.cluster.state.value.by
                 say(if (by == null) getString(R.string.cluster_lost_some) else getString(R.string.cluster_lost, nameOf(by)))
                 controller.state.first { it?.page == Page.CLUSTER }
