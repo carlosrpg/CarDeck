@@ -142,22 +142,38 @@ an oval, and only in its navigation view. `ClusterControl` asks the car for that
 opens the map's own cluster window there and lays the widgets over it (`ClusterOverlay`). The decisions are the pure `ClusterState.on`.
 The requests and their order are those of QuickSettings; CarDeck's own use of them is not yet seen on the car.
 
-- **Only a tap asks for the view.** Asked again while it is up the cluster leaves it, and the car does not tell which view is on: so it is
-  asked for once, and to be sure one chooses the car's own panel first. That choice is always sent, also when the deck has nothing there.
-- **Every failure of what is there gives the car's panel back**: the display, the map's or the widgets' window is gone, the map did not open in
-  15 s, the windows cannot be read for 15 s, another app came, the car or Android refused. So does leaving CarDeck. That request is repeated
-  every 2 s until it goes out, and until then no other choice is taken. A second choice that cannot be shown (not installed, not open) leaves
-  the first one there, and widgets that Android refuses leave the map.
+- **Only a tap asks for the view.** Asked again while it is up the cluster leaves it, and the car does not tell which view is on. So it is
+  asked for once; when it may be up already (another app is there, one took the cluster before, Google Maps has opened its own window, or the
+  same source is tapped again) the car's own panel is asked for first and the view half a second later: the two in a row are not yet seen on
+  the car. "Back to the car's own panel" is always sent. A view changed with the wheel or by the car cannot be noticed: the page says so and
+  offers to show it again.
+- **A failure of the deck's own view gives the car's panel back**: the display, the map's or the widgets' window is gone, the map did not open
+  in 15 s, the car or Android refused. That request is repeated every 2 s until it goes out, and until then no other choice is taken. It is
+  not sent when another app has come by then, or when one that was behind the deck's window shows again. A second choice that cannot be shown
+  (not installed, not open) leaves the first one there, and widgets that Android refuses leave the map.
 - A request has 2 s. One that hangs cannot be stopped: nothing else is asked until it ends, then the car's panel is.
-- **After a kill** what was there is kept in a small file. If it is still there the widgets are drawn again and the car is asked nothing;
-  otherwise, after a new start of the car, or after the third kill without a tap between, the panel is given back.
+- **After a kill** what was there, and which other apps were, is kept in a small file, and nothing is sent or drawn before a look. An app that
+  came meanwhile keeps the cluster. Still the deck's: the widgets are drawn again and the car is asked nothing. Otherwise, after a new start of
+  the car, or after the third kill without a tap between, the panel is given back.
 - **Only builds with a cluster window** (the patched Waze and Google Maps), and only while the app is open on the centre screen, or that
   window closes itself. Google Maps' is never closed by the deck: opened again during a route it would not show the route.
-- **Two apps must not drive it.** Before the request and every 2 s the deck looks at the windows of that display (`dumpsys window`, which
-  needs the DUMP permission; without it the deck refuses). QuickSettings' widgets, the patched Android Auto or any other installed app
-  there: refused, or given back. Giving back switches the cluster for both, so an app that comes while the deck shows something loses the
-  view too. It cannot see QuickSettings' settings "Navigation on the cluster" and "Waze on both screens", which open the
-  same map windows; the page asks to leave them off.
+- **Any app may take the cluster.** Each app that uses it decides for itself, and the deck asks nothing of the others. Every 2 s it looks at
+  the windows of that display (`dumpsys window`, which needs the DUMP permission). Another app that is new there, or that has come to the
+  front, has taken the cluster: the deck removes its widgets, asks the car nothing, does not come back by itself, and the page names the app
+  and offers to show it again. A tap is carried out also when another app is there; the deck closes no window but Waze's. If that app stays in
+  front for 15 s, the page says so and the cluster is left as it is.
+- **What the deck asked for does not stay up empty.** Google Maps' window, for one, never talks to the car. So after stepping aside the deck
+  goes on looking, and when no other app has had a window there for more than 3 s it asks for the car's own panel, once. Any visible window
+  counts, also widgets alone: QuickSettings shows them there without a map while they are being placed. While its setting
+  "Widgets on the cluster" is on they stay there, so the view is not given back by itself then: only the page's button does it. A kill of
+  CarDeck while it waits ends that watch too.
+- **Windows that cannot be read are not an empty cluster**: a tap then sends nothing, and what the deck has there stays, marked as not seen.
+  A map that was still opening is given back, and so is the cluster when CarDeck is left. Leaving gives nothing back once another app has come.
+- Not noticed: an app that asks the car for the cluster without a window of its own there, or that shows the same map window as the deck, and
+  windows of the car's own software that belong to no activity or known phone projection.
+- **Known with QuickSettings**: it believes that the view is not up when it sends its first app there over the deck's, and its request then
+  ends the view: the car's own panel shows. Bring the app back and send it again. And if QuickSettings had put Waze there, going from Waze to
+  another source in CarDeck closes that window, and QuickSettings gives the view back: "Show again" mends it.
 - "Widgets only" has a black ground, because Google Maps may have opened its window there by itself.
 
 ### App windows

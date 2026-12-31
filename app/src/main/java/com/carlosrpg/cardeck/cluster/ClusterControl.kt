@@ -61,7 +61,8 @@ object SimulatedCluster : ClusterSignals {
 /**
  * Puts on the instrument cluster what the driver taps, and gives it back. The cluster is a second Android display that shows inside the
  * car's own panel, but only in its navigation view, which has to be asked for. Every decision is in [on]; this carries them out, one at a
- * time. The requests, their order and the way a window is started are those of QuickSettings, which were seen to work on the car.
+ * time. The requests, their order and the way a window is started are those of QuickSettings, which were seen to work on the car;
+ * only [ClusterStep.AskAgain], both requests in a row, was not.
  * [signals] is null when the vendor's bus could not be started.
  */
 class ClusterControl(
@@ -91,10 +92,10 @@ class ClusterControl(
                 while (phase != Phase.CAR) {
                     if (phase == Phase.LEAVING) {
                         delay(ON_MS)
-                        events.trySend(ClusterEvent.Retry)
+                        events.trySend(ClusterEvent.Retry(look()))
                     } else {
                         events.trySend(ClusterEvent.Looked(look()))
-                        withTimeoutOrNull(if (phase == Phase.ON) ON_MS else BUSY_MS) { wake.receive() }
+                        withTimeoutOrNull(if (phase == Phase.ON || phase == Phase.YIELDED) ON_MS else BUSY_MS) { wake.receive() }
                     }
                 }
             }
@@ -117,9 +118,10 @@ class ClusterControl(
         events.trySend(ClusterEvent.Tap(view, SystemClock.elapsedRealtime()))
     }
 
-    /** The deck closes: without it nobody would give the cluster back. */
+    /** The deck closes: without it nobody would give the cluster back. The look tells whether another app has it by now. */
     fun leave() {
-        if (state.value.phase != Phase.CAR) show(ClusterView.CAR)
+        if (state.value.phase == Phase.CAR) return
+        scope.launch { events.trySend(ClusterEvent.Leave(look())) }
     }
 
     private fun recover() {
@@ -128,7 +130,8 @@ class ClusterControl(
         // At once: what is drawn next may be what kills the process.
         store.edit().putInt("kills", kills).commit()
         Log.i(TAG, "killed with $view on the cluster, $kills")
-        events.trySend(ClusterEvent.Recovered(view, store.getInt("start", -1) == starts(), kills))
+        val known = store.getString("known", null).orEmpty().lines().filter { it.isNotEmpty() }
+        events.trySend(ClusterEvent.Recovered(view, store.getInt("start", -1) == starts(), kills, known))
     }
 
     private suspend fun handle(event: ClusterEvent) {
@@ -154,7 +157,8 @@ class ClusterControl(
     private suspend fun run(step: ClusterStep): ClusterEvent? {
         when (step) {
             ClusterStep.Remember -> withContext(Dispatchers.IO) {
-                store.edit().putString("view", state.value.shown.name).putInt("start", starts()).putInt("kills", 0).commit()
+                store.edit().putString("view", state.value.shown.name).putString("known", state.value.known.joinToString("\n"))
+                    .putInt("start", starts()).putInt("kills", 0).commit()
             }
             ClusterStep.Forget -> store.edit().clear().apply()
             ClusterStep.Draw -> {
@@ -162,6 +166,11 @@ class ClusterControl(
                 if (display == null) overlay.hide() else overlay.show(display)
             }
             ClusterStep.Ask -> if (!ask { it.toCluster() }) return ClusterEvent.Failed(Problem.NO_ANSWER)
+            ClusterStep.AskAgain -> {
+                if (!ask { it.toCar() }) return ClusterEvent.Failed(Problem.NO_ANSWER)
+                delay(SETTLE_MS)
+                if (!ask { it.toCluster() }) return ClusterEvent.Failed(Problem.NO_ANSWER)
+            }
             ClusterStep.GiveBack -> return ClusterEvent.GaveBack(ask { it.toCar() })
             is ClusterStep.Start -> {
                 val display = clusterDisplay() ?: return ClusterEvent.Failed(Problem.LOST_DISPLAY)
@@ -256,5 +265,7 @@ class ClusterControl(
         const val BUSY_MS = 700L
         const val READ_MS = 4_000L
         const val ASK_MS = 2_000L
+        /** For the car to leave the view before it is asked for again. Not measured on the car. */
+        const val SETTLE_MS = 500L
     }
 }

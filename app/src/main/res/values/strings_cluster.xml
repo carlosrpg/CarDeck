@@ -1,24 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="cluster_looking">Looking at what is on the cluster…</string>
     <string name="cluster_opening">Opening on the cluster: %1$s…</string>
     <string name="cluster_on">On the cluster now: %1$s.</string>
+    <string name="cluster_sent">Sent to the cluster: %1$s.</string>
     <string name="cluster_leaving">Giving the cluster back to the car…</string>
     <string name="cluster_is_car">CarDeck has nothing on the cluster.</string>
     <string name="cluster_show">Show on the cluster: %1$s</string>
     <string name="cluster_give_back">Back to the car\'s own panel</string>
-    <string name="cluster_quick_settings">QuickSettings can use the cluster too. In its settings, leave “Navigation on the cluster” and “Waze on both screens” off, or the two will disturb each other.</string>
     <string name="cluster_no_app">This needs the version of the map app made for the car\'s cluster, and it is not installed.</string>
     <string name="cluster_no_display">The cluster\'s screen was not found.</string>
-    <string name="cluster_cannot_see">CarDeck could not see what is on the cluster, so it left the car\'s own panel there. It needs the DUMP permission, in Settings, Permissions.</string>
-    <string name="cluster_taken">%1$s is using the cluster. Take its app and its widgets off there first.</string>
+    <string name="cluster_cannot_see">CarDeck cannot see what is on the cluster. Another app may be there, so CarDeck does not ask the car for anything. If this stays, check the DUMP permission in Settings, Permissions.</string>
+    <string name="cluster_taken">%1$s has taken the cluster. CarDeck stepped aside and will not come back by itself.</string>
     <string name="cluster_no_answer">The car did not answer the request for the cluster.</string>
     <string name="cluster_not_open">Open the map app on this screen first.</string>
-    <string name="cluster_map_taken">Another app has put Waze on the cluster. Choose the car\'s own panel, then Waze again.</string>
     <string name="cluster_did_not_open">The map did not open on the cluster.</string>
     <string name="cluster_closed">The map closed on the cluster.</string>
     <string name="cluster_lost_display">The cluster\'s screen went away.</string>
     <string name="cluster_refused">Android refused the window on the cluster.</string>
-    <string name="cluster_interrupted">CarDeck was interrupted, so the cluster went back to the car\'s own panel.</string>
+    <string name="cluster_interrupted">CarDeck was interrupted several times, so it gives the cluster back to the car.</string>
     <string name="cluster_no_widgets">Android refused the widgets over the map.</string>
-    <string name="cluster_way_out">Not there? Choose the car\'s own panel, then this again.</string>
+    <string name="cluster_way_out">Not there? The car does not say when its view is changed, for example with the wheel or by another app. Show it again.</string>
+    <string name="cluster_show_again">Show on the cluster again: %1$s</string>
+    <string name="cluster_covered">%1$s stayed in front on the cluster, so this cannot be seen there. CarDeck left the cluster as it is.</string>
+    <string name="cluster_unchecked">CarDeck could not see whether it opened, so it gave the cluster back to the car.</string>
 </resources>

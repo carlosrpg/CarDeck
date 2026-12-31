@@ -30,11 +30,12 @@ internal fun ClusterStatus(state: ClusterState, choice: ClusterView, show: (Clus
         val name = stringResource(state.view.label)
         val problem = state.problem
         Words(
-            when {
-                state.phase == Phase.CHECKING || state.phase == Phase.OPENING -> stringResource(R.string.cluster_opening, name)
-                state.phase == Phase.ON -> stringResource(R.string.cluster_on, name)
-                state.phase == Phase.LEAVING -> stringResource(R.string.cluster_leaving)
-                else -> stringResource(R.string.cluster_is_car)
+            when (state.phase) {
+                Phase.CHECKING, Phase.RECOVERING -> stringResource(R.string.cluster_looking)
+                Phase.OPENING -> stringResource(R.string.cluster_opening, name)
+                Phase.ON -> stringResource(if (problem == Problem.CANNOT_SEE) R.string.cluster_sent else R.string.cluster_on, name)
+                Phase.LEAVING -> stringResource(R.string.cluster_leaving)
+                Phase.CAR, Phase.YIELDED -> stringResource(R.string.cluster_is_car)
             },
             bold = true,
         )
@@ -44,14 +45,15 @@ internal fun ClusterStatus(state: ClusterState, choice: ClusterView, show: (Clus
         )
         // The car does not tell when it leaves the view by itself.
         if (state.phase == Phase.ON) Words(stringResource(R.string.cluster_way_out), color = DeckTheme.colors.muted)
+        val yielded = problem == Problem.TAKEN || problem == Problem.COVERED
         Row(horizontalArrangement = spacedBy(Space.gap), verticalAlignment = Alignment.CenterVertically) {
-            if (choice != ClusterView.CAR && state.view != choice) {
-                BigButton(stringResource(R.string.cluster_show, stringResource(choice.label)), main = true) { show(choice) }
+            // While the car's panel is still due no other choice is taken.
+            if (choice != ClusterView.CAR && state.phase != Phase.LEAVING && (state.view != choice || state.phase == Phase.ON)) {
+                val again = yielded || state.view == choice
+                val text = if (again) R.string.cluster_show_again else R.string.cluster_show
+                BigButton(stringResource(text, stringResource(choice.label)), main = state.view != choice) { show(choice) }
             }
-            if (state.phase != Phase.CAR) BigButton(stringResource(R.string.cluster_give_back)) { show(ClusterView.CAR) }
-        }
-        if (remember { label(QUICK_SETTINGS) != null }) {
-            Words(stringResource(R.string.cluster_quick_settings), color = DeckTheme.colors.muted)
+            if (state.phase != Phase.CAR || state.maybeUp) BigButton(stringResource(R.string.cluster_give_back)) { show(ClusterView.CAR) }
         }
     }
 }
@@ -74,7 +76,8 @@ private val Problem.text
         Problem.TAKEN -> R.string.cluster_taken
         Problem.NO_ANSWER -> R.string.cluster_no_answer
         Problem.NOT_OPEN -> R.string.cluster_not_open
-        Problem.MAP_TAKEN -> R.string.cluster_map_taken
+        Problem.UNCHECKED -> R.string.cluster_unchecked
+        Problem.COVERED -> R.string.cluster_covered
         Problem.DID_NOT_OPEN -> R.string.cluster_did_not_open
         Problem.CLOSED -> R.string.cluster_closed
         Problem.LOST_DISPLAY -> R.string.cluster_lost_display
