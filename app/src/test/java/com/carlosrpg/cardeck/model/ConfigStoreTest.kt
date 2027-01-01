@@ -27,7 +27,9 @@ class ConfigStoreTest {
             skin = Skin.BLOCKS, mode = ThemeMode.AUTO, driverSide = DriverSide.RIGHT, videoWarning = false, answerHome = false,
             startWithCar = false, enabled = false, coverBars = false, autoUpdate = false,
             cluster = ClusterView.WAZE, clusterWidgets = false, messagesInMotion = true, welcomed = true,
-            clusterPlaces = listOf(ClusterWidget.REGEN, null, ClusterWidget.TYRES, null, null, ClusterWidget.SPEED),
+            clusterLayout = ClusterLayout(
+                listOf(PlacedWidget(ClusterWidget.REGEN, .1f, .701f, 1.37f), PlacedWidget(ClusterWidget.TYRES, 1f, 0f)), 1.2f,
+            ),
             favourites = listOf("z.z", "a.b"), videoApps = setOf("disney", "a.b"), litrePrice = 6.49, kwhPrice = 0.0,
         )
 
@@ -127,10 +129,31 @@ class ConfigStoreTest {
     }
 
     @Test
-    fun `an unknown or repeated widget leaves its place on the cluster empty, and a list of another length is the default`() {
-        assertThat(changed { put("clusterPlaces", listOf("fuel", "nope", "fuel", 3, "", "range")) }.clusterPlaces)
-            .containsExactly(ClusterWidget.FUEL, null, null, null, null, ClusterWidget.RANGE).inOrder()
-        assertThat(changed { put("clusterPlaces", listOf("fuel")) }.clusterPlaces).isEqualTo(CLUSTER_WIDGETS)
+    fun `a widget that cannot be read is dropped, and the others stay`() {
+        fun entry(vararg parts: Any) = JSONArray(parts.toList())
+        val read = changed {
+            put("clusterPlaced", JSONArray(listOf(
+                entry("fuel", .25, .5, 1), entry("nope", .1, .1, 1), entry("fuel", .9, .9, 1), entry("range", 1.5, .1, 1),
+                entry("speed", "x", .1, 1), entry("tyres", 0, 1, 9), entry("trip", .1), "junk",
+            )))
+            put("clusterScale", 7)
+        }.clusterLayout
+        assertThat(read).isEqualTo(
+            ClusterLayout(listOf(PlacedWidget(ClusterWidget.FUEL, .25f, .5f), PlacedWidget(ClusterWidget.TYRES, 0f, 1f))),
+        )
+    }
+
+    @Test
+    fun `the six places of an older version become positions, and nothing counts as lost`() {
+        val old = JSONObject(DeckConfig().toJson()).apply {
+            remove("clusterPlaced")
+            remove("clusterScale")
+            put("clusterPlaces", JSONArray(listOf("fuel", "", "nope", "", "fuel", "range")))
+        }.toString()
+        val read = deckConfigFromJson(old)
+        assertThat(read.clusterLayout.placed)
+            .containsExactly(ClusterLayout.at(0, ClusterWidget.FUEL), ClusterLayout.at(5, ClusterWidget.RANGE)).inOrder()
+        assertThat(read.keepsAllOf(old)).isTrue()
     }
 
     /** Values replaced at random: whatever still parses must load as a valid configuration. */

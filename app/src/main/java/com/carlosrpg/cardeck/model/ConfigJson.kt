@@ -32,8 +32,8 @@ fun DeckConfig.toJson(): String = JSONObject()
     .put("autoUpdate", autoUpdate)
     .put("cluster", cluster.key)
     .put("clusterWidgets", clusterWidgets)
-    // An empty place is an empty text: a null would not be written.
-    .put("clusterPlaces", JSONArray(clusterPlaces.map { it?.key.orEmpty() }))
+    .put("clusterPlaced", JSONArray(clusterLayout.placed.map { JSONArray(listOf(it.widget.key, it.x, it.y, it.scale)) }))
+    .put("clusterScale", clusterLayout.scale)
     .put("messagesInMotion", messagesInMotion)
     .put("welcomed", welcomed)
     .putOpt("litrePrice", litrePrice)
@@ -83,11 +83,11 @@ fun deckConfigFromJson(text: String): DeckConfig {
         autoUpdate = json.optBoolean("autoUpdate", default.autoUpdate),
         cluster = json.enum("cluster", default.cluster),
         clusterWidgets = json.optBoolean("clusterWidgets", default.clusterWidgets),
-        clusterPlaces = json.optJSONArray("clusterPlaces")?.takeIf { it.length() == default.clusterPlaces.size }?.let { places ->
-            val read = places.items().map { name -> ClusterWidget.entries.find { it.key == name } }
-            // Each only once.
-            read.mapIndexed { i, widget -> widget.takeIf { read.indexOf(it) == i } }
-        } ?: default.clusterPlaces,
+        clusterLayout = ClusterLayout(
+            json.optJSONArray("clusterPlaced")?.let(::readPlaced) ?: json.optJSONArray(OLD_PLACES)?.let(::readPlaces)
+                ?: default.clusterLayout.placed,
+            json.opt("clusterScale").within(ClusterLayout.SCALES) ?: default.clusterLayout.scale,
+        ),
         messagesInMotion = json.optBoolean("messagesInMotion", default.messagesInMotion),
         welcomed = json.optBoolean("welcomed", default.welcomed),
         litrePrice = json.optDouble("litrePrice").takeIf { it >= 0 },
@@ -96,7 +96,24 @@ fun deckConfigFromJson(text: String): DeckConfig {
 }
 
 /** Whether everything in [text], which this was read from, would be saved again. A field that [text] does not have yet loses nothing. */
-fun DeckConfig.keepsAllOf(text: String) = JSONObject(toJson()).keeps(JSONObject(text))
+fun DeckConfig.keepsAllOf(text: String) = JSONObject(toJson()).keeps(JSONObject(text).apply { remove(OLD_PLACES) })
+
+/** Until 0.1.2 the cluster had six places, with a widget's name or an empty text in each. */
+private const val OLD_PLACES = "clusterPlaces"
+
+private fun readPlaces(json: JSONArray) = json.items().take(ClusterLayout.PLACES.size).mapIndexedNotNull { i, name ->
+    ClusterWidget.entries.find { it.key == name }?.let { ClusterLayout.at(i, it) }
+}.distinctBy { it.widget }
+
+private fun readPlaced(json: JSONArray) = json.items().mapNotNull { entry ->
+    val (name, x, y, scale) = (entry as? JSONArray)?.items()?.takeIf { it.size == 4 } ?: return@mapNotNull null
+    PlacedWidget(
+        ClusterWidget.entries.find { it.key == name } ?: return@mapNotNull null,
+        x.within(0f..1f) ?: return@mapNotNull null, y.within(0f..1f) ?: return@mapNotNull null, scale.within(ClusterLayout.SCALES) ?: 1f,
+    )
+}.distinctBy { it.widget }
+
+private fun Any?.within(range: ClosedFloatingPointRange<Float>) = (this as? Number)?.toFloat()?.takeIf { it in range }
 
 private fun Any?.keeps(old: Any?): Boolean = when {
     this is JSONObject && old is JSONObject -> old.keys().asSequence().all { opt(it).keeps(old.opt(it)) }

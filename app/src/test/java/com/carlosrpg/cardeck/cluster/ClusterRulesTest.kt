@@ -16,8 +16,6 @@ import com.carlosrpg.cardeck.cluster.ClusterStep.Forget
 import com.carlosrpg.cardeck.cluster.ClusterStep.GiveBack
 import com.carlosrpg.cardeck.cluster.ClusterStep.Remember
 import com.carlosrpg.cardeck.cluster.ClusterStep.Start
-import com.carlosrpg.cardeck.model.CLUSTER_SIDE
-import com.carlosrpg.cardeck.model.CLUSTER_WIDGETS
 import com.carlosrpg.cardeck.model.ClusterView
 import com.carlosrpg.cardeck.model.ClusterView.CAR
 import com.carlosrpg.cardeck.model.ClusterView.GOOGLE_MAPS
@@ -583,22 +581,5 @@ class ClusterRulesTest {
         assertThat(windowsFrom(report.substringBefore("  Window #1"))).isNull()
         assertThat(windowsFrom("Permission Denial: can't dump WindowManager")).isNull()
         assertThat(windowsFrom("  mGlobalConfiguration={1.0}")).isNull()
-    }
-
-    @Test
-    fun `the places are inside the oval, apart from each other and clear of the maps' own parts`() {
-        assertThat(CLUSTER_SPOTS).hasSize(CLUSTER_WIDGETS.size)
-        fun inside(x: Int, y: Int) = (x - 960) / 768.0 * ((x - 960) / 768.0) + (y - 360) / 360.0 * ((y - 360) / 360.0) <= 1
-        for ((i, spot) in CLUSTER_SPOTS.withIndex()) {
-            for (x in listOf(spot.left, spot.right)) for (y in listOf(spot.top, spot.bottom)) assertThat(inside(x, y)).isTrue()
-            assertThat(spot.right <= 960).isEqualTo(i < CLUSTER_SIDE)
-            // The turn card, and the car with its speed and the trip below it.
-            assertThat(spot.left < 808 && spot.right > 358 && spot.top < 390 && spot.bottom > 216).isFalse()
-            assertThat(spot.left < 1250 && spot.right > 680 && spot.bottom > 420).isFalse()
-            for (other in CLUSTER_SPOTS.drop(i + 1)) {
-                val across = spot.left < other.right && other.left < spot.right
-                assertThat(across && spot.top < other.bottom && other.top < spot.bottom).isFalse()
-            }
-        }
     }
 }

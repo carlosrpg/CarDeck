@@ -18,6 +18,7 @@ import android.provider.Settings
 import android.util.Log
 import android.view.Display
 import app.jconfig.carbus.cluster.ClusterNavigation
+import com.carlosrpg.cardeck.model.ClusterLayout
 import com.carlosrpg.cardeck.model.ClusterView
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -111,6 +112,11 @@ class ClusterControl(
             },
             Handler(Looper.getMainLooper()),
         )
+    }
+
+    /** The widgets while they are being moved; null: as they are saved. */
+    fun preview(layout: ClusterLayout?) {
+        feeds.draft.value = layout
     }
 
     /** Only from a tap. */
