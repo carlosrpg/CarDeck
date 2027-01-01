@@ -82,7 +82,8 @@ import kotlinx.coroutines.flow.StateFlow
 /** The feeds of a card that is not of the deck: only the gallery makes them. */
 internal class Feeds(
     media: MediaState = MediaState(sampleTrack), route: Route? = sampleRoute, weather: WeatherState = WeatherState(simulatedForecast()),
-    val access: Boolean = true, val alerts: Alerts = Alerts(sampleAlerts()), val trips: Trips = Trips(sampleTrips()),
+    val access: Boolean = true, val alerts: Alerts = Alerts(sampleAlerts()),
+    val trips: Trips = Trips(sampleTrips(), routes = sampleRoutes()),
     val messages: MessagesState = sampleMessages(),
 ) {
     val media = MutableStateFlow(media)

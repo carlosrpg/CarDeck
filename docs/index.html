@@ -190,7 +190,7 @@
           <li class="grant"><div>
             <h4>Location <span class="tag">Optional</span></h4>
             <details><summary>Details and command</summary>
-            <p>The weather, and the GPS speed as a second check. Only a position rounded to about a kilometre is sent, to the weather service.</p>
+            <p>The weather, the map of your trips, and the GPS speed as a second check. The weather service gets a position rounded to about a kilometre. The way of a trip stays in the car; when you open a trip, OpenStreetMap is asked for that part of the map.</p>
             <pre><code>adb shell pm grant --user 10 com.carlosrpg.cardeck android.permission.ACCESS_COARSE_LOCATION</code></pre>
             <pre><code>adb shell pm grant --user 10 com.carlosrpg.cardeck android.permission.ACCESS_FINE_LOCATION</code></pre>
             <pre><code>adb shell pm grant --user 10 com.carlosrpg.cardeck android.permission.ACCESS_BACKGROUND_LOCATION</code></pre>

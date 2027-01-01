@@ -426,6 +426,11 @@
     <string name="trip_fuel">Fuel</string>
     <string name="trip_fuel_rate">Fuel economy</string>
     <string name="trip_cost">Cost</string>
+    <string name="trip_map">Map of the way</string>
+    <string name="trip_map_credit">© OpenStreetMap contributors</string>
+    <string name="trip_no_map">This trip has no map. The way is recorded with the Location permission.</string>
+    <string name="trip_km_electric">%1$s km electric · %2$d%%</string>
+    <string name="trip_km_engine">%1$s km on the engine · %2$d%%</string>
     <string name="trip_line">Speed along the way</string>
     <string name="trip_b_energy">Trip B, electricity</string>
     <string name="trip_b_fuel">Trip B, fuel</string>
@@ -465,7 +470,7 @@
     <string name="gives_accessibility">Knows which app is in front, goes Back and draws over the car\'s bars. CarDeck switches the service on by itself.</string>
     <string name="gives_tasks">Moves to its card an app that is already open, and lists the open apps.</string>
     <string name="gives_notifications">Music of the apps, the next turn, the notifications and the messages.</string>
-    <string name="gives_location">The weather, and the GPS speed as a second check.</string>
+    <string name="gives_location">The weather, the map of your trips, and the GPS speed as a second check.</string>
     <string name="need_updates">Updates</string>
     <string name="gives_updates">Lets CarDeck hand a new version to Android, which still asks each time.</string>
     <string name="about_version">Version %1$s</string>

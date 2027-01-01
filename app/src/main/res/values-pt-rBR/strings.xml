@@ -421,6 +421,11 @@
     <string name="trip_fuel">Combustível</string>
     <string name="trip_fuel_rate">Rendimento</string>
     <string name="trip_cost">Custo</string>
+    <string name="trip_map">Mapa do trajeto</string>
+    <string name="trip_map_credit">© colaboradores do OpenStreetMap</string>
+    <string name="trip_no_map">Esta viagem não tem mapa. O trajeto é gravado com a permissão Localização.</string>
+    <string name="trip_km_electric">%1$s km no elétrico · %2$d%%</string>
+    <string name="trip_km_engine">%1$s km a combustão · %2$d%%</string>
     <string name="trip_line">Velocidade ao longo do caminho</string>
     <string name="trip_b_energy">Trip B, energia</string>
     <string name="trip_b_fuel">Trip B, combustível</string>
@@ -460,7 +465,7 @@
     <string name="gives_accessibility">Sabe qual app está na frente, volta e desenha sobre as barras do carro. O CarDeck liga o serviço sozinho.</string>
     <string name="gives_tasks">Leva ao card um app que já está aberto e lista os apps abertos.</string>
     <string name="gives_notifications">Música dos apps, próxima curva, notificações e mensagens.</string>
-    <string name="gives_location">A previsão do tempo e a velocidade do GPS como segunda conferência.</string>
+    <string name="gives_location">A previsão do tempo, o mapa das viagens e a velocidade do GPS como segunda conferência.</string>
     <string name="need_updates">Atualizações</string>
     <string name="gives_updates">Deixa o CarDeck entregar uma versão nova ao Android, que ainda pergunta a cada vez.</string>
     <string name="about_version">Versão %1$s</string>

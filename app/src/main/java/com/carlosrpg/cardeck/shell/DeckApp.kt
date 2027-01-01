@@ -21,6 +21,7 @@ import com.carlosrpg.cardeck.car.CarGroup
 import com.carlosrpg.cardeck.car.CarRepository
 import com.carlosrpg.cardeck.car.GpsSpeed
 import com.carlosrpg.cardeck.car.MockCar
+import com.carlosrpg.cardeck.car.positions
 import com.carlosrpg.cardeck.cluster.CarCluster
 import com.carlosrpg.cardeck.cluster.ClusterControl
 import com.carlosrpg.cardeck.cluster.ClusterFeeds
@@ -36,6 +37,7 @@ import com.carlosrpg.cardeck.shell.lab.DICTATED
 import com.carlosrpg.cardeck.shell.lab.Lab
 import com.carlosrpg.cardeck.shell.lab.sampleAlerts
 import com.carlosrpg.cardeck.shell.lab.sampleMessages
+import com.carlosrpg.cardeck.shell.lab.sampleRoutes
 import com.carlosrpg.cardeck.shell.lab.sampleTrips
 import com.carlosrpg.cardeck.shell.lab.sampleVoice
 import com.carlosrpg.cardeck.shell.lab.simulatedForecast
@@ -111,9 +113,9 @@ class DeckApp : Application() {
     private val recorder by lazy {
         TripRecorder(TripStore(filesDir), scope, { at -> car.look { readTrip(it, at) } }, {
             controller.ready().config.let { TripPrices(it.litrePrice, it.kwhPrice) }
-        })
+        }, positions = positions(this))
     }
-    val trips by lazy { if (samples) Trips(sampleTrips()) else Trips(recorder = recorder) }
+    val trips by lazy { if (samples) Trips(sampleTrips(), routes = sampleRoutes()) else Trips(recorder = recorder) }
 
     /** Null in the simulation, which has its own. */
     val alertsFeed by lazy {

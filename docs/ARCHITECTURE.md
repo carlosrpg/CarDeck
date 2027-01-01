@@ -62,7 +62,7 @@ either missing the deck does not float: `BackdropActivity` shows what is missing
 | `pm grant --user 10 com.carlosrpg.cardeck android.permission.WRITE_SECURE_SETTINGS` | The app switches its own accessibility service on, and again after a force-stop; the other services stay in the list |
 | `pm grant --user 10 com.carlosrpg.cardeck android.permission.DUMP` and `... PACKAGE_USAGE_STATS` | Recommended: moving an app that is already open ("App windows"). Without them the deck floats, but such an app may be refused its card. `DUMP` is also for seeing what is on the cluster: without it nothing is put there |
 | `cmd notification allow_listener com.carlosrpg.cardeck/.notifications.DeckNotificationListener 10` | The media of the apps, the next turn, the notifications and the messages. Without it: only the car's own media |
-| `pm grant --user 10 com.carlosrpg.cardeck android.permission.ACCESS_COARSE_LOCATION`, the same with `ACCESS_FINE_LOCATION` and `ACCESS_BACKGROUND_LOCATION` | The weather, and the GPS speed as one more reason to refuse. Without them: neither |
+| `pm grant --user 10 com.carlosrpg.cardeck android.permission.ACCESS_COARSE_LOCATION`, the same with `ACCESS_FINE_LOCATION` and `ACCESS_BACKGROUND_LOCATION` | The weather, the way of the trips, and the GPS speed as one more reason to refuse. Without them: none |
 | `pm grant --user 10 com.carlosrpg.cardeck android.permission.RECORD_AUDIO` | Dictation and the Voice button without QuickSettings, through the system's speech recogniser |
 | `appops set --user 10 com.carlosrpg.cardeck REQUEST_INSTALL_PACKAGES allow` | Updates: CarDeck may hand a new version to Android, which still asks each time. Without it Android may ask for this first |
 
@@ -471,7 +471,7 @@ the room it gets and not by its name for a size; the gallery of the diagnostics 
   Android's geocoder, for the same rounded position. The last answer is kept in the app's files and shown for up to 6 h.
 - **Trips** (`TripRecorder`; pure rules in `TripTracker`): the one feed that runs without being shown, for as long as the process does. It
   only reads: 10 or 11 items every 2 s with the ignition on, else 4 items every 10 s, one look at a time in the repository's queue
-  (`CarRepository.look`). It asks for no position and holds nothing awake. A trip begins with the ignition, or with a car that moves whatever
+  (`CarRepository.look`). It holds nothing awake. A trip begins with the ignition, or with a car that moves whatever
   the ignition says, and ends where the car was parked for 10 minutes; a silence as long ends it at the last look. Distance is the counter
   of the ignition cycle, else the odometer, else speed over time; a counter that falls or jumps counts only when the next reading agrees.
   Known limit: after ten minutes without a look in mid-drive (the app dead, the car's service mute) a new trip begins, and the km between
@@ -481,6 +481,11 @@ the room it gets and not by its name for a size; the gallery of the diagnostics 
   (settings, tab Carro; always in reais). The trip under way is on the disk every 30 s, so a kill goes on with the same trip; the last 2000
   trips are in `trips.json`, a file that cannot be read is kept as `.bad`. Trips have no place names: finding them
   would send exact positions to a service.
+- **The way of a trip** (`TripRoute`, `TripMap`), as in QuickSettings: while the car is driven the recorder asks the GPS for a position every
+  2 s (`Positions`), keeps one every 15 m that is accurate to 50 m, and notes with it whether the engine ran. At most 2000 points, thinned
+  where the road is straight, never where the engine went on or off. Each ended trip has its file in `routes/`, deleted with the trip. The
+  page of a trip draws it over OpenStreetMap's tiles, green on electricity and amber on the engine; they are fetched only for the trip that
+  is open, which tells that server the area, and stay in the app's cache. Without the fine location there is no map.
 - **Notifications and messages** (`AlertsFeed`): Android's own list, less what is not news (running services, the route, the player, downloads
   under way, what its app marked as minimal, a group's summary beside its members). Every 30 s the list is compared with Android's and a link
   that is down is asked for again. A conversation exists only while its notification does: WhatsApp Automotive takes it back when its owner's

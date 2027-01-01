@@ -10,10 +10,15 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-/** The trips that have ended and the one under way, in two files of [dir]. Off the main thread, one call at a time. */
+/**
+ * The trips that have ended and the one under way, in two files of [dir], and the way of each that has ended
+ * in a file of its own. Off the main thread, one call at a time.
+ */
 internal class TripStore(dir: File) {
     private val list = SafeFile(File(dir, "trips.json"))
     private val open = SafeFile(File(dir, "trip-open.json"))
+    private val routes = File(dir, "routes")
+    private fun route(id: String) = SafeFile(File(routes, "$id.json"))
 
     /** A trip that cannot be read costs only itself, and the file is kept as `.bad`. */
     fun load(): List<Trip> {
@@ -37,6 +42,21 @@ internal class TripStore(dir: File) {
     }
 
     fun saveOpen(trip: OpenTrip?) = if (trip == null) open.delete() else open.write(trip.toJson())
+
+    fun loadRoute(id: String): List<RoutePoint> = try {
+        route(id).read()?.let(::routeFromJson).orEmpty()
+    } catch (_: JSONException) {
+        emptyList()
+    }
+
+    fun saveRoute(id: String, route: List<RoutePoint>) = route.isEmpty() || route(id).write(route.toJson())
+
+    /** Also what is left beside it of a write or a read that failed. */
+    fun deleteRoute(id: String) {
+        routes.listFiles { file -> file.name.startsWith("$id.") }?.forEach { it.delete() }
+    }
+
+    fun deleteRoutes() = routes.deleteRecursively()
 }
 
 /** As the file of the configuration: replaced in one move, and what cannot be read is kept beside it before anything takes its place. */

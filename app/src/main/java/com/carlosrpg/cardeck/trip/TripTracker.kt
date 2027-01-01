@@ -82,6 +82,10 @@ internal class OpenTrip(val startMs: Long) {
     private var low: Double? = null
     private var stillMs = 0L
 
+    /** Where it went. Empty without a position. */
+    var route = emptyList<RoutePoint>()
+        private set
+
     /** km/h at every [step] km. */
     private var speeds = emptyList<Float>()
     private var step = .1
@@ -144,6 +148,15 @@ internal class OpenTrip(val startMs: Long) {
         if (r.charge != null && (r.fine || !fine)) charge(r.charge, r.fine, seen, r.engineOn == true)
         engineOn = r.engineOn
         if (speed != null) draw(speed.toFloat())
+    }
+
+    /** Where the car is now. Not while it is parked: there a position wanders. */
+    fun at(lat: Double, lon: Double, accuracyM: Float) {
+        if (parkedMs != null || accuracyM > ACCURATE_M) return
+        val point = RoutePoint(lat, lon, engineOn)
+        if (route.lastOrNull().let { it != null && metres(it, point) < STEP_M }) return
+        route = route + point
+        if (route.size > MAX_POINTS) route = route.simplifiedTo(MAX_POINTS / 2)
     }
 
     /** What goes in while the car stands with the engine off, or while nobody looked, is a plug's if more than the gauge settling. */
@@ -209,11 +222,16 @@ internal class OpenTrip(val startMs: Long) {
         .put("engineKm", engineKm).put("blindKm", blindKm).putOpt("engineOn", engineOn)
         .putOpt("charge", charge).put("fine", fine).putOpt("chargeFrom", chargeSpan.from).put("chargeTo", chargeSpan.to)
         .put("used", usedPct).put("enginePct", enginePct).putOpt("low", low).put("still", stillMs)
-        .put("speeds", speeds.toJson()).put("step", step)
+        .put("speeds", speeds.toJson()).put("step", step).put("route", route.toJson())
 
     companion object {
         /** The J7 PHEV's, as sold. shortcut: not measured on this car; learn it from the car if its trips show another. */
         const val BATTERY_KWH = 18.3
+
+        /** Of a position, and how far apart two are worth keeping. */
+        const val ACCURATE_M = 50f
+        const val STEP_M = 15.0
+        const val MAX_POINTS = 2_000
 
         /** Longer between two looks, and nobody saw what the car did. */
         const val SEEN_MS = 10_000L
@@ -263,6 +281,8 @@ internal class OpenTrip(val startMs: Long) {
             stillMs = json.optLong("still")
             speeds = json.getJSONArray("speeds").toFloats()
             step = json.getDouble("step").also { if (it <= 0) throw JSONException("step") }
+            // Not there before 0.1.3.
+            route = json.optJSONObject("route")?.let(::routeFromJson).orEmpty()
         }
     }
 }
