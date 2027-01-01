@@ -4,6 +4,12 @@
     <string name="rail_home">Início</string>
     <string name="rail_back">Voltar</string>
     <string name="leave">Sair do CarDeck</string>
+    <string name="leave_how">Fecha até você abrir de novo ou o carro ligar.</string>
+    <string name="off">Desativar o CarDeck</string>
+    <string name="off_what">Ele fecha e continua desligado, também quando o carro liga, e não grava viagens. Para usar de novo, abra o CarDeck na lista de apps do carro.</string>
+    <string name="off_title">O CarDeck está desativado</string>
+    <string name="off_how">Nada dele aparece sozinho, nem quando o carro liga. Seus layouts e ajustes continuam guardados.</string>
+    <string name="off_end">Ativar o CarDeck</string>
     <string name="open_deck">Abrir o deck</string>
     <string name="open_in_centre">Abrir no centro</string>
     <string name="app_not_here">%1$s não pode ser mostrado aqui.</string>

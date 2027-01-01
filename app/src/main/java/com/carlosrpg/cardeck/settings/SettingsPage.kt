@@ -87,7 +87,7 @@ internal fun interface SetConfig {
 @Composable
 internal fun SettingsPage(
     state: DeckState, installed: StateFlow<List<InstalledApp>>, covered: Dp, send: (DeckEvent) -> Unit, say: (String) -> Unit,
-    openLab: () -> Unit, leave: () -> Unit,
+    openLab: () -> Unit, leave: () -> Unit, disable: () -> Unit,
 ) = Box(Modifier.fillMaxSize()) {
     val config = state.config
     val set = SetConfig { change -> send(DeckEvent.Configure { it.change() }) }
@@ -106,7 +106,7 @@ internal fun SettingsPage(
                         // The lines of the prices go up with the keyboard.
                         SettingsTab.CAR -> Box(Modifier.padding(bottom = covered)) { Scrolled { CarTab(config, set) } }
                         SettingsTab.PERMISSIONS -> Scrolled { PermissionList() }
-                        SettingsTab.ABOUT -> Scrolled { About(config, set, send, openLab, leave) }
+                        SettingsTab.ABOUT -> Scrolled { About(config, set, send, openLab, leave, disable) }
                     }
                 }
             }
@@ -267,7 +267,9 @@ private fun rememberLacking(): List<Permissions> {
 }
 
 @Composable
-private fun About(config: DeckConfig, set: SetConfig, send: (DeckEvent) -> Unit, openLab: () -> Unit, leave: () -> Unit) {
+private fun About(
+    config: DeckConfig, set: SetConfig, send: (DeckEvent) -> Unit, openLab: () -> Unit, leave: () -> Unit, disable: () -> Unit,
+) {
     Words(stringResource(R.string.about_version, BuildConfig.VERSION_NAME), size = 24, bold = true)
     val updater = LocalContext.current.deck.updater
     val update by updater.state.collectAsStateWithLifecycle()
@@ -280,6 +282,9 @@ private fun About(config: DeckConfig, set: SetConfig, send: (DeckEvent) -> Unit,
     BigButton(stringResource(R.string.about_welcome), button) { send(DeckEvent.Open(Page.WELCOME, null)) }
     BigButton(stringResource(R.string.lab_title), button, onClick = openLab)
     BigButton(stringResource(R.string.leave), button, onClick = leave)
+    How(stringResource(R.string.leave_how))
+    BigButton(stringResource(R.string.off), button, onClick = disable)
+    How(stringResource(R.string.off_what))
 }
 
 /** A skin's background with a card and its two accents. */

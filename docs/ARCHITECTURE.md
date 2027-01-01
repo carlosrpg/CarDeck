@@ -125,6 +125,10 @@ The car's Home button starts the stock launcher and then sends the permission-fr
 `com.desaysv.systemui.ACTION_CLICK_HOME_MENU_KEY`; the deck answers by showing the current layout (setting, on by default). It also starts
 with the car (setting, on by default). "Leave CarDeck" in the settings closes it until it is opened again or the car starts.
 
+"Disable CarDeck" closes it and keeps `enabled = false`: the start of the car does not open it, no trip is recorded, and the accessibility
+service goes off where the deck may switch it on again by itself (`WRITE_SECURE_SETTINGS`). The app's icon then opens a page whose only
+button enables it. The notification listener stays bound by Android, unused.
+
 **After its process is killed** the deck comes back by itself, the layout as in the configuration, without the page or the app of the
 centre. The service keeps in its own small file whether the deck is open, whether it had the screen (an app that the user put in front
 gives no), and which apps it has put there since it was opened, with those that did not take their place. The system starts the service

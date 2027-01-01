@@ -11,9 +11,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
- * Records the trips for as long as the process runs, whether or not the deck is open: every 2 s while the ignition is on, else a short
+ * Records the trips for as long as it is let [run], whether or not the deck is open: every 2 s while the ignition is on, else a short
  * look every 10 s. It only reads, asks for no position, and holds nothing awake: when the head unit sleeps or is off, so is this.
  */
 internal class TripRecorder(
@@ -40,8 +41,8 @@ internal class TripRecorder(
     private var savedParkedMs: Long? = null
     private var openSavedMs = 0L
 
-    fun start() {
-        scope.launch(Dispatchers.IO) {
+    suspend fun run() {
+        withContext(Dispatchers.IO) {
             while (true) {
                 val wait = try {
                     step()

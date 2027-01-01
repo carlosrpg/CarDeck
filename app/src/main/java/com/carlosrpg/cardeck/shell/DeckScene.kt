@@ -209,7 +209,7 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
                 openLab = {
                     service.startActivity(Intent(service, LabActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 },
-                leave = service::leave,
+                leave = service::leave, disable = service::disable,
             )
             Page.WELCOME -> WelcomePage(state, send)
             Page.NOTIFICATIONS -> AlertsPage(this@DeckScene, state.ask, send)

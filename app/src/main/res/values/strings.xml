@@ -5,6 +5,12 @@
     <string name="rail_home">Home</string>
     <string name="rail_back">Back</string>
     <string name="leave">Leave CarDeck</string>
+    <string name="leave_how">Closes it until you open it again or the car starts.</string>
+    <string name="off">Disable CarDeck</string>
+    <string name="off_what">It closes and stays off, also when the car starts, and records no trips. To use it again, open CarDeck in the car\'s app list.</string>
+    <string name="off_title">CarDeck is disabled</string>
+    <string name="off_how">Nothing of it comes up by itself, not even when the car starts. Your layouts and settings are kept.</string>
+    <string name="off_end">Enable CarDeck</string>
     <string name="open_deck">Open the deck</string>
     <string name="open_in_centre">Open in the centre</string>
     <string name="app_not_here">%1$s cannot be shown here.</string>

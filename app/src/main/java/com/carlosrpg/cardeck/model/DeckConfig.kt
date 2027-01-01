@@ -29,6 +29,8 @@ data class DeckConfig(
     val videoWarning: Boolean = true,
     val answerHome: Boolean = true,
     val startWithCar: Boolean = true,
+    /** False: nothing of the deck runs by itself, whatever the other settings say, until the user switches it on again. */
+    val enabled: Boolean = true,
     /** The strip and the dock lie over the car's own bars; false: everything fits between them. */
     val coverBars: Boolean = true,
     /** A new version is downloaded by itself, and offered on the deck. */

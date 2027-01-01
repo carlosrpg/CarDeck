@@ -63,7 +63,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -140,6 +143,8 @@ class DeckApp : Application() {
     val lab by lazy { Lab(this) }
     val titleBar by lazy { TitleBar(this) }
 
+    private val enabled get() = controller.state.filterNotNull().map { it.config.enabled }.distinctUntilChanged()
+
     override fun onCreate() {
         super.onCreate()
         val bus: CarBus = mock?.bus ?: CarInfoProxy
@@ -157,14 +162,21 @@ class DeckApp : Application() {
             cluster
             yield()
             alertsFeed?.let { launch { it.watch() } }
-            // For as long as the process runs, which the accessibility service keeps alive also with the deck closed.
-            if (!samples) recorder.start()
+            // Also with the deck closed, for as long as the accessibility service keeps the process alive.
+            if (!samples) enabled.collectLatest { if (it) recorder.run() }
         }
         scope.launch { DeckAccessibilityService.running.collect { if (it != null) DeckService.startAgain(this@DeckApp) } }
         scope.launch {
-            // Time for the system to bind the service itself: forcing it would cut off one that is just connecting.
-            delay(BIND_GRACE_MS)
-            DeckAccessibilityService.enable(this@DeckApp)
+            enabled.collectLatest { on ->
+                if (on) {
+                    // Time for the system to bind the service itself: forcing it would cut off one that is just connecting.
+                    delay(BIND_GRACE_MS)
+                    DeckAccessibilityService.enable(this@DeckApp)
+                } else if (DeckAccessibilityService.mayEnable(this@DeckApp)) {
+                    // Without that grant only a computer could switch it on again: then it stays.
+                    DeckAccessibilityService.running.collect { it?.disableSelf() }
+                }
+            }
         }
     }
 
