@@ -1,20 +1,26 @@
 package com.carlosrpg.cardeck.trip
 
 import android.util.Log
+import com.carlosrpg.cardeck.car.Position
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
- * Records the trips for as long as the process runs, whether or not the deck is open: every 2 s while the ignition is on, else a short
- * look every 10 s. It only reads, asks for no position, and holds nothing awake: when the head unit sleeps or is off, so is this.
+ * Records the trips for as long as it is let [run], whether or not the deck is open: every 2 s while the ignition is on, else a short
+ * look every 10 s. It only reads, asks for a position only while the car is driven, and holds nothing awake: when the head unit sleeps
+ * or is off, so is this.
  */
 internal class TripRecorder(
     private val store: TripStore, private val scope: CoroutineScope,
@@ -22,9 +28,12 @@ internal class TripRecorder(
     private val look: suspend (nowMs: Long) -> TripReading?,
     private val prices: suspend () -> TripPrices,
     private val now: () -> Long = System::currentTimeMillis,
+    private val positions: Flow<Position> = emptyFlow(),
 ) {
     private val _state = MutableStateFlow(TripsState())
     val state: StateFlow<TripsState> = _state.asStateFlow()
+
+    private val driven = MutableStateFlow(false)
 
     /** Guards all below. */
     private val lock = Mutex()
@@ -35,13 +44,17 @@ internal class TripRecorder(
     /** The list on the disk is older than [trips]. */
     private var unsaved = false
 
+    /** The way of a trip that has ended, until the disk has it. */
+    private var unsavedRoute: Pair<String, List<RoutePoint>>? = null
+
     /** What the disk has of the trip under way: one that has ended must not come back from there. */
     private var savedOpen: OpenTrip? = null
     private var savedParkedMs: Long? = null
     private var openSavedMs = 0L
 
-    fun start() {
-        scope.launch(Dispatchers.IO) {
+    suspend fun run() {
+        withContext(Dispatchers.IO) {
+            launch { driven.collectLatest { if (it) positions.collect(::at) } }
             while (true) {
                 val wait = try {
                     step()
@@ -59,6 +72,17 @@ internal class TripRecorder(
         }
     }
 
+    suspend fun at(position: Position) = lock.withLock { tracker.open?.at(position.lat, position.lon, position.accuracyM) ?: Unit }
+
+    /** Where the trip went; empty when nobody knows. */
+    suspend fun route(id: String): List<RoutePoint> = withContext(Dispatchers.IO) {
+        lock.withLock {
+            load()
+            tracker.open?.takeIf { it.startMs.toString() == id }?.route ?: unsavedRoute?.takeIf { it.first == id }?.second
+                ?: store.loadRoute(id)
+        }
+    }
+
     /** The deck's own list, not the trip under way. */
     fun clear() = edit { emptyList() }
 
@@ -68,8 +92,12 @@ internal class TripRecorder(
         scope.launch(Dispatchers.IO) {
             lock.withLock {
                 load()
+                val gone = trips.map { it.id }.toSet()
                 trips = change(trips)
                 unsaved = !store.save(trips)
+                // Where the driver went is not kept longer than the trip.
+                if (trips.isEmpty()) store.deleteRoutes() else (gone - trips.map { it.id }.toSet()).forEach(store::deleteRoute)
+                if (trips.none { it.id == unsavedRoute?.first }) unsavedRoute = null
                 publish()
             }
         }
@@ -81,18 +109,24 @@ internal class TripRecorder(
         lock.withLock { if (!loaded) { load(); publish() } }
         val reading = look(now())
         return lock.withLock {
+            val before = tracker.open
             val done = if (reading == null) tracker.end(now()) else tracker.read(reading)
             if (done != null) {
                 val priced = done.copy(cost = prices().cost(done.litres, done.kwh))
-                trips = (trips.filter { it.id != done.id } + priced).sortedBy { it.startMs }.takeLast(MAX_TRIPS)
+                val all = (trips.filter { it.id != done.id } + priced).sortedBy { it.startMs }
+                trips = all.takeLast(MAX_TRIPS)
+                all.dropLast(MAX_TRIPS).forEach { store.deleteRoute(it.id) }
                 unsaved = true
+                unsavedRoute = done.id to before?.route.orEmpty().simplifiedTo(OpenTrip.MAX_POINTS)
             }
             if (unsaved) unsaved = !store.save(trips)
+            unsavedRoute?.let { (id, route) -> if (store.saveRoute(id, route)) unsavedRoute = null }
             val open = tracker.open
             val driving = open != null && open.parkedMs == null
+            driven.value = driving
             val due = open !== savedOpen || open?.parkedMs != savedParkedMs || driving && now() - openSavedMs !in 0 until SAVE_MS
             // The file of a trip that ended is the only copy until the list has it.
-            if (due && !unsaved && store.saveOpen(open)) {
+            if (due && !unsaved && unsavedRoute == null && store.saveOpen(open)) {
                 savedOpen = open
                 savedParkedMs = open?.parkedMs
                 openSavedMs = now()

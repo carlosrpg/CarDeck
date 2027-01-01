@@ -131,7 +131,7 @@ private fun DrawScope.wallpaper(skin: Skin, colors: DeckColors) {
 }
 
 private val ART = Size(800f, 1174f)
-private val DeckColors.isDark get() = text.red > .5f
+internal val DeckColors.isDark get() = text.red > .5f
 
 private const val TEAL = "M-60 420C120 300 260 520 430 380S720 220 880 330V560C720 430 600 600 430 580S140 520-60 640Z"
 private const val GREEN = "M-60 90C110 10 230 230 400 120S690 10 880 130V330C740 210 610 330 420 330S150 210-60 340Z"

@@ -12,7 +12,7 @@ private const val BATTERY_SHAPE = "M4 7h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0
 private const val CLOUD_HIGH = "M7 14a4 4 0 0 1 0-8 5.5 5.5 0 0 1 10.5 1A3.5 3.5 0 0 1 17.5 14z"
 
 /** Every icon, as 24 x 24 path data: a round line 2 wide, or [filled]. Shared with the prototype and QuickSettings. */
-enum class DeckIcon(private val path: String, private val filled: Boolean = false) {
+enum class DeckIcon(internal val path: String, private val filled: Boolean = false) {
     // Rail
     HOME("M4 11l8-7 8 7v9h-5v-6H9v6H4z"),
     BACK("M10 6l-6 6 6 6M4 12h16"),

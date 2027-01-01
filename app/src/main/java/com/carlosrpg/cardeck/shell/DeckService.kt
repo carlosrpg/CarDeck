@@ -391,7 +391,7 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
             }
             ACTION_BOOT -> lifecycleScope.launch {
                 controller.ready()
-                if (config.startWithCar) {
+                if (config.enabled && config.startWithCar) {
                     openAsked()
                 } else if (!_state.value.wanted) {
                     past = Past()
@@ -646,6 +646,12 @@ class DeckService : LifecycleService(), SavedStateRegistryOwner {
         controller.send(DeckEvent.Home)
         startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         stopSelf()
+    }
+
+    /** Closes the deck for good: only the user's tap on [BackdropActivity] brings it back. */
+    fun disable() {
+        leave()
+        controller.send(DeckEvent.Configure { it.copy(enabled = false) })
     }
 
     private fun stopFloating() {

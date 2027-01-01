@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -252,6 +253,12 @@ private fun DetailSheet(actions: CardActions, trip: Trip, now: Boolean, onPrices
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), spacedBy(Space.gap)) {
         val day = dayText(trip.day(ZoneId.systemDefault()), now().toLocalDate())
         Words("$day, ${trip.hours(now)}", size = 20, color = DeckTheme.colors.muted)
+        val route by produceState<List<RoutePoint>?>(null, trip) { value = actions.trips.route(trip.id) }
+        route?.let {
+            if (it.size > 1) TripMap(it, Modifier.fillMaxWidth().height(360.dp))
+            else Words(stringResource(R.string.trip_no_map), color = DeckTheme.colors.muted)
+        }
+        Shares(trip)
         SpeedLine(trip.speeds, Modifier.fillMaxWidth().height(150.dp))
         if (trip.speeds.size > 1) Words(stringResource(R.string.trip_line), size = TextSize.SMALL, color = DeckTheme.colors.muted)
         Facts(

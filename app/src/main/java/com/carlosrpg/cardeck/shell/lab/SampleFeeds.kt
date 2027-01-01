@@ -6,8 +6,10 @@ import com.carlosrpg.cardeck.messages.MessagesState
 import com.carlosrpg.cardeck.notifications.Alert
 import com.carlosrpg.cardeck.notifications.AlertAction
 import com.carlosrpg.cardeck.notifications.AlertsState
+import com.carlosrpg.cardeck.trip.RoutePoint
 import com.carlosrpg.cardeck.trip.Trip
 import com.carlosrpg.cardeck.trip.TripsState
+import kotlin.math.cos
 import kotlin.math.sin
 
 // Invented people, messages and trips, for the simulated car and the gallery. Never in the car.
@@ -77,6 +79,20 @@ internal fun sampleMessages(): MessagesState {
             Chat("numero", "+55 11 5555-0142", listOf(mine("Obrigado, já recebi", 4 * DAY))),
         ),
     )
+}
+
+/** Made up, around the centre of São Paulo, and as long as the trips: they follow no street. The one without names has none. */
+internal fun sampleRoutes() = sampleTrips().newest.filter { it.from != null }.associate { trip ->
+    val way = trip.id.toInt() * 1.1
+    val long = trip.km * .8 / 111
+    trip.id to List(121) { i ->
+        val f = i / 120.0
+        val aside = long * (.09 * sin(f * 9) + .03 * sin(f * 31))
+        RoutePoint(
+            -23.5614 + long * f * sin(way) + aside * cos(way), -46.656 + (long * f * cos(way) - aside * sin(way)) * 1.09,
+            engine = trip.litres != null && f > .3 && f <= .75,
+        )
+    }
 }
 
 internal fun sampleTrips(): TripsState {

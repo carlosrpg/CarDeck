@@ -21,6 +21,7 @@ import com.carlosrpg.cardeck.car.CarGroup
 import com.carlosrpg.cardeck.car.CarRepository
 import com.carlosrpg.cardeck.car.GpsSpeed
 import com.carlosrpg.cardeck.car.MockCar
+import com.carlosrpg.cardeck.car.positions
 import com.carlosrpg.cardeck.cluster.CarCluster
 import com.carlosrpg.cardeck.cluster.ClusterControl
 import com.carlosrpg.cardeck.cluster.ClusterFeeds
@@ -36,6 +37,7 @@ import com.carlosrpg.cardeck.shell.lab.DICTATED
 import com.carlosrpg.cardeck.shell.lab.Lab
 import com.carlosrpg.cardeck.shell.lab.sampleAlerts
 import com.carlosrpg.cardeck.shell.lab.sampleMessages
+import com.carlosrpg.cardeck.shell.lab.sampleRoutes
 import com.carlosrpg.cardeck.shell.lab.sampleTrips
 import com.carlosrpg.cardeck.shell.lab.sampleVoice
 import com.carlosrpg.cardeck.shell.lab.simulatedForecast
@@ -63,7 +65,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -98,7 +103,10 @@ class DeckApp : Application() {
     val cluster by lazy {
         ClusterControl(
             this, scope, if (mock != null) SimulatedCluster else vendor { CarCluster(this) },
-            ClusterFeeds(controller.state.map { it?.config }.stateIn(scope, SharingStarted.Eagerly, null), car, media.state, weather.state),
+            ClusterFeeds(
+                controller.state.map { it?.config }.stateIn(scope, SharingStarted.Eagerly, null), car, media.state, weather.state,
+                trips.state,
+            ),
         ).apply { start() }
     }
     val updater by lazy {
@@ -108,9 +116,9 @@ class DeckApp : Application() {
     private val recorder by lazy {
         TripRecorder(TripStore(filesDir), scope, { at -> car.look { readTrip(it, at) } }, {
             controller.ready().config.let { TripPrices(it.litrePrice, it.kwhPrice) }
-        })
+        }, positions = positions(this))
     }
-    val trips by lazy { if (samples) Trips(sampleTrips()) else Trips(recorder = recorder) }
+    val trips by lazy { if (samples) Trips(sampleTrips(), routes = sampleRoutes()) else Trips(recorder = recorder) }
 
     /** Null in the simulation, which has its own. */
     val alertsFeed by lazy {
@@ -140,6 +148,8 @@ class DeckApp : Application() {
     val lab by lazy { Lab(this) }
     val titleBar by lazy { TitleBar(this) }
 
+    private val enabled get() = controller.state.filterNotNull().map { it.config.enabled }.distinctUntilChanged()
+
     override fun onCreate() {
         super.onCreate()
         val bus: CarBus = mock?.bus ?: CarInfoProxy
@@ -157,14 +167,21 @@ class DeckApp : Application() {
             cluster
             yield()
             alertsFeed?.let { launch { it.watch() } }
-            // For as long as the process runs, which the accessibility service keeps alive also with the deck closed.
-            if (!samples) recorder.start()
+            // Also with the deck closed, for as long as the accessibility service keeps the process alive.
+            if (!samples) enabled.collectLatest { if (it) recorder.run() }
         }
         scope.launch { DeckAccessibilityService.running.collect { if (it != null) DeckService.startAgain(this@DeckApp) } }
         scope.launch {
-            // Time for the system to bind the service itself: forcing it would cut off one that is just connecting.
-            delay(BIND_GRACE_MS)
-            DeckAccessibilityService.enable(this@DeckApp)
+            enabled.collectLatest { on ->
+                if (on) {
+                    // Time for the system to bind the service itself: forcing it would cut off one that is just connecting.
+                    delay(BIND_GRACE_MS)
+                    DeckAccessibilityService.enable(this@DeckApp)
+                } else if (DeckAccessibilityService.mayEnable(this@DeckApp)) {
+                    // Without that grant only a computer could switch it on again: then it stays.
+                    DeckAccessibilityService.running.collect { it?.disableSelf() }
+                }
+            }
         }
     }
 

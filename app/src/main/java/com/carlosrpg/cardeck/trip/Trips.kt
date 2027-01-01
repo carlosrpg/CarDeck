@@ -54,10 +54,16 @@ fun List<Trip>.sum(of: (Trip) -> Double?): Sum? {
     return if (known.isEmpty()) null else Sum(known.sum(), known.size == size)
 }
 
-/** What the interface reads and asks of the trips. [recorder] null: the simulation and the gallery, whose list is only in memory. */
-class Trips internal constructor(first: TripsState = TripsState(), private val recorder: TripRecorder? = null) {
+/** What the interface reads and asks of the trips. [recorder] null: the simulation and the gallery, all in memory. */
+class Trips internal constructor(
+    first: TripsState = TripsState(), private val recorder: TripRecorder? = null,
+    private val routes: Map<String, List<RoutePoint>> = emptyMap(),
+) {
     private val _state = MutableStateFlow(first)
     val state: StateFlow<TripsState> = recorder?.state ?: _state.asStateFlow()
+
+    /** Where the trip went; empty when nobody knows. */
+    suspend fun route(id: String) = recorder?.route(id) ?: routes[id].orEmpty()
 
     /** The deck's own list, and not the trip under way. **Never the car's Trip B**: it is the driver's, and is only read. */
     fun clear() = recorder?.clear() ?: _state.update { it.copy(trips = emptyList()) }

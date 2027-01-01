@@ -29,14 +29,15 @@ data class DeckConfig(
     val videoWarning: Boolean = true,
     val answerHome: Boolean = true,
     val startWithCar: Boolean = true,
+    /** False: nothing of the deck runs by itself, whatever the other settings say, until the user switches it on again. */
+    val enabled: Boolean = true,
     /** The strip and the dock lie over the car's own bars; false: everything fits between them. */
     val coverBars: Boolean = true,
     /** A new version is downloaded by itself, and offered on the deck. */
     val autoUpdate: Boolean = true,
     val cluster: ClusterView = ClusterView.CAR,
     val clusterWidgets: Boolean = true,
-    /** What is in each place of the cluster, as in [CLUSTER_WIDGETS]; null: nothing. */
-    val clusterPlaces: List<ClusterWidget?> = CLUSTER_WIDGETS,
+    val clusterLayout: ClusterLayout = ClusterLayout(),
     /** What people wrote is shown also while the car moves. */
     val messagesInMotion: Boolean = false,
     /** The first run has been gone through, or skipped. */
@@ -158,14 +159,6 @@ data class DeckConfig(
 
     /** Puts [action] in one of the five places; if it is already in another, the two change places. */
     fun chooseQuick(slot: Int, action: QuickAction) = copy(quick = quick.withSwap(slot, action))
-
-    // Cluster
-
-    /** Puts [widget] in one of the places, or empties it; if it is already in another, the two change places. */
-    fun placeWidget(place: Int, widget: ClusterWidget?) = copy(
-        clusterPlaces = if (widget == null) clusterPlaces.mapIndexed { i, old -> old.takeIf { i != place } }
-        else clusterPlaces.withSwap(place, widget),
-    )
 }
 
 private val DEFAULT_CARDS = AppCard.DEFAULTS.map { it.id }

@@ -194,7 +194,7 @@ private fun DeckSample(start: DeckState, moving: Boolean) {
         Box(if (portrait) Modifier.size(769.dp, 1022.dp) else Modifier.size(1069.dp, 722.dp)) {
             when {
                 editor != null -> EditorPage(state, editor, actions, 0.dp, send)
-                state.page == Page.SETTINGS -> SettingsPage(state, installed, 0.dp, send, {}, {}, {})
+                state.page == Page.SETTINGS -> SettingsPage(state, installed, 0.dp, send, {}, {}, {}, {})
                 state.page == Page.WELCOME -> WelcomePage(state, send)
                 // Closed, or gone to a page that is not part of this.
                 else -> BigButton(stringResource(R.string.try_again)) { state = start }

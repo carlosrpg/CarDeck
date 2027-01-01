@@ -209,7 +209,7 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
                 openLab = {
                     service.startActivity(Intent(service, LabActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 },
-                leave = service::leave,
+                leave = service::leave, disable = service::disable,
             )
             Page.WELCOME -> WelcomePage(state, send)
             Page.NOTIFICATIONS -> AlertsPage(this@DeckScene, state.ask, send)
@@ -217,6 +217,7 @@ class DeckScene(private val service: DeckService, private val state: DeckState) 
             Page.TRIPS -> TripsPage(this@DeckScene, state.detail, state.ask, send)
             Page.CLUSTER -> ClusterPage(
                 config, this@DeckScene, service.deck.cluster.state.collectAsStateWithLifecycle().value, service.deck.cluster::show,
+                state.moving, service.deck.cluster::preview,
             ) { change -> service.controller.send(DeckEvent.Configure(change)) }
             null -> Unit
         }

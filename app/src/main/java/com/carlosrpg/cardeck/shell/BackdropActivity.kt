@@ -87,7 +87,7 @@ class BackdropActivity : ComponentActivity() {
                 }
             }
         }
-        if (savedInstanceState == null) opened(intent) else DeckService.start(this, DeckService.ACTION_RETURN)
+        if (savedInstanceState == null) opened(intent) else ifEnabled { DeckService.start(this, DeckService.ACTION_RETURN) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -98,12 +98,37 @@ class BackdropActivity : ComponentActivity() {
     /** By the user, or by the deck itself, which only wants it in front. */
     private fun opened(intent: Intent) {
         if (intent.action == WindowEngine.ACTION_COVER) return covers.update { it + 1 }
+        ifEnabled(::show)
+    }
+
+    private fun ifEnabled(start: () -> Unit) {
+        lifecycleScope.launch { if (deck.controller.ready().config.enabled) start() }
+    }
+
+    private fun show() {
         DeckAccessibilityService.retry()
         DeckService.start(this, DeckService.ACTION_SHOW)
     }
 
+    /** Opened while the deck is switched off. */
+    @Composable
+    private fun Off() = Box(Modifier.fillMaxSize().padding(60.dp), Alignment.Center) {
+        SheetFrame(stringResource(R.string.off_title)) {
+            Words(stringResource(R.string.off_how), size = 24)
+            BigButton(stringResource(R.string.off_end), main = true, size = 24) {
+                deck.controller.send(DeckEvent.Configure { it.copy(enabled = true) })
+                show()
+            }
+        }
+    }
+
     @Composable
     private fun Page() {
+        val stored by deck.controller.state.collectAsStateWithLifecycle()
+        if (stored?.config?.enabled == false) {
+            Wallpaper()
+            return Off()
+        }
         val state by DeckService.state.collectAsStateWithLifecycle()
         var missing by remember { mutableStateOf(Permissions.missing()) }
         var asked by remember { mutableStateOf(false) }
@@ -155,10 +180,7 @@ class BackdropActivity : ComponentActivity() {
                     Words(stringResource(why.text), size = 24)
                 }
                 Row(horizontalArrangement = spacedBy(Space.gap)) {
-                    BigButton(stringResource(R.string.open_deck), main = true, size = 24) {
-                        DeckAccessibilityService.retry()
-                        DeckService.start(this@BackdropActivity, DeckService.ACTION_SHOW)
-                    }
+                    BigButton(stringResource(R.string.open_deck), main = true, size = 24) { show() }
                     BigButton(stringResource(R.string.lab_title), size = 24) {
                         startActivity(Intent(this@BackdropActivity, LabActivity::class.java))
                     }
