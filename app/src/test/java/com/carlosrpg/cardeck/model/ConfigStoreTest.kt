@@ -134,7 +134,7 @@ class ConfigStoreTest {
         val read = changed {
             put("clusterPlaced", JSONArray(listOf(
                 entry("fuel", .25, .5, 1), entry("nope", .1, .1, 1), entry("fuel", .9, .9, 1), entry("range", 1.5, .1, 1),
-                entry("speed", "x", .1, 1), entry("tyres", 0, 1, 9), entry("trip", .1), "junk",
+                entry("fan", "x", .1, 1), entry("tyres", 0, 1, 9), entry("trip", .1), "junk",
             )))
             put("clusterScale", 7)
         }.clusterLayout
@@ -148,11 +148,14 @@ class ConfigStoreTest {
         val old = JSONObject(DeckConfig().toJson()).apply {
             remove("clusterPlaced")
             remove("clusterScale")
-            put("clusterPlaces", JSONArray(listOf("fuel", "", "nope", "", "fuel", "range")))
+            put("clusterPlaces", JSONArray(listOf("fuel", "climate", "speed", "", "fuel", "consumption")))
         }.toString()
         val read = deckConfigFromJson(old)
         assertThat(read.clusterLayout.placed)
-            .containsExactly(ClusterLayout.at(0, ClusterWidget.FUEL), ClusterLayout.at(5, ClusterWidget.RANGE)).inOrder()
+            .containsExactly(
+                ClusterLayout.at(0, ClusterWidget.FUEL), ClusterLayout.at(1, ClusterWidget.AC_TEMP),
+                ClusterLayout.at(5, ClusterWidget.LAST_50),
+            ).inOrder()
         assertThat(read.keepsAllOf(old)).isTrue()
     }
 

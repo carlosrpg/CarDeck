@@ -103,7 +103,10 @@ class DeckApp : Application() {
     val cluster by lazy {
         ClusterControl(
             this, scope, if (mock != null) SimulatedCluster else vendor { CarCluster(this) },
-            ClusterFeeds(controller.state.map { it?.config }.stateIn(scope, SharingStarted.Eagerly, null), car, media.state, weather.state),
+            ClusterFeeds(
+                controller.state.map { it?.config }.stateIn(scope, SharingStarted.Eagerly, null), car, media.state, weather.state,
+                trips.state,
+            ),
         ).apply { start() }
     }
     val updater by lazy {

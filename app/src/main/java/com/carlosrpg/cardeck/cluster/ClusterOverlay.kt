@@ -7,20 +7,14 @@ import android.view.Display
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -29,9 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,25 +34,16 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.carlosrpg.cardeck.car.CarGroup
 import com.carlosrpg.cardeck.car.CarRepository
 import com.carlosrpg.cardeck.car.CarState
-import com.carlosrpg.cardeck.car.degrees
-import com.carlosrpg.cardeck.car.label
 import com.carlosrpg.cardeck.car.shown
-import com.carlosrpg.cardeck.cards.oneDecimal
-import com.carlosrpg.cardeck.cards.orNone
-import com.carlosrpg.cardeck.cards.psi
 import com.carlosrpg.cardeck.cards.totalRange
 import com.carlosrpg.cardeck.media.MediaState
 import com.carlosrpg.cardeck.model.ClusterLayout
 import com.carlosrpg.cardeck.model.ClusterView
 import com.carlosrpg.cardeck.model.ClusterWidget
 import com.carlosrpg.cardeck.model.DeckConfig
-import com.carlosrpg.cardeck.theme.DeckIcon
 import com.carlosrpg.cardeck.theme.DeckTheme
-import com.carlosrpg.cardeck.theme.Glyph
-import com.carlosrpg.cardeck.theme.NONE
-import com.carlosrpg.cardeck.theme.Words
+import com.carlosrpg.cardeck.trip.TripsState
 import com.carlosrpg.cardeck.weather.WeatherState
-import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -68,6 +51,7 @@ import kotlinx.coroutines.flow.StateFlow
 /** What the widgets show. [config] is null until the user's file is read. */
 class ClusterFeeds(
     val config: StateFlow<DeckConfig?>, val car: CarRepository, val media: StateFlow<MediaState>, val weather: StateFlow<WeatherState>,
+    val trips: StateFlow<TripsState>,
 ) {
     /** The widgets under the user's finger, which the cluster follows before they are saved. */
     val draft = MutableStateFlow<ClusterLayout?>(null)
@@ -132,32 +116,35 @@ class ClusterOverlay(private val context: Context, private val feeds: ClusterFee
     }
 }
 
-/** Of the car. A unit of the widgets is a pixel there. */
+/** The car's, in pixels. */
 internal const val CLUSTER_WIDTH = 1920
 internal const val CLUSTER_HEIGHT = 720
+
+/** The cluster's width and height in the units that the widgets are drawn in. */
+internal const val WIDE = 960f
+internal const val HIGH = 360f
 
 @Composable
 private fun Widgets(feeds: ClusterFeeds, state: StateFlow<ClusterState>) {
     val config = feeds.config.collectAsStateWithLifecycle().value ?: return
     val draft by feeds.draft.collectAsStateWithLifecycle()
     val cluster by state.collectAsStateWithLifecycle()
-    val car = feeds.car.shown(*CLUSTER_GROUPS)
+    val data = clusterData(feeds.car, feeds.media, feeds.weather, feeds.trips)
     DeckTheme(config.skin, dark = true) {
         // Without a map, black: a window that Google Maps has opened there by itself may be behind.
         val ground = if (cluster.shown == ClusterView.WIDGETS) Color.Black else Color.Transparent
-        ClusterWidgets(draft ?: config.clusterLayout, car, feeds.media, feeds.weather, Modifier.fillMaxSize().background(ground))
+        ClusterWidgets(draft ?: config.clusterLayout, data, Modifier.fillMaxSize().background(ground))
     }
 }
 
 /** The widgets as they are on the cluster, for the cluster itself and for its picture. [onPlaced]: where each is, in pixels of this. */
 @Composable
 internal fun ClusterWidgets(
-    layout: ClusterLayout, car: CarState, media: StateFlow<MediaState>, weather: StateFlow<WeatherState>, modifier: Modifier = Modifier,
-    onPlaced: (ClusterWidget, Rect) -> Unit = { _, _ -> },
+    layout: ClusterLayout, data: ClusterData, modifier: Modifier = Modifier, onPlaced: (ClusterWidget, Rect) -> Unit = { _, _ -> },
 ) = BoxWithConstraints(modifier) {
+    val width = constraints.maxWidth
     layout.placed.forEach { at ->
         key(at.widget) {
-            val unit = Density(constraints.maxWidth / CLUSTER_WIDTH.toFloat() * layout.scale * at.scale, 1f)
             Box(
                 Modifier.layout { measurable, room ->
                     val it = measurable.measure(room.copy(minWidth = 0, minHeight = 0))
@@ -170,61 +157,27 @@ internal fun ClusterWidgets(
                     }
                 },
             ) {
-                CompositionLocalProvider(LocalDensity provides unit) {
-                    Row(
-                        Modifier.widthIn(max = if (at.widget == ClusterWidget.MEDIA) 320.dp else 430.dp).height(72.dp)
-                            .background(Color(0xB0101820), RoundedCornerShape(18.dp)).padding(horizontal = 18.dp),
-                        spacedBy(12.dp), Alignment.CenterVertically,
-                    ) {
-                        Glyph(at.widget.glyph, size = 40, color = Color(0xFFA9B4BC))
-                        Words(at.widget.text(car, media, weather), size = 38, bold = true, color = Color(0xFFEEF3F5), maxLines = 1)
-                    }
-                }
+                WidgetIn(width * layout.scale * at.scale, at.widget, data)
             }
         }
     }
 }
 
-/** All that the widgets show of the car. */
-internal val CLUSTER_GROUPS =
-    arrayOf(CarGroup.DRIVE, CarGroup.CLIMATE, CarGroup.ENERGY, CarGroup.TYRES, CarGroup.TRIP, CarGroup.LAST_50, CarGroup.MODES)
+/** As on a cluster [width] pixels wide. */
+@Composable
+internal fun WidgetIn(width: Float, widget: ClusterWidget, data: ClusterData) =
+    CompositionLocalProvider(LocalDensity provides Density(width / WIDE, 1f)) { ClusterWidgetView(widget, data) }
 
-internal val CarState.wholeRangeKm get() = totalRange(electricRangeKm, fuelRangeKm, batterySoc, fuelPercent)
+/** All that the widgets and the picture of the car's own panel show of the car. */
+internal val CLUSTER_GROUPS = arrayOf(
+    CarGroup.DRIVE, CarGroup.CLIMATE, CarGroup.OUTSIDE, CarGroup.ENERGY, CarGroup.TYRES, CarGroup.LAST_50, CarGroup.MODES, CarGroup.ASSIST,
+)
 
 @Composable
-internal fun ClusterWidget.text(car: CarState, media: StateFlow<MediaState>, weather: StateFlow<WeatherState>): String {
-    val locale = Locale.getDefault()
-    fun Int?.with(unit: String) = this?.let { "$it$unit" }.orNone()
-    fun Double?.with(unit: String) = this?.let { oneDecimal(it, locale) + unit }.orNone()
-    return when (this) {
-        ClusterWidget.SPEED -> car.speedKmh.with(" km/h")
-        ClusterWidget.CLIMATE -> car.cabinTempC?.let(::degrees).orNone()
-        ClusterWidget.BATTERY -> car.batterySoc.with("%")
-        ClusterWidget.FUEL -> car.fuelPercent.with("%")
-        ClusterWidget.RANGE -> car.wholeRangeKm.with(" km")
-        ClusterWidget.MEDIA -> media.collectAsStateWithLifecycle().value.track?.let { it.title ?: it.source }.orNone()
-        ClusterWidget.WEATHER -> weather.collectAsStateWithLifecycle().value.forecast?.tempC.with("°")
-        // The lowest is the one to know.
-        ClusterWidget.TYRES -> psi(car.tyreKpa?.takeIf { null !in it }?.minOf { it!! }).with(" psi")
-        ClusterWidget.TRIP -> car.runKm.with(" km")
-        ClusterWidget.CONSUMPTION -> car.last50Kwh.with(" kWh/100")
-        ClusterWidget.BATTERY_MODE -> car.batteryMode?.let { stringResource(it.label) } ?: NONE
-        ClusterWidget.REGEN -> car.regen?.let { stringResource(it.label) } ?: NONE
-    }
-}
+internal fun clusterData(car: CarRepository, media: StateFlow<MediaState>, weather: StateFlow<WeatherState>, trips: StateFlow<TripsState>) =
+    ClusterData(
+        car.shown(*CLUSTER_GROUPS), trips.collectAsStateWithLifecycle().value.current,
+        weather.collectAsStateWithLifecycle().value.forecast, media.collectAsStateWithLifecycle().value.track,
+    )
 
-internal val ClusterWidget.glyph
-    get() = when (this) {
-        ClusterWidget.SPEED -> DeckIcon.DRIVE_MODE
-        ClusterWidget.CLIMATE -> DeckIcon.TEMPERATURE
-        ClusterWidget.BATTERY -> DeckIcon.BATTERY
-        ClusterWidget.FUEL -> DeckIcon.FUEL
-        ClusterWidget.RANGE -> DeckIcon.NAVIGATE
-        ClusterWidget.MEDIA -> DeckIcon.MUSIC
-        ClusterWidget.WEATHER -> DeckIcon.PARTLY_CLOUDY
-        ClusterWidget.TYRES -> DeckIcon.TYRE
-        ClusterWidget.TRIP -> DeckIcon.TRIP
-        ClusterWidget.CONSUMPTION -> DeckIcon.CHARGE
-        ClusterWidget.BATTERY_MODE -> DeckIcon.BATTERY_MODE
-        ClusterWidget.REGEN -> DeckIcon.REGEN
-    }
+internal val CarState.wholeRangeKm get() = totalRange(electricRangeKm, fuelRangeKm, batterySoc, fuelPercent)

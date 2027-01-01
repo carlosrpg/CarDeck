@@ -101,14 +101,21 @@ fun DeckConfig.keepsAllOf(text: String) = JSONObject(toJson()).keeps(JSONObject(
 /** Until 0.1.2 the cluster had six places, with a widget's name or an empty text in each. */
 private const val OLD_PLACES = "clusterPlaces"
 
+/** By its key, or by the one it had until 0.1.2. The speed of that version is gone: the cluster shows its own. */
+private fun widgetOf(key: Any?) = when (key) {
+    "climate" -> ClusterWidget.AC_TEMP
+    "consumption" -> ClusterWidget.LAST_50
+    else -> ClusterWidget.entries.find { it.key == key }
+}
+
 private fun readPlaces(json: JSONArray) = json.items().take(ClusterLayout.PLACES.size).mapIndexedNotNull { i, name ->
-    ClusterWidget.entries.find { it.key == name }?.let { ClusterLayout.at(i, it) }
+    widgetOf(name)?.let { ClusterLayout.at(i, it) }
 }.distinctBy { it.widget }
 
 private fun readPlaced(json: JSONArray) = json.items().mapNotNull { entry ->
     val (name, x, y, scale) = (entry as? JSONArray)?.items()?.takeIf { it.size == 4 } ?: return@mapNotNull null
     PlacedWidget(
-        ClusterWidget.entries.find { it.key == name } ?: return@mapNotNull null,
+        widgetOf(name) ?: return@mapNotNull null,
         x.within(0f..1f) ?: return@mapNotNull null, y.within(0f..1f) ?: return@mapNotNull null, scale.within(ClusterLayout.SCALES) ?: 1f,
     )
 }.distinctBy { it.widget }

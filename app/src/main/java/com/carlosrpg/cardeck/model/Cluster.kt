@@ -3,8 +3,10 @@ package com.carlosrpg.cardeck.model
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** What can be drawn over the instrument cluster. The names are stored in the user's file. */
-enum class ClusterWidget { SPEED, CLIMATE, BATTERY, FUEL, RANGE, MEDIA, WEATHER, TYRES, TRIP, CONSUMPTION, BATTERY_MODE, REGEN }
+/** What can be drawn over the instrument cluster: QuickSettings' own list. The names are stored in the user's file. */
+enum class ClusterWidget {
+    TRIP, LAST_50, BATTERY_MODE, REGEN, ASSIST, TYRES, AC_TEMP, FAN, WEATHER, BATTERY, FUEL, RANGE, MEDIA,
+}
 
 /** [x] and [y]: the widget's centre, as a part of the cluster's width and height. [scale]: its own size, on top of the layout's. */
 data class PlacedWidget(val widget: ClusterWidget, val x: Float, val y: Float, val scale: Float = 1f)
@@ -29,12 +31,13 @@ data class ClusterLayout(val placed: List<PlacedWidget> = DEFAULT, val scale: Fl
         copy(placed = placed.map { if (it.widget == widget) it.copy(x = x.coerceIn(0f, 1f), y = y.coerceIn(0f, 1f)) else it })
     }
 
-    /** With [widget] in the first spot where it covers no other. */
-    fun withAdded(widget: ClusterWidget): ClusterLayout {
+    /** With [widget] in the first spot where it covers no other. [sizeOf]: the usual width and height, as parts of the cluster's. */
+    fun withAdded(widget: ClusterWidget, sizeOf: (ClusterWidget) -> Pair<Float, Float>): ClusterLayout {
+        val (width, height) = sizeOf(widget)
         val (x, y) = SPOTS.find { (x, y) ->
             placed.none {
-                abs(it.x - x) < (it.widget.width * it.scale + widget.width) * scale / 2 &&
-                    abs(it.y - y) < (it.scale + 1) * HEIGHT * scale / 2
+                val (w, h) = sizeOf(it.widget)
+                abs(it.x - x) < (w * it.scale + width) * scale / 2 && abs(it.y - y) < (h * it.scale + height) * scale / 2
             }
         } ?: SPOTS.first()
         return with(widget, x, y)
@@ -48,14 +51,6 @@ data class ClusterLayout(val placed: List<PlacedWidget> = DEFAULT, val scale: Fl
         private const val GRID_X = 96
         private const val GRID_Y = 36
 
-        private const val HEIGHT = .1f
-        /** About as wide as it gets. */
-        private val ClusterWidget.width
-            get() = when (this) {
-                ClusterWidget.MEDIA, ClusterWidget.CONSUMPTION, ClusterWidget.BATTERY_MODE, ClusterWidget.REGEN -> .18f
-                else -> .125f
-            }
-
         /**
          * The six places that the widgets had before they could be moved: down the left side, then down the right. Only an oval in the
          * middle of the cluster is seen, about 1536 wide, and in it the maps have their turn card at the upper left, the car at the
@@ -64,13 +59,13 @@ data class ClusterLayout(val placed: List<PlacedWidget> = DEFAULT, val scale: Fl
          */
         internal val PLACES = listOf(.36f to .23f, .285f to .61f, .285f to .73f, .635f to .23f, .71f to .61f, .745f to .73f)
 
-        /** Then whatever else is free in the oval. */
-        private val SPOTS = PLACES + (4..16).flatMap { y -> listOf(.65f, .35f, .5f, .25f, .75f).map { it to y / 20f } }
+        /** In the part of the cluster that is seen, clear of the car and the trip that the maps draw at the bottom centre. */
+        private val SPOTS = (4..16).flatMap { y -> listOf(.65f, .35f, .5f, .25f, .75f).map { it to y / 20f } }
 
         internal fun at(place: Int, widget: ClusterWidget) = PLACES[place].let { (x, y) -> PlacedWidget(widget, x, y) }
 
         private val DEFAULT =
-            listOf(at(2, ClusterWidget.SPEED), at(3, ClusterWidget.CLIMATE), at(4, ClusterWidget.BATTERY), at(5, ClusterWidget.MEDIA))
+            listOf(at(2, ClusterWidget.RANGE), at(3, ClusterWidget.AC_TEMP), at(4, ClusterWidget.BATTERY), at(5, ClusterWidget.MEDIA))
 
         private fun snap(v: Float, steps: Int) = (v.coerceIn(0f, 1f) * steps).roundToInt() / steps.toFloat()
     }

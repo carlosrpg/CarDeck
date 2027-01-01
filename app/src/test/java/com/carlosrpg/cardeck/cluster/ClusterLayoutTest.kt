@@ -31,7 +31,7 @@ class ClusterLayoutTest {
 
     @Test
     fun `a tap puts every widget where it covers no other`() {
-        val layout = ClusterWidget.entries.fold(empty) { all, widget -> all.withAdded(widget) }
+        val layout = ClusterWidget.entries.fold(empty) { all, widget -> all.withAdded(widget) { .125f to .1f } }
         assertThat(layout.placed.map { it.widget }).containsExactlyElementsIn(ClusterWidget.entries)
         for ((i, a) in layout.placed.withIndex()) for (b in layout.placed.drop(i + 1)) {
             // 240 x 72 units, less what the grid may take.

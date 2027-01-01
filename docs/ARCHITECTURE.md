@@ -398,10 +398,11 @@ updater looks while the deck can be seen.
 - **Tela cheia** in an app card's switcher enlarges the card to the centre area, and back; meanwhile the dock names the card ("App
   windows").
 - **Cluster** button: page to choose what the instrument cluster shows: the car's own view, Waze, Google Maps, widgets only; and
-  widgets over the map on/off. As in QuickSettings, each widget has its own place and size (`ClusterLayout`: the centre as a
-  part of the cluster, and a scale of .5 to 2, for one and for all): dragged in the picture, pulled by a corner, both only at a stop, and
-  the cluster follows the finger before anything is saved. A tap on a name puts a widget in the first free spot, clear of what the maps
-  draw, or takes it off. The six places of 0.1.2 and before are read as such positions. A tap on a source switches the cluster
+  widgets over the map on/off. The widgets are QuickSettings' own 13, drawing for drawing and with its colours in every skin
+  (`ClusterWidgetViews`), and so is their editor: each has its own place and size (`ClusterLayout`: the centre as a part of the cluster,
+  and a scale of .5 to 2, for one and for all), is dragged from its tile to the picture, moved in it, taken out by dragging it off, and
+  pulled by a corner, only at a stop; the cluster follows the finger before anything is saved. A tap on a tile puts a widget in the first
+  free spot, or takes it off. The six places of 0.1.2 and before are read as such positions; its speed widget is gone. A tap on a source switches the cluster
   ("The cluster"); after a start of the app the choice is only shown, with a button for it.
 - **What people wrote** (messages, and notifications with `message`) is hidden while the car moves, by the same rule as for video: the
   driver sees who and how many, and can listen. The user can allow it on the messages' page, at a stop (`messagesInMotion`, off at first).
